@@ -3,8 +3,8 @@
 ## Current
 
 - Milestone: **M1 — Scaffold**
-- Branch: none
-- Next step: `feat/frontend-scaffold` — last M1 item, then checkpoint review.
+- Branch: `feat/frontend-scaffold` — done, waiting for M1 checkpoint review before merge.
+- Next step: after merge, M2 — `feat/documents-upload`.
 
 ## Milestones
 
@@ -20,7 +20,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Outbox + arq worker + event dispatch with idempotent consumers
 - [x] Tooling: import-linter contracts (tested), pre-commit (ruff, mypy, import-linter, hygiene hooks)
 - [x] Test infra: pytest, pytest-asyncio, testcontainers (per-test transaction rollback)
-- [ ] Frontend: Vite + React + TS, Tailwind, shadcn/ui, TanStack Query/Router, orval client
+- [x] Frontend: Vite + React + TS, Tailwind, shadcn/ui, TanStack Query/Router, orval client, Vitest; app shell with nav and API status; light/dark/system theme; i18n en/ru (react-i18next)
 
 ### M2 — Documents
 - [ ] Upload, S3 storage, hash dedup
@@ -75,6 +75,8 @@ Each milestone ends with a user review checkpoint.
 - `testcontainers[redis]` conflicts with arq (redis<6); tests start Redis via generic `DockerContainer`.
 - Import contracts use wildcards over `app.modules.*`, so new modules are covered automatically; cycles are checked only for sync deps (`events` imports are excluded).
 - pre-commit config lives at the repo root; hooks `cd src/backend && uv run ...`; tests are not in pre-commit (need Docker).
+- Frontend: npm; TypeScript pinned to 6.0 (typescript-eslint does not support TS 7); generated `routeTree.gen.ts` and `src/api/generated/` are committed; FastAPI operation id = route function name.
+- Theme via Tailwind `dark` class + shadcn variables; i18n via react-i18next with typed TS dictionaries (en default, ru); every UI string goes through `t()`.
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
@@ -85,6 +87,8 @@ Each milestone ends with a user review checkpoint.
 
 ## Notes for next session
 
-- Next: frontend scaffold (Vite + React + TS, Tailwind, shadcn/ui, TanStack Query/Router, orval) — last M1 item → checkpoint.
+- M1 checkpoint: review `feat/frontend-scaffold`, merge, then start M2 (documents upload, S3 storage, hash dedup).
+- After any backend API change run `npm run api:generate` in `src/frontend` and commit the result.
+- npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
 - New consumers: register in `app/worker.py` `build_registry()`.
