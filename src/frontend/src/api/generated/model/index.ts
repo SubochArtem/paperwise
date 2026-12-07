@@ -6,6 +6,7 @@
  */
 
 export * from './bodyUploadDocument';
+export * from './decision';
 export * from './documentDetails';
 export * from './documentList';
 export * from './documentSource';
@@ -14,8 +15,13 @@ export * from './documentSummary';
 export * from './getDocumentFileParams';
 export * from './healthResponse';
 export * from './hTTPValidationError';
+export * from './issueOut';
+export * from './issueOutParams';
 export * from './listDocumentsParams';
+export * from './rule';
+export * from './severity';
 export * from './statusChange';
 export * from './uploadDocumentResponse';
 export * from './validationError';
 export * from './validationErrorCtx';
+export * from './validationReport';
