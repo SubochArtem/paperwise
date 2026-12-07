@@ -1,5 +1,6 @@
 import json
 from collections.abc import AsyncIterator
+from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -11,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.extraction.events import ExtractionCompleted
 from app.modules.validation.events import ValidationCompleted
-from app.modules.validation.features.validate_document import validate_document
+from app.modules.validation.features.validate_document import ValidateDocument, validate_document
 from app.modules.validation.models import ValidationIssue, ValidationRun
 from app.modules.validation.router import router
 from app.shared.db import get_session
@@ -131,6 +132,16 @@ async def test_wrong_totals_go_to_review(session: AsyncSession) -> None:
     document_id = await run(session, WRONG_NET_TOTAL)
 
     assert await issue_rules(session, document_id) == ["net_total_mismatch"]
+    [published] = await completed(session)
+    assert published.decision == "review"
+
+
+async def test_amount_above_limit_goes_to_review(session: AsyncSession) -> None:
+    event = await add_extraction(session, INVOICE)
+
+    await ValidateDocument({"RUB": Decimal(200)})(session, event)
+
+    assert await issue_rules(session, event.document_id) == ["amount_above_limit"]
     [published] = await completed(session)
     assert published.decision == "review"
 

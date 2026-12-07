@@ -657,7 +657,9 @@
           "old_date",
           "due_before_issue",
           "duplicate",
-          "amount_anomaly"
+          "amount_anomaly",
+          "amount_above_limit",
+          "no_amount_limit"
         ],
         "title": "Rule"
       },

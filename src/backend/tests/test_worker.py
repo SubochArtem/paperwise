@@ -11,6 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from app.modules.documents.events import DocumentReceived
 from app.modules.extraction.events import ExtractionCompleted, ExtractionFailed, ExtractionStarted
 from app.modules.extraction.tests.fakes import FakeLLMProvider, InMemoryFileStorage
+from app.modules.review.events import DocumentApproved, ReviewRequired
+from app.modules.validation.events import ValidationCompleted
 from app.shared.config import Settings
 from app.shared.db import create_session_factory
 from app.shared.events import Consumer, Event, EventRegistry
@@ -124,7 +126,7 @@ async def test_failing_consumer_is_retried_then_gives_up(
     assert [str(e) for e in gave_up] == ["boom"]
 
 
-def test_registry_wires_extraction_pipeline() -> None:
+def test_registry_wires_pipeline() -> None:
     registry = build_registry(FakeLLMProvider(), InMemoryFileStorage(), Settings(app_env="test"))
 
     def consumers(event: type[Event]) -> set[str]:
@@ -140,6 +142,9 @@ def test_registry_wires_extraction_pipeline() -> None:
         "validation.validate_document",
     }
     assert consumers(ExtractionFailed) == {"documents.on_extraction_failed"}
+    assert consumers(ValidationCompleted) == {"review.route_document"}
+    assert consumers(ReviewRequired) == {"documents.on_review_required"}
+    assert consumers(DocumentApproved) == {"documents.on_document_approved"}
 
 
 def test_extraction_gives_up_with_a_failure() -> None:

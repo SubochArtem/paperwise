@@ -129,7 +129,7 @@ Published through the transactional outbox; consumers are idempotent (`processed
 | `ExtractionStarted` | extraction | extraction, documents |
 | `ExtractionCompleted` (`doc_type`, `page_count`) | extraction | validation, documents |
 | `ExtractionFailed` | extraction | documents, notifications |
-| `ValidationCompleted` (decision `auto`/`review`) | validation | review, documents |
+| `ValidationCompleted` (decision `auto`/`review`) | validation | review |
 | `ReviewRequired` | review | documents, notifications |
 | `DocumentApproved` (by `system`/user) | review | export, documents, counterparties, analytics |
 | `DocumentRejected` | review | documents, analytics |
@@ -185,6 +185,13 @@ Implementation:
 - Severity `error` blocks auto-approval (decision `review`), `warning` is only shown to the reviewer. A non-invoice document gets a `not_invoice` error.
 - Validation reads the extraction via `extraction.public.get_extraction()`. Every `ExtractionCompleted` (reruns included) creates a new run; the latest run per document is current.
 - Duplicate and anomaly checks compare against the latest runs of other documents, using the normalized key stored on each run (`supplier_key` = tax ID or normalized name, `number_key`, `currency`, `gross_total`).
+- Auto-approval limit: `AUTO_APPROVE_MAX_AMOUNT` maps a currency to the largest gross total approved without review (JSON, e.g. `{"RUB": 500000}`). Above it → `amount_above_limit`; when limits are set but the currency is missing or not listed → `no_amount_limit`; both are errors. Empty map = no limit.
+
+## Routing
+
+- `review.route_document` consumes `ValidationCompleted`. `auto` → `approved_documents` row with the extracted invoice, `approved_by = "system"`, then `DocumentApproved`. `review` → pending `review_tasks` row, then `ReviewRequired`.
+- `documents` moves the document to `NEEDS_REVIEW` on `ReviewRequired` and to `APPROVED` on `DocumentApproved`; it does not consume `ValidationCompleted`.
+- A document is routed once: an event for a document that is already approved or has a pending task is ignored (validation runs again only after a rerun, which is possible only before review). A partial unique index allows one pending task per document.
 
 ## Data model
 

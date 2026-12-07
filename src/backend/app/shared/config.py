@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     extraction_max_pages: int = 20
     extraction_render_dpi: int = 150
     extraction_max_image_side_px: int = 2000
+    # Currency code -> largest gross total that may be approved without review, as JSON:
+    # {"RUB": 500000, "USD": 5000}. Empty means no limit; other currencies then go to review.
+    auto_approve_max_amount: dict[str, Decimal] = {}
 
 
 @lru_cache
