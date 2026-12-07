@@ -2,6 +2,7 @@
 
 from app.modules.documents import models as _documents  # noqa: F401
 from app.modules.extraction import models as _extraction  # noqa: F401
+from app.modules.validation import models as _validation  # noqa: F401
 from app.shared import outbox as _outbox  # noqa: F401
 from app.shared.db import Base
 

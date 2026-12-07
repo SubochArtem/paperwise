@@ -20,6 +20,7 @@ from app.modules.extraction.events import ExtractionCompleted, ExtractionFailed,
 from app.modules.extraction.features.extract_document import ExtractDocument
 from app.modules.extraction.features.start_extraction import start_extraction
 from app.modules.extraction.ports import FileStorage, LLMProvider
+from app.modules.validation.features.validate_document import validate_document
 from app.shared.config import Settings, get_settings
 from app.shared.db import create_engine, create_session_factory
 from app.shared.events import Consumer, EventRegistry
@@ -48,6 +49,7 @@ def build_registry(llm: LLMProvider, storage: FileStorage, settings: Settings) -
                 "documents.on_extraction_completed", ExtractionCompleted, on_extraction_completed
             ),
             Consumer("documents.on_extraction_failed", ExtractionFailed, on_extraction_failed),
+            Consumer("validation.validate_document", ExtractionCompleted, validate_document),
         ]
     )
 

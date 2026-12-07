@@ -1,0 +1,243 @@
+from datetime import date
+from decimal import Decimal
+from typing import Any
+from uuid import uuid7
+
+import pytest
+
+from app.modules.extraction.public import DocType, Invoice, Party
+from app.modules.validation.domain import (
+    Decision,
+    Issue,
+    PriorInvoice,
+    Rule,
+    Severity,
+    decide,
+    invoice_key,
+    is_valid_tax_id,
+    number_key,
+    supplier_key,
+    validate,
+)
+
+TODAY = date(2026, 12, 8)
+
+
+def make_invoice(**overrides: Any) -> Invoice:
+    data: dict[str, Any] = {
+        "number": "INV-42",
+        "issue_date": "2026-12-01",
+        "due_date": "2026-12-15",
+        "currency": "RUB",
+        "supplier": {"name": "OOO Romashka", "tax_id": "7707083893"},
+        "buyer": {"name": "Buyer LLC", "tax_id": "500100732259"},
+        "lines": [
+            {
+                "quantity": "3",
+                "unit_price": "100.00",
+                "net_amount": "300.00",
+                "vat_rate": "20",
+                "vat_amount": "60.00",
+                "gross_amount": "360.00",
+            },
+            {
+                "quantity": "1",
+                "unit_price": "50.50",
+                "net_amount": "50.50",
+                "vat_rate": "20",
+                "vat_amount": "10.10",
+                "gross_amount": "60.60",
+            },
+        ],
+        "net_total": "350.50",
+        "vat_total": "70.10",
+        "gross_total": "420.60",
+    }
+    data.update(overrides)
+    return Invoice.model_validate(data)
+
+
+def rules(issues: list[Issue]) -> list[tuple[Rule, str | None]]:
+    return [(issue.rule, issue.field_path) for issue in issues]
+
+
+def check(invoice: Invoice, **kwargs: Any) -> list[Issue]:
+    return validate(DocType.INVOICE, invoice, today=TODAY, **kwargs)
+
+
+def test_valid_invoice_has_no_issues() -> None:
+    issues = check(make_invoice())
+    assert issues == []
+    assert decide(issues) == Decision.AUTO
+
+
+@pytest.mark.parametrize(
+    ("doc_type", "invoice"), [(DocType.OTHER, None), (None, None), (DocType.INVOICE, None)]
+)
+def test_not_an_invoice_goes_to_review(doc_type: DocType | None, invoice: Invoice | None) -> None:
+    issues = validate(doc_type, invoice, today=TODAY)
+    assert rules(issues) == [(Rule.NOT_INVOICE, None)]
+    assert decide(issues) == Decision.REVIEW
+
+
+def test_missing_required_fields() -> None:
+    invoice = make_invoice(
+        number=" ", issue_date=None, supplier={}, gross_total=None, currency=None
+    )
+    assert rules(check(invoice)) == [
+        (Rule.MISSING_FIELD, "number"),
+        (Rule.MISSING_FIELD, "issue_date"),
+        (Rule.MISSING_FIELD, "supplier.name"),
+        (Rule.MISSING_FIELD, "gross_total"),
+        (Rule.MISSING_FIELD, "currency"),
+    ]
+
+
+def test_missing_currency_and_lines_are_warnings() -> None:
+    invoice = make_invoice(currency=None, lines=[], net_total=None, vat_total=None)
+    issues = check(invoice)
+    assert rules(issues) == [(Rule.MISSING_FIELD, "currency"), (Rule.MISSING_FIELD, "lines")]
+    assert {issue.severity for issue in issues} == {Severity.WARNING}
+    assert decide(issues) == Decision.AUTO
+
+
+def test_line_amount_mismatches() -> None:
+    line = {
+        "quantity": "3",
+        "unit_price": "100",
+        "net_amount": "290",
+        "vat_rate": "20",
+        "vat_amount": "50",
+        "gross_amount": "350",
+    }
+    invoice = make_invoice(lines=[line], net_total="290", vat_total="50", gross_total="340")
+    issues = check(invoice)
+    assert rules(issues) == [
+        (Rule.LINE_NET_MISMATCH, "lines[0].net_amount"),
+        (Rule.LINE_VAT_MISMATCH, "lines[0].vat_amount"),
+        (Rule.LINE_GROSS_MISMATCH, "lines[0].gross_amount"),
+    ]
+    assert issues[0].params == {"expected": "300.00", "actual": "290"}
+    assert issues[1].params == {"expected": "58.00", "actual": "50"}
+
+
+def test_line_tolerates_rounded_unit_price() -> None:
+    line = {"quantity": "3", "unit_price": "33.33", "net_amount": "100.00"}
+    invoice = make_invoice(lines=[line], net_total="100.00", vat_total=None, gross_total="100.00")
+    assert check(invoice) == []
+
+
+def test_unit_price_including_vat_matches_gross() -> None:
+    line = {
+        "quantity": "2",
+        "unit_price": "120",
+        "net_amount": "200",
+        "vat_rate": "20",
+        "vat_amount": "40",
+        "gross_amount": "240",
+    }
+    invoice = make_invoice(lines=[line], net_total="200", vat_total="40", gross_total="240")
+    assert check(invoice) == []
+
+
+def test_totals_must_match_lines() -> None:
+    invoice = make_invoice(net_total="400.00", vat_total="80.00", gross_total="500.00")
+    issues = check(invoice)
+    assert rules(issues) == [
+        (Rule.NET_TOTAL_MISMATCH, "net_total"),
+        (Rule.VAT_TOTAL_MISMATCH, "vat_total"),
+        (Rule.GROSS_TOTAL_MISMATCH, "gross_total"),
+    ]
+    assert issues[0].params == {"expected": "350.50", "actual": "400.00"}
+    assert decide(issues) == Decision.REVIEW
+
+
+def test_gross_total_checked_against_lines_without_net_and_vat_totals() -> None:
+    invoice = make_invoice(net_total=None, vat_total=None, gross_total="999.00")
+    assert rules(check(invoice)) == [(Rule.GROSS_TOTAL_MISMATCH, "gross_total")]
+
+
+def test_totals_skip_lines_with_unknown_amounts() -> None:
+    invoice = make_invoice(lines=[{"description": "Service"}], gross_total="420.60")
+    assert check(invoice) == []
+
+
+@pytest.mark.parametrize(
+    ("tax_id", "valid"),
+    [
+        ("7707083893", True),
+        ("7707083894", False),
+        ("500100732259", True),
+        ("500100732258", False),
+        ("100582333", True),
+        ("100582334", False),
+        ("770 708-3893", True),
+        ("DE123456789", None),
+        ("12345", None),
+    ],
+)
+def test_tax_id_checksum(tax_id: str, valid: bool | None) -> None:
+    assert is_valid_tax_id(tax_id) is valid
+
+
+def test_invalid_tax_ids() -> None:
+    invoice = make_invoice(
+        supplier={"name": "A", "tax_id": "7707083894"},
+        buyer={"name": "B", "tax_id": "100582334"},
+    )
+    assert rules(check(invoice)) == [
+        (Rule.INVALID_TAX_ID, "supplier.tax_id"),
+        (Rule.INVALID_TAX_ID, "buyer.tax_id"),
+    ]
+
+
+def test_dates() -> None:
+    assert rules(check(make_invoice(issue_date="2026-12-09", due_date=None))) == [
+        (Rule.FUTURE_DATE, "issue_date")
+    ]
+    old = check(make_invoice(issue_date="2024-12-07", due_date=None))
+    assert rules(old) == [(Rule.OLD_DATE, "issue_date")]
+    assert decide(old) == Decision.AUTO
+    assert check(make_invoice(issue_date="2024-12-08", due_date=None)) == []
+    assert rules(check(make_invoice(due_date="2026-11-30"))) == [
+        (Rule.DUE_BEFORE_ISSUE, "due_date")
+    ]
+
+
+def test_duplicate() -> None:
+    invoice = make_invoice()
+    other_id = uuid7()
+    same = PriorInvoice(other_id, invoice_key(make_invoice(number="inv 42")))
+    other_total = PriorInvoice(uuid7(), invoice_key(make_invoice(gross_total="1.00")))
+    other_supplier = PriorInvoice(
+        uuid7(), invoice_key(make_invoice(supplier={"name": "X", "tax_id": "100582333"}))
+    )
+
+    issues = check(invoice, prior=[other_total, other_supplier, same])
+
+    assert rules(issues) == [(Rule.DUPLICATE, "number")]
+    assert issues[0].params == {"document_id": str(other_id)}
+    assert check(invoice, prior=[other_total, other_supplier]) == []
+
+
+@pytest.mark.parametrize(
+    ("history", "anomaly"),
+    [
+        (["100", "120", "110"], True),
+        (["100", "120"], False),
+        (["200", "150", "140"], False),
+        (["0", "0", "0"], False),
+    ],
+)
+def test_amount_anomaly(history: list[str], anomaly: bool) -> None:
+    issues = check(make_invoice(), supplier_totals=[Decimal(v) for v in history])
+    assert rules(issues) == ([(Rule.AMOUNT_ANOMALY, "gross_total")] if anomaly else [])
+
+
+def test_keys() -> None:
+    assert supplier_key(Party(name="X", tax_id=" 7707-083893 ")) == "tax:7707083893"
+    assert supplier_key(Party(name='  OOO  "Romashka", Ltd. ')) == "name:ooo romashka ltd"
+    assert supplier_key(Party()) is None
+    assert number_key("№ INV-2026/01") == "INV202601"
+    assert number_key(" - ") is None
+    assert number_key(None) is None
