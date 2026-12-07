@@ -31,13 +31,7 @@ class ExtractDocument:
     settings: Settings
 
     async def __call__(self, session: AsyncSession, event: ExtractionStarted) -> None:
-        log = logger.bind(document_id=str(event.document_id))
-        extraction = Extraction(
-            document_id=event.document_id,
-            attempt=await _next_attempt(session, event),
-            prompt_version=PROMPT_VERSION,
-        )
-        session.add(extraction)
+        extraction = await _new_attempt(session, event)
         try:
             await self._extract(extraction, event)
         except (DocumentContentError, ValidationError) as e:
@@ -49,22 +43,15 @@ class ExtractDocument:
         await session.flush()
 
         if extraction.error is not None:
-            log.warning(
-                "extraction_failed", extraction_id=str(extraction.id), error=extraction.error
-            )
-            publish(
-                session,
-                ExtractionFailed(
-                    document_id=event.document_id,
-                    extraction_id=extraction.id,
-                    reason=extraction.error,
-                ),
-            )
+            _publish_failure(session, extraction)
             return
         assert extraction.doc_type is not None
         assert extraction.page_count is not None
-        log.info(
-            "extraction_completed", extraction_id=str(extraction.id), doc_type=extraction.doc_type
+        logger.info(
+            "extraction_completed",
+            document_id=str(extraction.document_id),
+            extraction_id=str(extraction.id),
+            doc_type=extraction.doc_type,
         )
         publish(
             session,
@@ -75,6 +62,14 @@ class ExtractDocument:
                 page_count=extraction.page_count,
             ),
         )
+
+    async def give_up(
+        self, session: AsyncSession, event: ExtractionStarted, error: Exception
+    ) -> None:
+        extraction = await _new_attempt(session, event)
+        extraction.error = f"Gave up after repeated errors: {error}"
+        await session.flush()
+        _publish_failure(session, extraction)
 
     async def _extract(self, extraction: Extraction, event: ExtractionStarted) -> None:
         data = await self.storage.get(event.file_key)
@@ -102,8 +97,32 @@ class ExtractDocument:
         extraction.data = output.invoice.model_dump(mode="json") if output.invoice else None
 
 
-async def _next_attempt(session: AsyncSession, event: ExtractionStarted) -> int:
+async def _new_attempt(session: AsyncSession, event: ExtractionStarted) -> Extraction:
     attempts = await session.scalar(
         select(func.count()).where(Extraction.document_id == event.document_id)
     )
-    return (attempts or 0) + 1
+    extraction = Extraction(
+        document_id=event.document_id,
+        attempt=(attempts or 0) + 1,
+        prompt_version=PROMPT_VERSION,
+    )
+    session.add(extraction)
+    return extraction
+
+
+def _publish_failure(session: AsyncSession, extraction: Extraction) -> None:
+    assert extraction.error is not None
+    logger.warning(
+        "extraction_failed",
+        document_id=str(extraction.document_id),
+        extraction_id=str(extraction.id),
+        error=extraction.error,
+    )
+    publish(
+        session,
+        ExtractionFailed(
+            document_id=extraction.document_id,
+            extraction_id=extraction.id,
+            reason=extraction.error,
+        ),
+    )

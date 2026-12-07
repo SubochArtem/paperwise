@@ -33,13 +33,15 @@ MAX_RETRY_DELAY = timedelta(minutes=5)
 
 
 def build_registry(llm: LLMProvider, storage: FileStorage, settings: Settings) -> EventRegistry:
+    extract_document = ExtractDocument(llm, storage, settings)
     return EventRegistry(
         [
             Consumer("extraction.start_extraction", DocumentReceived, start_extraction),
             Consumer(
                 "extraction.extract_document",
                 ExtractionStarted,
-                ExtractDocument(llm, storage, settings),
+                extract_document,
+                on_give_up=extract_document.give_up,
             ),
             Consumer("documents.on_extraction_started", ExtractionStarted, on_extraction_started),
             Consumer(

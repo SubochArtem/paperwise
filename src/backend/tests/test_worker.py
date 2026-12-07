@@ -137,3 +137,9 @@ def test_registry_wires_extraction_pipeline() -> None:
     }
     assert consumers(ExtractionCompleted) == {"documents.on_extraction_completed"}
     assert consumers(ExtractionFailed) == {"documents.on_extraction_failed"}
+
+
+def test_extraction_gives_up_with_a_failure() -> None:
+    registry = build_registry(FakeLLMProvider(), InMemoryFileStorage(), Settings(app_env="test"))
+
+    assert registry.get("extraction.extract_document").on_give_up is not None

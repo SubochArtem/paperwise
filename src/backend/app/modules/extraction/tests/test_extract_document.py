@@ -185,3 +185,19 @@ async def test_retryable_llm_error_is_raised_for_a_retry(session: AsyncSession) 
 
     with pytest.raises(LLMError):
         await handler(llm)(session, started())
+
+
+async def test_give_up_records_failed_attempt_and_publishes_failure(
+    session: AsyncSession,
+) -> None:
+    event = started()
+    extract = handler(FakeLLMProvider(json.dumps(INVOICE_OUTPUT)))
+    await extract(session, event)
+
+    await extract.give_up(session, event, LLMError("DeepSeek API error 503", retryable=True))
+
+    [_, extraction] = await extractions(session)
+    assert extraction.attempt == 2
+    assert extraction.error == "Gave up after repeated errors: DeepSeek API error 503"
+    [failed] = await published(session, ExtractionFailed)
+    assert (failed.extraction_id, failed.reason) == (extraction.id, extraction.error)
