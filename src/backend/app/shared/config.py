@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     app_env: Literal["local", "test", "production"] = "local"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     log_json: bool = False
+    database_url: str = "postgresql+asyncpg://paperwise:paperwise@localhost:5432/paperwise"
 
 
 @lru_cache
