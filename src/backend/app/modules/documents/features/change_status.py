@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.documents import domain
 from app.modules.documents.domain import DocumentStatus
 from app.modules.documents.models import Document, StatusHistory
+from app.modules.documents.notifications import notify_status_changed
 
 logger = structlog.get_logger(__name__)
 
@@ -50,6 +51,7 @@ async def change_status(
         )
     )
     await session.flush()
+    await notify_status_changed(session, document_id, to_status, from_status)
     logger.info(
         "status_changed", document_id=str(document_id), from_status=from_status, to_status=to_status
     )
