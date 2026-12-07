@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     s3_secret_key: SecretStr = SecretStr("paperwise-local-secret")
     s3_bucket: str = "paperwise"
     max_upload_bytes: int = 20 * 1024 * 1024
+    deepseek_api_key: SecretStr | None = None
+    deepseek_base_url: str = "https://api.deepseek.com"
+    llm_model: str = "deepseek-flash"
+    llm_thinking: bool = False
+    llm_timeout_seconds: float = 120.0
 
 
 @lru_cache
