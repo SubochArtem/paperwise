@@ -4,7 +4,7 @@
 
 - Milestone: **M3 — Extraction**
 - Branch: none
-- Next step: after merge, M3 — `LLMProvider` port + DeepSeek adapter.
+- Next step: `feat/extraction-llm-provider` — `LLMProvider` port + DeepSeek adapter.
 
 ## Milestones
 
