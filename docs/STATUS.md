@@ -4,7 +4,7 @@
 
 - Milestone: **M4 — Validation & counterparties**
 - Branch: none
-- Next step: `feat/validation-routing` — documents reacts to `ValidationCompleted` (documents stay in `validating` until then), amount threshold that always forces review, decide what `auto` means before the review module exists.
+- Next step: `feat/counterparties-registry` — counterparties CRUD, fuzzy match by name / tax ID used by validation, learn from approvals (last feature of M4 → checkpoint).
 
 ## Milestones
 
@@ -37,7 +37,7 @@ Each milestone ends with a user review checkpoint.
 
 ### M4 — Validation & counterparties
 - [x] Validation rules (totals, VAT, tax ID checksum, dates, duplicates, amount anomalies), `GET /api/documents/{id}/issues`
-- [ ] Routing decision (auto / review)
+- [x] Routing decision (auto / review), per-currency auto-approval limit; minimal review module
 - [ ] Counterparties CRUD + fuzzy match + learn from approvals
 
 ### M5 — Review & identity
@@ -99,6 +99,9 @@ Each milestone ends with a user review checkpoint.
 - Validation: rules in `validation/domain.py`; severity `error` → decision `review`, `warning` → informational. Tolerances: 1 cent per line, `+0.5 cent × quantity` for quantity × price (rounded unit prices), 1 cent × line count for sums; quantity × price may match the gross amount (prices incl. VAT). Tax ID checksums: INN 10/12, UNP 9 digits; other formats are not checked. Old date (> 730 days) and due-before-issue are warnings. Anomaly: gross > 3× median of the supplier's last 20 totals in the same currency (needs ≥ 3), an error.
 - Validation history (duplicates, anomalies) uses validation's own `validation_runs`, latest run per other document; rejected documents still count until review data exists (M5).
 - `extraction.public`: `get_extraction()` → `ExtractionResult` with the parsed `Invoice`; re-exports `DocType`, `Invoice`, `InvoiceLine`, `Party`.
+- Routing (user decision): the review module exists from M4 with one consumer `review.route_document`; `auto` = approved by the `system` user (`approved_documents` + `DocumentApproved`), `review` = pending `review_tasks` + `ReviewRequired`. documents reacts to those two events, not to `ValidationCompleted`. `field_corrections`, `assigned_to` and `DocumentRejected` come in M5.
+- Auto-approval limit (user decision): per-currency JSON map `AUTO_APPROVE_MAX_AMOUNT`; rules `amount_above_limit`, `no_amount_limit` (currency missing/unlisted while limits are set). Validation consumer is a handler object `ValidateDocument(amount_limits)`.
+- `approved_documents.approved_by` is a string: `"system"` or, from M5, the user id (no FK across modules).
 - Tests ignore the local `.env` (`conftest.py` clears `Settings.model_config["env_file"]`).
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
@@ -121,6 +124,8 @@ Each milestone ends with a user review checkpoint.
 - `load_document_content()` is CPU-bound: call it via `asyncio.to_thread` in the extraction consumer.
 - After any backend API change run `npm run api:generate` in `src/frontend` and commit the result.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
+- Local DB: documents validated before routing existed were re-routed by resetting `processed_at` of their `ValidationCompleted` outbox rows.
+- Validation issue rule codes are not translated in the frontend yet (comes with the Review screen).
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
 - New consumers: register in `app/worker.py` `build_registry()`.
 - Manual test files: `~/paperwise-test-files/` (outside the repo; README lists expected results, `make_samples.py` regenerates). `07-invoice-ru-wrong-totals.pdf` is the case M4 validation must flag.
