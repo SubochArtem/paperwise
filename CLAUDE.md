@@ -83,6 +83,13 @@ src/deploy/      docker-compose, Caddyfile
 
 ## Commands
 
+Local infrastructure (run from `src/deploy`): Postgres :5432, Redis :6379, S3 (SeaweedFS) :8333
+
+```
+docker compose up -d --wait
+docker compose down          # add -v to wipe data
+```
+
 Backend (run from `src/backend`):
 
 ```

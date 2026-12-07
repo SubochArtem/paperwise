@@ -12,7 +12,7 @@ Key business metric: **straight-through processing (STP) rate** — share of doc
 |---|---|
 | Backend | Python 3.14, FastAPI, Pydantic v2, pydantic-settings |
 | Data | PostgreSQL, SQLAlchemy 2.0 async, asyncpg, Alembic |
-| Files | MinIO (S3) via aioboto3 |
+| Files | SeaweedFS (S3-compatible) via aioboto3 |
 | Background jobs | arq + Redis, outbox in Postgres, tenacity for retries |
 | LLM | DeepSeek via `openai` SDK (OpenAI-compatible) behind `LLMProvider` |
 | Documents | PyMuPDF; Tesseract as optional OCR fallback |
@@ -47,7 +47,7 @@ api        FastAPI: REST + SSE
 worker     arq: outbox dispatch, pipeline steps, mailbox polling, exports
 bot        aiogram: Telegram intake and notifications
 web        built frontend served by Caddy
-postgres · redis · minio
+postgres · redis · s3 (SeaweedFS)
 ```
 
 ## Modules
@@ -86,7 +86,7 @@ src/backend/app/modules/<module>/
   router.py        collects slice routes
   features/        one file per slice: request/response schemas, handler, route or event consumer
   tests/
-src/backend/app/infrastructure/   adapters: deepseek, minio, telegram, sheets, ...
+src/backend/app/infrastructure/   adapters: deepseek, s3, telegram, sheets, ...
 src/backend/app/shared/           settings, db session, outbox, events, logging
 ```
 
@@ -123,7 +123,7 @@ Published through the transactional outbox; consumers are idempotent (`processed
 
 ```
 POST /api/documents
-  documents:   store file in MinIO, check hash → insert + DocumentReceived
+  documents:   store file in S3, check hash → insert + DocumentReceived
   extraction:  PDF → text or page images → LLM → Invoice → insert + ExtractionCompleted
   validation:  counterparties.public.match(...) → rules → decision → ValidationCompleted
   review:      auto   → approved_documents + DocumentApproved
