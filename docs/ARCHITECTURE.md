@@ -108,6 +108,12 @@ FAILED     (after retries are exhausted; can be rerun)
 
 Published through the transactional outbox; consumers are idempotent (`processed_events`).
 
+- `publish(session, event)` adds a row to `shared.outbox` in the caller's transaction.
+- The worker's cron job (every second) locks pending rows (`FOR UPDATE SKIP LOCKED`) and enqueues one arq job per consumer with job id `event:<event_id>:<consumer>`.
+- A consumer job inserts `(consumer, event_id)` into `processed_events` and runs the handler in the same transaction; a duplicate delivery finds the row and is skipped. Failures retry with exponential backoff (max 8 tries).
+- Consumers are registered in `app/worker.py` (`build_registry`) as `Consumer(name, EventClass, handler)`; names are `<module>.<handler>`. Events subclass `app.shared.events.Event` with a stable `event_type`.
+- Delivery order between events is not guaranteed; consumers must tolerate out-of-order events.
+
 | Event | Publisher | Consumers |
 |---|---|---|
 | `DocumentReceived` | documents | extraction |
