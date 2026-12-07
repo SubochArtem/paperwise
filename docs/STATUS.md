@@ -2,9 +2,9 @@
 
 ## Current
 
-- Milestone: **M3 — Extraction** (all features done, waiting for the checkpoint review)
-- Branch: `feat/extraction-rerun` (not merged: M3 checkpoint)
-- Next step: after the review, merge and start M4 with `feat/validation-rules`.
+- Milestone: **M4 — Validation & counterparties**
+- Branch: none
+- Next step: `feat/validation-rules` — validation rules over the extracted invoice, consuming `ExtractionCompleted`.
 
 ## Milestones
 
@@ -118,6 +118,7 @@ Each milestone ends with a user review checkpoint.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
 - New consumers: register in `app/worker.py` `build_registry()`.
+- Manual test files: `~/paperwise-test-files/` (outside the repo; README lists expected results, `make_samples.py` regenerates). `07-invoice-ru-wrong-totals.pdf` is the case M4 validation must flag.
 - Extraction slice tests insert documents with raw SQL (extraction may not import documents models or test factories).
 - `GET /api/documents/{id}/extraction` (architecture API table) is not built yet; add it with the Review screen in M5.
 - `FakeLLMProvider` and `InMemoryFileStorage` in `extraction/tests/fakes.py`. Adapter tests use `httpx2.MockTransport` (openai SDK 3.x is built on `httpx2`). Smoke-tested against the real API (text + image, ~1 s per call).
