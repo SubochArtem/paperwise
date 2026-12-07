@@ -94,7 +94,7 @@ Backend (run from `src/backend`):
 
 ```
 uv sync                              # install dependencies
-uv run uvicorn app.main:app --reload # run API on :8000
+uv run uvicorn app.main:app --reload --timeout-graceful-shutdown 3  # run API on :8000
 uv run arq app.worker.WorkerSettings  # run worker (outbox dispatch, event consumers)
 uv run ruff format . && uv run ruff check .
 uv run mypy app tests migrations conftest.py
