@@ -30,6 +30,53 @@ export const en = {
     system: 'System',
   },
   language: { label: 'Language' },
+  inbox: {
+    recent: 'Recent documents',
+    viewAll: 'View all',
+  },
+  upload: {
+    hint: 'Drop PDF, PNG or JPEG files here',
+    choose: 'Choose files',
+    results: 'Uploads',
+    clear: 'Clear',
+    state: {
+      uploading: 'Uploading…',
+      done: 'Uploaded',
+      duplicate: 'Already uploaded',
+      tooLarge: 'File is too large',
+      unsupported: 'Only PDF, PNG and JPEG are supported',
+      failed: 'Upload failed',
+    },
+  },
+  documents: {
+    loading: 'Loading…',
+    loadError: 'Could not load documents.',
+    empty: 'No documents yet.',
+    columns: {
+      file: 'File',
+      status: 'Status',
+      source: 'Source',
+      size: 'Size',
+      received: 'Received',
+    },
+    status: {
+      received: 'Received',
+      extracting: 'Extracting',
+      validating: 'Validating',
+      needs_review: 'Needs review',
+      approved: 'Approved',
+      rejected: 'Rejected',
+      exported: 'Exported',
+      failed: 'Failed',
+    },
+    source: { upload: 'Upload', email: 'Email', telegram: 'Telegram' },
+    filter: { label: 'Status filter', all: 'All' },
+    pagination: {
+      range: '{{from}}–{{to}} of {{total}}',
+      previous: 'Previous',
+      next: 'Next',
+    },
+  },
 }
 
 export type Translation = typeof en

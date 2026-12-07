@@ -17,8 +17,15 @@ export function renderApp(path = '/') {
   )
 }
 
+// Health gets the given response; any other API call sees an empty document list.
 export function stubHealth(response: Response = Response.json({ status: 'ok' })) {
-  const fetchMock = vi.fn().mockResolvedValue(response)
+  const fetchMock = vi.fn((input: string) =>
+    Promise.resolve(
+      new URL(input, 'http://localhost').pathname === '/api/health'
+        ? response.clone()
+        : Response.json({ items: [], total: 0 }),
+    ),
+  )
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
