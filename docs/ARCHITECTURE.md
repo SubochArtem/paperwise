@@ -12,7 +12,7 @@ Key business metric: **straight-through processing (STP) rate** — share of doc
 |---|---|
 | Backend | Python 3.14, FastAPI, Pydantic v2, pydantic-settings |
 | Data | PostgreSQL, SQLAlchemy 2.0 async, asyncpg, Alembic |
-| Files | SeaweedFS (S3-compatible) via aioboto3 |
+| Files | SeaweedFS (S3-compatible) via aiobotocore (typed with types-aiobotocore) |
 | Background jobs | arq + Redis, outbox in Postgres, tenacity for retries |
 | LLM | DeepSeek via `openai` SDK (OpenAI-compatible) behind `LLMProvider` |
 | Documents | PyMuPDF; Tesseract as optional OCR fallback |
@@ -103,9 +103,12 @@ No repository pattern. Handlers use `AsyncSession` directly (it already is unit 
 RECEIVED → EXTRACTING → VALIDATING ─┬─► APPROVED ─► EXPORTED
                                     │      ▲
                                     └─► NEEDS_REVIEW ──► REJECTED
-DUPLICATE  (at intake)
 FAILED     (after retries are exhausted; can be rerun)
 ```
+
+Duplicates are detected at intake by the file's sha256: no new document is created, the existing one is returned (`200` with `duplicate: true` instead of `201`).
+
+Files are stored content-addressed under `documents/<sha256[:2]>/<sha256>`; the type is detected from magic bytes (PDF, PNG, JPEG), not from the client's content type.
 
 ## Events
 
@@ -162,7 +165,7 @@ POST /api/documents
 
 ## Data model
 
-**documents** — `documents` (id, file_key, file_hash unique, filename, mime_type, page_count, source, source_ref, doc_type, status, created_at, updated_at); `status_history` (document_id, from_status, to_status, reason, at)
+**documents** — `documents` (id, file_key, file_hash unique, filename, mime_type, size_bytes, page_count, source, source_ref, doc_type, status, created_at, updated_at); `status_history` (document_id, from_status, to_status, reason, at)
 
 **extraction** — `extractions` (id, document_id, attempt, model, prompt_version, input_mode, data jsonb, raw_response jsonb, tokens_in, tokens_out, cost, latency_ms, error, created_at)
 

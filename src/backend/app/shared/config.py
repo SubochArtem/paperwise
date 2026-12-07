@@ -1,6 +1,8 @@
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal, cast
 
+from fastapi import Depends, Request
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,8 +14,21 @@ class Settings(BaseSettings):
     log_json: bool = False
     database_url: str = "postgresql+asyncpg://paperwise:paperwise@localhost:5432/paperwise"
     redis_url: str = "redis://localhost:6379/0"
+    s3_endpoint_url: str = "http://localhost:8333"
+    s3_region: str = "us-east-1"
+    s3_access_key: str = "paperwise"
+    s3_secret_key: SecretStr = SecretStr("paperwise-local-secret")
+    s3_bucket: str = "paperwise"
+    max_upload_bytes: int = 20 * 1024 * 1024
 
 
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def get_app_settings(request: Request) -> Settings:
+    return cast(Settings, request.app.state.settings)
+
+
+SettingsDep = Annotated[Settings, Depends(get_app_settings)]
