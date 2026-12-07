@@ -21,7 +21,9 @@ package = false
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
+    "import-linter>=2.17",
     "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "ruff>=0.17.6",
@@ -43,6 +45,48 @@ ignore = ["PLR0913"]
 strict = true
 python_version = "3.14"
 plugins = ["pydantic.mypy"]
+
+[tool.importlinter]
+root_package = "app"
+exclude_type_checking_imports = false
+
+[[tool.importlinter.contracts]]
+name = "Shared kernel does not depend on modules, adapters or entrypoints"
+type = "forbidden"
+source_modules = ["app.shared"]
+forbidden_modules = ["app.modules", "app.infrastructure", "app.main", "app.worker", "app.db_models"]
+
+[[tool.importlinter.contracts]]
+name = "Modules and adapters do not depend on entrypoints"
+type = "forbidden"
+source_modules = ["app.modules", "app.infrastructure"]
+forbidden_modules = ["app.main", "app.worker", "app.db_models"]
+
+[[tool.importlinter.contracts]]
+name = "Adapters do not depend on modules"
+type = "forbidden"
+source_modules = ["app.infrastructure"]
+forbidden_modules = ["app.modules"]
+
+[[tool.importlinter.contracts]]
+name = "Modules talk to each other only through public.py and events.py"
+type = "independence"
+modules = ["app.modules.*"]
+ignore_imports = [
+    "app.modules.** -> app.modules.*.public",
+    "app.modules.** -> app.modules.*.events",
+]
+unmatched_ignore_imports_alerting = "none"
+broken_contract_guidance = "Import only <module>.public (sync queries) or <module>.events (async) from another module."
+
+[[tool.importlinter.contracts]]
+# Event subscriptions may go both ways; only sync dependencies via public.py must stay acyclic.
+name = "No dependency cycles between modules"
+type = "acyclic_siblings"
+ancestors = ["app.modules"]
+depth = 1
+ignore_imports = ["app.modules.** -> app.modules.*.events"]
+unmatched_ignore_imports_alerting = "none"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
