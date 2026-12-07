@@ -1,0 +1,40 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: detect-private-key
+
+  # Backend tools run from src/backend so they pick up its pyproject.toml and virtualenv.
+  # Tests need Docker and are run before merging, not on every commit.
+  - repo: local
+    hooks:
+      - id: ruff-format
+        name: ruff format
+        entry: bash -c 'cd src/backend && uv run ruff format .'
+        language: system
+        files: ^src/backend/.*\.py$
+        pass_filenames: false
+      - id: ruff-check
+        name: ruff check
+        entry: bash -c 'cd src/backend && uv run ruff check --fix .'
+        language: system
+        files: ^src/backend/.*\.py$
+        pass_filenames: false
+      - id: mypy
+        name: mypy --strict
+        entry: bash -c 'cd src/backend && uv run mypy app tests migrations conftest.py'
+        language: system
+        files: ^src/backend/.*\.py$
+        pass_filenames: false
+      - id: import-linter
+        name: import-linter
+        entry: bash -c 'cd src/backend && uv run lint-imports'
+        language: system
+        files: ^src/backend/(.*\.py|pyproject\.toml)$
+        pass_filenames: false

@@ -72,7 +72,10 @@ postgres · redis · s3 (SeaweedFS)
 - Cross-module access only via the other module's `public.py` (sync queries) or events (async).
 - Only `documents` changes document status, in reaction to events.
 - Every approval goes through `review` (auto-approval is done by the `system` user), so approved data lives in one place.
-- Enforced by `import-linter`: a module may import only `public.py` and `events.py` of other modules; no cycles.
+- Enforced by `import-linter` (contracts in `src/backend/pyproject.toml`, covered by `tests/test_architecture.py`):
+  - a module may import only `public.py` and `events.py` of other modules;
+  - no cycles between modules through `public.py` (event subscriptions may go both ways);
+  - `shared` imports no modules, adapters or entrypoints (`main`, `worker`, `db_models`); adapters import no modules.
 
 ### Module layout
 

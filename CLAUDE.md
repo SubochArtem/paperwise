@@ -99,6 +99,9 @@ uv run arq app.worker.WorkerSettings  # run worker (outbox dispatch, event consu
 uv run ruff format . && uv run ruff check .
 uv run mypy app tests migrations conftest.py
 uv run pytest                        # needs Docker (testcontainers Postgres)
+uv run lint-imports                  # module boundary contracts
+uv run pre-commit install            # once per clone; hooks: ruff, mypy, import-linter
+uv run pre-commit run --all-files
 uv run alembic upgrade head          # apply migrations to local DB
 uv run alembic revision --autogenerate -m "..."
 ```

@@ -4,7 +4,7 @@
 
 - Milestone: **M1 — Scaffold**
 - Branch: none
-- Next step: `chore/tooling` — import-linter contracts, pre-commit.
+- Next step: `feat/frontend-scaffold` — last M1 item, then checkpoint review.
 
 ## Milestones
 
@@ -18,7 +18,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Docker Compose: Postgres, Redis, SeaweedFS (S3)
 - [x] SQLAlchemy async + Alembic, schema per module
 - [x] Outbox + arq worker + event dispatch with idempotent consumers
-- [ ] Tooling: import-linter, pre-commit (ruff and mypy strict already configured)
+- [x] Tooling: import-linter contracts (tested), pre-commit (ruff, mypy, import-linter, hygiene hooks)
 - [x] Test infra: pytest, pytest-asyncio, testcontainers (per-test transaction rollback)
 - [ ] Frontend: Vite + React + TS, Tailwind, shadcn/ui, TanStack Query/Router, orval client
 
@@ -73,6 +73,8 @@ Each milestone ends with a user review checkpoint.
 - Local infra credentials are dev-only defaults committed in `src/deploy`; production gets its own secrets.
 - Outbox dispatch: arq cron every second → one job per consumer; idempotency via `shared.processed_events`. No ordering guarantee.
 - `testcontainers[redis]` conflicts with arq (redis<6); tests start Redis via generic `DockerContainer`.
+- Import contracts use wildcards over `app.modules.*`, so new modules are covered automatically; cycles are checked only for sync deps (`events` imports are excluded).
+- pre-commit config lives at the repo root; hooks `cd src/backend && uv run ...`; tests are not in pre-commit (need Docker).
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
@@ -83,5 +85,6 @@ Each milestone ends with a user review checkpoint.
 
 ## Notes for next session
 
-- Continue M1 with `chore/tooling` (import-linter, pre-commit), then the frontend scaffold (last M1 item → checkpoint).
+- Next: frontend scaffold (Vite + React + TS, Tailwind, shadcn/ui, TanStack Query/Router, orval) — last M1 item → checkpoint.
+- Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
 - New consumers: register in `app/worker.py` `build_registry()`.
