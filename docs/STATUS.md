@@ -3,7 +3,7 @@
 ## Current
 
 - Milestone: **M3 — Extraction**
-- Branch: `feat/extraction-invoice` (awaiting review: adds `ExtractionStarted`)
+- Branch: none
 - Next step: `feat/extraction-rerun` — rerun extraction, give-up → `ExtractionFailed`, LLM cost; last feature of M3 (checkpoint).
 
 ## Milestones
