@@ -2,9 +2,9 @@
 
 ## Current
 
-- Milestone: **M1 — Scaffold**
-- Branch: `feat/frontend-scaffold` — done, waiting for M1 checkpoint review before merge.
-- Next step: after merge, M2 — `feat/documents-upload`.
+- Milestone: **M2 — Documents**
+- Branch: none
+- Next step: `feat/documents-upload` — upload endpoint, S3 storage, hash dedup.
 
 ## Milestones
 
@@ -13,7 +13,7 @@ Each milestone ends with a user review checkpoint.
 ### M0 — Project setup ✅
 - [x] Git repository, `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/STATUS.md`
 
-### M1 — Scaffold
+### M1 — Scaffold ✅
 - [x] Backend: uv project, FastAPI app, settings, structlog, health endpoint, ruff/mypy/pytest config
 - [x] Docker Compose: Postgres, Redis, SeaweedFS (S3)
 - [x] SQLAlchemy async + Alembic, schema per module
@@ -87,7 +87,7 @@ Each milestone ends with a user review checkpoint.
 
 ## Notes for next session
 
-- M1 checkpoint: review `feat/frontend-scaffold`, merge, then start M2 (documents upload, S3 storage, hash dedup).
+- Start M2 with `feat/documents-upload` (documents module, upload endpoint, SeaweedFS storage port, sha256 dedup).
 - After any backend API change run `npm run api:generate` in `src/frontend` and commit the result.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
