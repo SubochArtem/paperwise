@@ -4,7 +4,7 @@
 
 - Milestone: **M4 — Validation & counterparties**
 - Branch: none
-- Next step: `feat/validation-rules` — validation rules over the extracted invoice, consuming `ExtractionCompleted`.
+- Next step: `feat/validation-routing` — documents reacts to `ValidationCompleted` (documents stay in `validating` until then), amount threshold that always forces review, decide what `auto` means before the review module exists.
 
 ## Milestones
 
@@ -36,7 +36,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Rerun extraction (API + button in the documents table), give-up → `ExtractionFailed`, LLM cost
 
 ### M4 — Validation & counterparties
-- [ ] Validation rules (totals, VAT, tax ID checksum, dates, duplicates, amount anomalies)
+- [x] Validation rules (totals, VAT, tax ID checksum, dates, duplicates, amount anomalies), `GET /api/documents/{id}/issues`
 - [ ] Routing decision (auto / review)
 - [ ] Counterparties CRUD + fuzzy match + learn from approvals
 
@@ -96,6 +96,10 @@ Each milestone ends with a user review checkpoint.
 - Outbox give-up: `Consumer(on_give_up=...)` runs after the last failed try in a fresh transaction and claims `processed_events`; the worker logs and swallows give-up errors. `extraction.extract_document` gives up by recording a failed attempt and publishing `ExtractionFailed`.
 - Rerun: `POST /api/documents/{id}/extraction/rerun` → `202`, `404`, or `409` unless the document is `FAILED`. `documents.public.start_rerun()` (a write through `public.py`, owned by documents) locks the row and moves `FAILED → EXTRACTING` in the request's transaction; this prevents double reruns (checked live: parallel requests → 202 + 409). `documents.public` re-exports `DocumentStatus` / `DocumentSource` via `__all__`.
 - LLM cost: `extraction.domain.llm_cost(usage, TokenPrices)`, USD per million tokens from `LLM_PRICE_INPUT_PER_MTOK`, `LLM_PRICE_CACHED_INPUT_PER_MTOK`, `LLM_PRICE_OUTPUT_PER_MTOK`; cost is null unless all three are set; stored also for calls whose output failed validation.
+- Validation: rules in `validation/domain.py`; severity `error` → decision `review`, `warning` → informational. Tolerances: 1 cent per line, `+0.5 cent × quantity` for quantity × price (rounded unit prices), 1 cent × line count for sums; quantity × price may match the gross amount (prices incl. VAT). Tax ID checksums: INN 10/12, UNP 9 digits; other formats are not checked. Old date (> 730 days) and due-before-issue are warnings. Anomaly: gross > 3× median of the supplier's last 20 totals in the same currency (needs ≥ 3), an error.
+- Validation history (duplicates, anomalies) uses validation's own `validation_runs`, latest run per other document; rejected documents still count until review data exists (M5).
+- `extraction.public`: `get_extraction()` → `ExtractionResult` with the parsed `Invoice`; re-exports `DocType`, `Invoice`, `InvoiceLine`, `Party`.
+- Tests ignore the local `.env` (`conftest.py` clears `Settings.model_config["env_file"]`).
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
@@ -103,6 +107,7 @@ Each milestone ends with a user review checkpoint.
 - arq 0.28 pins redis-py <6 and calls deprecated `close()` (warning filtered in pytest).
 - Processed outbox rows are never purged yet; add a retention job later.
 - Worker logs every cron tick at INFO; tune if noisy.
+- Duplicate check is not race-safe: two copies validated at the same moment do not see each other. Acceptable for MVP.
 - The LLM call runs inside the consumer's DB transaction (holds a connection for its duration, ~2 s). Fine for MVP; revisit if concurrency grows.
 
 ## Notes for next session
