@@ -87,7 +87,7 @@ def _cached_tokens(usage: openai.types.CompletionUsage | None) -> int:
 
 @asynccontextmanager
 async def open_deepseek_provider(settings: Settings) -> AsyncIterator[DeepSeekLLMProvider]:
-    if settings.deepseek_api_key is None:
+    if settings.deepseek_api_key is None or not settings.deepseek_api_key.get_secret_value():
         raise RuntimeError("DEEPSEEK_API_KEY is not set")
     async with AsyncOpenAI(
         api_key=settings.deepseek_api_key.get_secret_value(),
