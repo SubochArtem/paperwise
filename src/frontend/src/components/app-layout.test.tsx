@@ -1,23 +1,11 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderApp } from '@/test/render'
-
-function stubHealth(response: Response) {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
-}
+import { describe, expect, it } from 'vitest'
+import { renderApp, stubHealth } from '@/test/render'
 
 describe('app layout', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals()
-  })
-
   it('shows API online when the health check succeeds', async () => {
-    stubHealth(
-      new Response(JSON.stringify({ status: 'ok' }), {
-        headers: { 'content-type': 'application/json' },
-      }),
-    )
+    stubHealth()
 
     renderApp()
 
@@ -34,7 +22,7 @@ describe('app layout', () => {
   })
 
   it('navigates between screens from the sidebar', async () => {
-    stubHealth(new Response(JSON.stringify({ status: 'ok' })))
+    stubHealth()
     renderApp()
 
     await userEvent.click(await screen.findByRole('link', { name: 'Documents' }))

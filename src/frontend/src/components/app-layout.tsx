@@ -1,15 +1,19 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ApiStatus } from '@/components/api-status'
+import { LanguageSwitcher } from '@/components/language-switcher'
 import { navItems } from '@/components/nav'
+import { ThemeToggle } from '@/components/theme-toggle'
 
 export function AppLayout({ children }: { children: ReactNode }) {
+  const { t } = useTranslation()
   return (
     <div className="flex min-h-svh">
       <aside className="flex w-56 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
-        <div className="px-4 py-5 text-lg font-semibold">Paperwise</div>
+        <div className="px-4 py-5 text-lg font-semibold">{t('app.name')}</div>
         <nav className="flex flex-1 flex-col gap-1 px-2">
-          {navItems.map(({ to, label, icon: Icon }) => (
+          {navItems.map(({ to, page, icon: Icon }) => (
             <Link
               key={to}
               to={to}
@@ -17,12 +21,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
               className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-sidebar-accent data-[status=active]:bg-sidebar-accent data-[status=active]:font-medium"
             >
               <Icon className="size-4" />
-              {label}
+              {t(`nav.${page}`)}
             </Link>
           ))}
         </nav>
-        <div className="p-4">
+        <div className="flex flex-col gap-3 p-4">
           <ApiStatus />
+          <div className="flex items-center gap-1">
+            <ThemeToggle />
+            <LanguageSwitcher />
+          </div>
         </div>
       </aside>
       <main className="flex-1 p-8">{children}</main>

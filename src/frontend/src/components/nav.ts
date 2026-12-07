@@ -8,19 +8,22 @@ import {
   LayoutDashboard,
   Settings,
 } from 'lucide-react'
+import type { Translation } from '@/i18n/locales/en'
+
+export type PageKey = keyof Translation['nav']
 
 export interface NavItem {
   to: '/' | '/documents' | '/review' | '/counterparties' | '/dashboard' | '/evals' | '/settings'
-  label: string
+  page: PageKey
   icon: LucideIcon
 }
 
 export const navItems: readonly NavItem[] = [
-  { to: '/', label: 'Inbox', icon: Inbox },
-  { to: '/documents', label: 'Documents', icon: FileText },
-  { to: '/review', label: 'Review', icon: ClipboardCheck },
-  { to: '/counterparties', label: 'Counterparties', icon: Building2 },
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/evals', label: 'Evals', icon: FlaskConical },
-  { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/', page: 'inbox', icon: Inbox },
+  { to: '/documents', page: 'documents', icon: FileText },
+  { to: '/review', page: 'review', icon: ClipboardCheck },
+  { to: '/counterparties', page: 'counterparties', icon: Building2 },
+  { to: '/dashboard', page: 'dashboard', icon: LayoutDashboard },
+  { to: '/evals', page: 'evals', icon: FlaskConical },
+  { to: '/settings', page: 'settings', icon: Settings },
 ]
