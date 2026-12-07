@@ -2,8 +2,8 @@
 
 ## Current
 
-- Milestone: **M2 — Documents**
-- Branch: `feat/frontend-inbox` (done, waiting for M2 checkpoint review before merge)
+- Milestone: **M3 — Extraction**
+- Branch: none
 - Next step: after merge, M3 — `LLMProvider` port + DeepSeek adapter.
 
 ## Milestones
@@ -22,7 +22,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Test infra: pytest, pytest-asyncio, testcontainers (per-test transaction rollback)
 - [x] Frontend: Vite + React + TS, Tailwind, shadcn/ui, TanStack Query/Router, orval client, Vitest; app shell with nav and API status; light/dark/system theme; i18n en/ru (react-i18next)
 
-### M2 — Documents
+### M2 — Documents ✅
 - [x] Upload, S3 storage, hash dedup
 - [x] List / get / file endpoints, `documents.public.get_document`
 - [x] Status transition table + `change_status()` (consumers are added with each event in M3+)
