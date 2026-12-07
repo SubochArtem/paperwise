@@ -19,6 +19,7 @@ class Event(BaseModel):
 
 
 type EventHandler[E: Event] = Callable[[AsyncSession, E], Awaitable[None]]
+type GiveUpHandler[E: Event] = Callable[[AsyncSession, E, Exception], Awaitable[None]]
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,8 @@ class Consumer[E: Event]:
     name: str
     event: type[E]
     handler: EventHandler[E]
+    # Runs in a fresh transaction once all retries of `handler` have failed.
+    on_give_up: GiveUpHandler[E] | None = None
 
 
 class EventRegistry:

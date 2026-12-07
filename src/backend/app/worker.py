@@ -24,7 +24,7 @@ from app.shared.config import Settings, get_settings
 from app.shared.db import create_engine, create_session_factory
 from app.shared.events import Consumer, EventRegistry
 from app.shared.logging import configure_logging
-from app.shared.outbox import dispatch_pending, handle_event
+from app.shared.outbox import dispatch_pending, give_up_event, handle_event
 
 logger = structlog.get_logger(__name__)
 
@@ -33,13 +33,15 @@ MAX_RETRY_DELAY = timedelta(minutes=5)
 
 
 def build_registry(llm: LLMProvider, storage: FileStorage, settings: Settings) -> EventRegistry:
+    extract_document = ExtractDocument(llm, storage, settings)
     return EventRegistry(
         [
             Consumer("extraction.start_extraction", DocumentReceived, start_extraction),
             Consumer(
                 "extraction.extract_document",
                 ExtractionStarted,
-                ExtractDocument(llm, storage, settings),
+                extract_document,
+                on_give_up=extract_document.give_up,
             ),
             Consumer("documents.on_extraction_started", ExtractionStarted, on_extraction_started),
             Consumer(
@@ -95,9 +97,24 @@ async def handle_event_job(ctx: dict[str, Any], consumer: str, event_id: str) ->
     except Exception as exc:
         if job_try >= HANDLE_EVENT_MAX_TRIES:
             log.exception("event_consumer_gave_up")
+            await _give_up(session_factory, ctx["registry"], consumer, UUID(event_id), exc)
             raise
         log.warning("event_consumer_failed", error=repr(exc))
         raise Retry(defer=retry_delay(job_try)) from exc
+
+
+async def _give_up(
+    session_factory: async_sessionmaker[AsyncSession],
+    registry: EventRegistry,
+    consumer: str,
+    event_id: UUID,
+    error: Exception,
+) -> None:
+    try:
+        async with session_factory() as session:
+            await give_up_event(session, registry, consumer, event_id, error)
+    except Exception:
+        logger.exception("event_give_up_failed", consumer=consumer, event_id=str(event_id))
 
 
 HANDLE_EVENT = func(handle_event_job, name="handle_event", max_tries=HANDLE_EVENT_MAX_TRIES)

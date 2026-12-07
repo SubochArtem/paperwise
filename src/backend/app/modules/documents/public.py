@@ -1,10 +1,14 @@
 from dataclasses import dataclass
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.documents.domain import DocumentSource, DocumentStatus
+from app.modules.documents.features.change_status import change_status
 from app.modules.documents.models import Document
+
+__all__ = ["DocumentInfo", "DocumentSource", "DocumentStatus", "get_document", "start_rerun"]
 
 
 @dataclass(frozen=True)
@@ -29,3 +33,17 @@ async def get_document(session: AsyncSession, document_id: UUID) -> DocumentInfo
         source=DocumentSource(document.source),
         status=DocumentStatus(document.status),
     )
+
+
+async def start_rerun(session: AsyncSession, document_id: UUID) -> bool:
+    """Moves a failed document back to EXTRACTING; returns False if it is not failed.
+
+    Does not commit: the caller publishes the rerun event in the same transaction, and the row
+    lock makes a concurrent rerun of the same document wait and then see EXTRACTING.
+    """
+    status = await session.scalar(
+        select(Document.status).where(Document.id == document_id).with_for_update()
+    )
+    if status != DocumentStatus.FAILED:
+        return False
+    return await change_status(session, document_id, DocumentStatus.EXTRACTING, reason="Rerun")

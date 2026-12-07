@@ -51,9 +51,11 @@ def started(mime_type: str = "application/pdf") -> ExtractionStarted:
     return ExtractionStarted(document_id=uuid7(), file_key=FILE_KEY, mime_type=mime_type)
 
 
-def handler(llm: FakeLLMProvider, data: bytes | None = None) -> ExtractDocument:
+def handler(
+    llm: FakeLLMProvider, data: bytes | None = None, settings: Settings | None = None
+) -> ExtractDocument:
     storage = InMemoryFileStorage({FILE_KEY: data if data is not None else make_pdf(INVOICE_TEXT)})
-    return ExtractDocument(llm, storage, Settings(app_env="test"))
+    return ExtractDocument(llm, storage, settings or Settings(app_env="test"))
 
 
 async def extractions(session: AsyncSession) -> list[Extraction]:
@@ -81,6 +83,7 @@ async def test_extracts_invoice(session: AsyncSession) -> None:
     assert (extraction.model, extraction.prompt_version) == ("fake-model", PROMPT_VERSION)
     assert (extraction.tokens_in, extraction.tokens_cached, extraction.tokens_out) == (100, 0, 50)
     assert extraction.latency_ms == 10
+    assert extraction.cost is None
     assert extraction.error is None
 
     invoice = Invoice.model_validate(extraction.data)
@@ -185,3 +188,34 @@ async def test_retryable_llm_error_is_raised_for_a_retry(session: AsyncSession) 
 
     with pytest.raises(LLMError):
         await handler(llm)(session, started())
+
+
+async def test_give_up_records_failed_attempt_and_publishes_failure(
+    session: AsyncSession,
+) -> None:
+    event = started()
+    extract = handler(FakeLLMProvider(json.dumps(INVOICE_OUTPUT)))
+    await extract(session, event)
+
+    await extract.give_up(session, event, LLMError("DeepSeek API error 503", retryable=True))
+
+    [_, extraction] = await extractions(session)
+    assert extraction.attempt == 2
+    assert extraction.error == "Gave up after repeated errors: DeepSeek API error 503"
+    [failed] = await published(session, ExtractionFailed)
+    assert (failed.extraction_id, failed.reason) == (extraction.id, extraction.error)
+
+
+async def test_cost_is_stored_when_prices_are_configured(session: AsyncSession) -> None:
+    settings = Settings(
+        app_env="test",
+        llm_price_input_per_mtok=Decimal("0.30"),
+        llm_price_cached_input_per_mtok=Decimal("0.03"),
+        llm_price_output_per_mtok=Decimal("1.20"),
+    )
+
+    await handler(FakeLLMProvider("not json"), settings=settings)(session, started())
+
+    [extraction] = await extractions(session)
+    # 100 input tokens * 0.30 + 50 output tokens * 1.20, per million tokens
+    assert extraction.cost == Decimal("0.000090")

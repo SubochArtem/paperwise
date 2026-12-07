@@ -248,6 +248,48 @@
           }
         }
       }
+    },
+    "/api/documents/{document_id}/extraction/rerun": {
+      "post": {
+        "tags": [
+          "extraction"
+        ],
+        "summary": "Rerun Extraction",
+        "operationId": "rerun_extraction",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Document not found"
+          },
+          "409": {
+            "description": "Only failed documents can be rerun"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

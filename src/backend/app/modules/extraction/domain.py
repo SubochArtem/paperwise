@@ -1,5 +1,9 @@
 from collections.abc import Sequence
+from dataclasses import dataclass
+from decimal import Decimal
 from enum import StrEnum
+
+from app.shared.llm import LLMUsage
 
 PDF_MIME_TYPE = "application/pdf"
 IMAGE_MIME_TYPES = frozenset({"image/png", "image/jpeg"})
@@ -76,3 +80,27 @@ def normalize_rate(value: object) -> object:
     if isinstance(value, str):
         value = value.strip().removesuffix("%")
     return normalize_amount(value)
+
+
+TOKENS_PER_PRICE_UNIT = 1_000_000
+COST_QUANTUM = Decimal("0.000001")
+
+
+@dataclass(frozen=True)
+class TokenPrices:
+    """Prices per million tokens."""
+
+    input: Decimal
+    cached_input: Decimal
+    output: Decimal
+
+
+def llm_cost(usage: LLMUsage, prices: TokenPrices) -> Decimal:
+    # Cached tokens are a part of input_tokens, billed at their own rate.
+    cached = min(usage.cached_input_tokens, usage.input_tokens)
+    total = (
+        (usage.input_tokens - cached) * prices.input
+        + cached * prices.cached_input
+        + usage.output_tokens * prices.output
+    )
+    return (total / TOKENS_PER_PRICE_UNIT).quantize(COST_QUANTUM)

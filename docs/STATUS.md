@@ -2,9 +2,9 @@
 
 ## Current
 
-- Milestone: **M3 — Extraction**
+- Milestone: **M4 — Validation & counterparties**
 - Branch: none
-- Next step: `feat/extraction-rerun` — rerun extraction, give-up → `ExtractionFailed`, LLM cost; last feature of M3 (checkpoint).
+- Next step: `feat/validation-rules` — validation rules over the extracted invoice, consuming `ExtractionCompleted`.
 
 ## Milestones
 
@@ -29,11 +29,11 @@ Each milestone ends with a user review checkpoint.
 - [x] SSE stream of status updates (Postgres `LISTEN/NOTIFY`)
 - [x] Frontend: Inbox (upload + live list), Documents table
 
-### M3 — Extraction
+### M3 — Extraction ✅
 - [x] `LLMProvider` port + DeepSeek adapter
 - [x] PDF text layer / page images (PyMuPDF)
 - [x] Classification + invoice schema + extraction slice
-- [ ] Rerun extraction, give-up handling, LLM cost (tokens and latency are already stored)
+- [x] Rerun extraction (API + button in the documents table), give-up → `ExtractionFailed`, LLM cost
 
 ### M4 — Validation & counterparties
 - [ ] Validation rules (totals, VAT, tax ID checksum, dates, duplicates, amount anomalies)
@@ -93,6 +93,9 @@ Each milestone ends with a user review checkpoint.
 - Invoice schema (`extraction/schemas.py`): all fields optional, lenient (`extra=ignore`); amounts are `Decimal` with a normalizer for `1 250,50` / `1.250,50` / `20%`; net/vat/gross per line and totals. Dates must be ISO, otherwise the extraction fails. Classification and extraction in one call, prompt version `invoice-v1`.
 - `extraction.extractions`: one row per attempt, unique `(document_id, attempt)`, stores tokens (in/cached/out), latency, raw response, error; `cost` is nullable until the cost feature.
 - extraction declares its own `FileStorage` port (`get` only); the S3 adapter satisfies both modules' ports. Worker opens DeepSeek + S3 in `startup` (AsyncExitStack); it fails fast without `DEEPSEEK_API_KEY`.
+- Outbox give-up: `Consumer(on_give_up=...)` runs after the last failed try in a fresh transaction and claims `processed_events`; the worker logs and swallows give-up errors. `extraction.extract_document` gives up by recording a failed attempt and publishing `ExtractionFailed`.
+- Rerun: `POST /api/documents/{id}/extraction/rerun` → `202`, `404`, or `409` unless the document is `FAILED`. `documents.public.start_rerun()` (a write through `public.py`, owned by documents) locks the row and moves `FAILED → EXTRACTING` in the request's transaction; this prevents double reruns (checked live: parallel requests → 202 + 409). `documents.public` re-exports `DocumentStatus` / `DocumentSource` via `__all__`.
+- LLM cost: `extraction.domain.llm_cost(usage, TokenPrices)`, USD per million tokens from `LLM_PRICE_INPUT_PER_MTOK`, `LLM_PRICE_CACHED_INPUT_PER_MTOK`, `LLM_PRICE_OUTPUT_PER_MTOK`; cost is null unless all three are set; stored also for calls whose output failed validation.
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
@@ -100,7 +103,6 @@ Each milestone ends with a user review checkpoint.
 - arq 0.28 pins redis-py <6 and calls deprecated `close()` (warning filtered in pytest).
 - Processed outbox rows are never purged yet; add a retention job later.
 - Worker logs every cron tick at INFO; tune if noisy.
-- When a retryable LLM error exhausts all 8 tries, nothing publishes `ExtractionFailed`: the document stays in `EXTRACTING`. Fix in the rerun feature.
 - The LLM call runs inside the consumer's DB transaction (holds a connection for its duration, ~2 s). Fine for MVP; revisit if concurrency grows.
 
 ## Notes for next session
@@ -116,4 +118,7 @@ Each milestone ends with a user review checkpoint.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
 - New consumers: register in `app/worker.py` `build_registry()`.
+- Manual test files: `~/paperwise-test-files/` (outside the repo; README lists expected results, `make_samples.py` regenerates). `07-invoice-ru-wrong-totals.pdf` is the case M4 validation must flag.
+- Extraction slice tests insert documents with raw SQL (extraction may not import documents models or test factories).
+- `GET /api/documents/{id}/extraction` (architecture API table) is not built yet; add it with the Review screen in M5.
 - `FakeLLMProvider` and `InMemoryFileStorage` in `extraction/tests/fakes.py`. Adapter tests use `httpx2.MockTransport` (openai SDK 3.x is built on `httpx2`). Smoke-tested against the real API (text + image, ~1 s per call).

@@ -1,0 +1,101 @@
+from collections.abc import AsyncIterator
+from uuid import UUID, uuid7
+
+import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.extraction.events import ExtractionStarted
+from app.modules.extraction.router import router
+from app.shared.db import get_session
+from app.shared.outbox import OutboxMessage
+
+
+@pytest.fixture
+async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    app = FastAPI()
+    app.include_router(router, prefix="/api")
+
+    async def test_session() -> AsyncIterator[AsyncSession]:
+        yield session
+
+    app.dependency_overrides[get_session] = test_session
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        yield client
+
+
+# Raw SQL: extraction may not import the documents module's models or test factories.
+async def add_document(session: AsyncSession, status: str) -> UUID:
+    document_id = uuid7()
+    await session.execute(
+        text(
+            "INSERT INTO documents.documents"
+            " (id, file_key, file_hash, filename, mime_type, size_bytes, source, status)"
+            " VALUES (:id, :key, :hash, 'invoice.pdf', 'application/pdf', 1, 'upload', :status)"
+        ),
+        {
+            "id": document_id,
+            "key": f"documents/{document_id}",
+            "hash": document_id.hex,
+            "status": status,
+        },
+    )
+    return document_id
+
+
+async def document_status(session: AsyncSession, document_id: UUID) -> str | None:
+    status: str | None = await session.scalar(
+        text("SELECT status FROM documents.documents WHERE id = :id"), {"id": document_id}
+    )
+    return status
+
+
+async def started_events(session: AsyncSession) -> list[ExtractionStarted]:
+    messages = await session.scalars(
+        select(OutboxMessage).where(OutboxMessage.event_type == ExtractionStarted.event_type)
+    )
+    return [ExtractionStarted.model_validate(m.payload) for m in messages]
+
+
+async def test_rerun_of_failed_document_starts_extraction(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    document_id = await add_document(session, "failed")
+
+    response = await client.post(f"/api/documents/{document_id}/extraction/rerun")
+
+    assert response.status_code == 202
+    assert await document_status(session, document_id) == "extracting"
+    [event] = await started_events(session)
+    assert event.document_id == document_id
+    assert (event.file_key, event.mime_type) == (f"documents/{document_id}", "application/pdf")
+
+
+@pytest.mark.parametrize("status", ["received", "extracting", "validating", "approved"])
+async def test_only_failed_documents_can_be_rerun(
+    client: AsyncClient, session: AsyncSession, status: str
+) -> None:
+    document_id = await add_document(session, status)
+
+    response = await client.post(f"/api/documents/{document_id}/extraction/rerun")
+
+    assert response.status_code == 409
+    assert await started_events(session) == []
+
+
+async def test_rerun_of_unknown_document_is_not_found(client: AsyncClient) -> None:
+    response = await client.post(f"/api/documents/{uuid7()}/extraction/rerun")
+
+    assert response.status_code == 404
+
+
+async def test_repeated_rerun_is_rejected(client: AsyncClient, session: AsyncSession) -> None:
+    document_id = await add_document(session, "failed")
+
+    first = await client.post(f"/api/documents/{document_id}/extraction/rerun")
+    second = await client.post(f"/api/documents/{document_id}/extraction/rerun")
+
+    assert (first.status_code, second.status_code) == (202, 409)
+    assert len(await started_events(session)) == 1

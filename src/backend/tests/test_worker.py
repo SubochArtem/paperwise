@@ -92,13 +92,18 @@ def test_retry_delay_grows_and_is_capped() -> None:
     assert retry_delay(20) == timedelta(minutes=5)
 
 
-async def test_failing_consumer_is_retried_until_max_tries(
+async def test_failing_consumer_is_retried_then_gives_up(
     committing_session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
+    gave_up: list[Exception] = []
+
     async def on_pinged(_: AsyncSession, __: Pinged) -> None:
         raise RuntimeError("boom")
 
-    registry = EventRegistry([Consumer("test.on_pinged", Pinged, on_pinged)])
+    async def on_give_up(_: AsyncSession, __: Pinged, error: Exception) -> None:
+        gave_up.append(error)
+
+    registry = EventRegistry([Consumer("test.on_pinged", Pinged, on_pinged, on_give_up=on_give_up)])
     event = Pinged()
     async with committing_session_factory() as session:
         publish(session, event)
@@ -113,8 +118,10 @@ async def test_failing_consumer_is_retried_until_max_tries(
 
     with pytest.raises(Retry):
         await handle_event_job(ctx(1), "test.on_pinged", str(event.event_id))
+    assert gave_up == []
     with pytest.raises(RuntimeError, match="boom"):
         await handle_event_job(ctx(HANDLE_EVENT_MAX_TRIES), "test.on_pinged", str(event.event_id))
+    assert [str(e) for e in gave_up] == ["boom"]
 
 
 def test_registry_wires_extraction_pipeline() -> None:
@@ -130,3 +137,9 @@ def test_registry_wires_extraction_pipeline() -> None:
     }
     assert consumers(ExtractionCompleted) == {"documents.on_extraction_completed"}
     assert consumers(ExtractionFailed) == {"documents.on_extraction_failed"}
+
+
+def test_extraction_gives_up_with_a_failure() -> None:
+    registry = build_registry(FakeLLMProvider(), InMemoryFileStorage(), Settings(app_env="test"))
+
+    assert registry.get("extraction.extract_document").on_give_up is not None

@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.shared.db import Base
-from app.shared.events import Event, EventRegistry
+from app.shared.events import Consumer, Event, EventRegistry
 
 logger = structlog.get_logger(__name__)
 
@@ -97,6 +97,42 @@ async def handle_event(
 ) -> bool:
     """Runs the consumer once per event; returns False if it was already processed."""
     consumer = registry.get(consumer_name)
+    event = await _claim(session, consumer, event_id)
+    if event is None:
+        return False
+    try:
+        await consumer.handler(session, event)
+        await session.commit()
+    except BaseException:
+        await session.rollback()
+        raise
+    return True
+
+
+async def give_up_event(
+    session: AsyncSession,
+    registry: EventRegistry,
+    consumer_name: str,
+    event_id: UUID,
+    error: Exception,
+) -> bool:
+    """Runs the consumer's give-up handler; returns False if there is none or the event is done."""
+    consumer = registry.get(consumer_name)
+    if consumer.on_give_up is None:
+        return False
+    event = await _claim(session, consumer, event_id)
+    if event is None:
+        return False
+    try:
+        await consumer.on_give_up(session, event, error)
+        await session.commit()
+    except BaseException:
+        await session.rollback()
+        raise
+    return True
+
+
+async def _claim(session: AsyncSession, consumer: Consumer[Any], event_id: UUID) -> Event | None:
     message = await session.get(OutboxMessage, event_id)
     if message is None:
         raise LookupError(f"Outbox message {event_id} not found")
@@ -104,18 +140,12 @@ async def handle_event(
     # Concurrent duplicates block on the primary key until the first one commits or rolls back.
     claimed = await session.scalar(
         insert(ProcessedEvent)
-        .values(consumer=consumer_name, event_id=event_id)
+        .values(consumer=consumer.name, event_id=event_id)
         .on_conflict_do_nothing()
         .returning(ProcessedEvent.event_id)
     )
     if claimed is None:
         await session.rollback()
-        return False
-
-    try:
-        await consumer.handler(session, consumer.event.model_validate(message.payload))
-        await session.commit()
-    except BaseException:
-        await session.rollback()
-        raise
-    return True
+        return None
+    event: Event = consumer.event.model_validate(message.payload)
+    return event

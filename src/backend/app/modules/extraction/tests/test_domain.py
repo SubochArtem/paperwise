@@ -1,16 +1,21 @@
+from decimal import Decimal
+
 import pytest
 
 from app.modules.extraction.domain import (
     MIN_TEXT_LAYER_CHARS,
     InputMode,
     PageMode,
+    TokenPrices,
     input_mode,
+    llm_cost,
     normalize_amount,
     normalize_rate,
     page_heading,
     page_mode,
     render_zoom,
 )
+from app.shared.llm import LLMUsage
 
 
 def test_page_with_enough_text_is_sent_as_text() -> None:
@@ -86,3 +91,20 @@ def test_normalize_rate(value: str, expected: str) -> None:
 )
 def test_input_mode(modes: list[PageMode], expected: InputMode) -> None:
     assert input_mode(modes) is expected
+
+
+PRICES = TokenPrices(input=Decimal("0.30"), cached_input=Decimal("0.03"), output=Decimal("1.20"))
+
+
+def test_llm_cost_bills_cached_input_at_its_own_rate() -> None:
+    usage = LLMUsage(input_tokens=1000, cached_input_tokens=400, output_tokens=500)
+
+    # 600 * 0.30 + 400 * 0.03 + 500 * 1.20 = 792 per million tokens
+    assert llm_cost(usage, PRICES) == Decimal("0.000792")
+
+
+def test_llm_cost_is_rounded_to_millionths() -> None:
+    usage = LLMUsage(input_tokens=1, cached_input_tokens=0, output_tokens=0)
+
+    assert llm_cost(usage, PRICES) == Decimal("0.000000")
+    assert llm_cost(usage, PRICES).as_tuple().exponent == -6

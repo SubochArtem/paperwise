@@ -8,6 +8,7 @@ from app.infrastructure.s3 import open_s3_storage
 from app.modules.documents.notifications import STATUS_CHANNEL
 from app.modules.documents.ports import FileStorage
 from app.modules.documents.router import router as documents_router
+from app.modules.extraction.router import router as extraction_router
 from app.shared import health
 from app.shared.config import Settings, get_settings
 from app.shared.db import create_engine, create_session_factory
@@ -47,6 +48,7 @@ def create_app(
     api = APIRouter(prefix="/api")
     api.include_router(health.router)
     api.include_router(documents_router)
+    api.include_router(extraction_router)
     app.include_router(api)
     return app
 
