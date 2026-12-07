@@ -204,6 +204,8 @@ POST /api/documents
 - API client: orval generates React Query hooks into `src/api/generated/` (committed) from `openapi.json`, which is exported by `python -m app.openapi`. Backend operation ids are route function names, so they become hook names (`health` → `useHealth`). Regenerate with `npm run api:generate` after any API change.
 - All requests go through the `apiFetch` mutator (`src/api/client.ts`): same-origin `/api`, cookies included, non-2xx throws `ApiError`.
 - Dev: Vite proxies `/api` to `localhost:8000`; in production Caddy serves the build and proxies `/api`.
+- Theme: light / dark / system. Tailwind `dark:` variant + shadcn CSS variables, toggled by the `.dark` class on `<html>`. Choice stored in `localStorage` (`paperwise-theme`); an inline script in `index.html` applies it before first paint. Code in `src/theme/`.
+- i18n: react-i18next, languages `en` (default, fallback) and `ru`. Dictionaries are typed TS objects in `src/i18n/locales/`; `ru` must match the `en` shape and keys are type-checked in `t()`. Detection: `localStorage` (`paperwise-language`), then browser language. All UI strings go through `t()`; document data is shown as extracted, not translated.
 - Tests: Vitest + Testing Library (jsdom); `fetch` is stubbed, routes rendered with memory history (`src/test/render.tsx`).
 - TypeScript is pinned to 6.0 because typescript-eslint does not support TS 7 yet.
 

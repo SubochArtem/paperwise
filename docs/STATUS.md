@@ -20,7 +20,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Outbox + arq worker + event dispatch with idempotent consumers
 - [x] Tooling: import-linter contracts (tested), pre-commit (ruff, mypy, import-linter, hygiene hooks)
 - [x] Test infra: pytest, pytest-asyncio, testcontainers (per-test transaction rollback)
-- [x] Frontend: Vite + React + TS, Tailwind, shadcn/ui, TanStack Query/Router, orval client, Vitest; app shell with nav and API status
+- [x] Frontend: Vite + React + TS, Tailwind, shadcn/ui, TanStack Query/Router, orval client, Vitest; app shell with nav and API status; light/dark/system theme; i18n en/ru (react-i18next)
 
 ### M2 — Documents
 - [ ] Upload, S3 storage, hash dedup
@@ -76,6 +76,7 @@ Each milestone ends with a user review checkpoint.
 - Import contracts use wildcards over `app.modules.*`, so new modules are covered automatically; cycles are checked only for sync deps (`events` imports are excluded).
 - pre-commit config lives at the repo root; hooks `cd src/backend && uv run ...`; tests are not in pre-commit (need Docker).
 - Frontend: npm; TypeScript pinned to 6.0 (typescript-eslint does not support TS 7); generated `routeTree.gen.ts` and `src/api/generated/` are committed; FastAPI operation id = route function name.
+- Theme via Tailwind `dark` class + shadcn variables; i18n via react-i18next with typed TS dictionaries (en default, ru); every UI string goes through `t()`.
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
