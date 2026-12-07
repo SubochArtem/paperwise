@@ -18,11 +18,11 @@ build/
 
 # Node
 node_modules/
-frontend/dist/
+src/frontend/dist/
 
 # Evals artifacts
-evals/data/generated/
-evals/runs/
+src/evals/data/generated/
+src/evals/runs/
 
 # IDE / OS
 .idea/

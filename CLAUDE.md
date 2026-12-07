@@ -5,6 +5,18 @@ AI-powered processing of incoming business documents (invoices first): intake â†
 - Architecture and design decisions: `docs/ARCHITECTURE.md`
 - Current progress, backlog and handoff notes: `docs/STATUS.md`
 
+## Repository layout
+
+Keep the root clean: only `README.md`, `CLAUDE.md`, `docs/`, `src/` and unavoidable dotfiles (`.gitignore`, `.github/`). All code, configs and tooling files live under `src/`.
+
+```
+docs/            ARCHITECTURE.md, STATUS.md
+src/backend/     FastAPI app, modules, worker, bot
+src/frontend/    React app
+src/evals/       datasets, generator, eval runs
+src/deploy/      docker-compose, Caddyfile
+```
+
 ## Session start
 
 1. Read `docs/STATUS.md` â€” it is the source of truth for what is done and what is next.
@@ -15,7 +27,7 @@ AI-powered processing of incoming business documents (invoices first): intake â†
 
 - Talk to the user in Russian.
 - Everything in the repository is in English: code, comments, commit messages, docs, all `.md` files.
-- When a secret or external value is needed (API key, token, password, server address), ask the user and tell them exactly where to put it, e.g. "add `DEEPSEEK_API_KEY=...` to `backend/.env`". Never invent, print or commit secrets. Keep `.env.example` up to date with variable names only.
+- When a secret or external value is needed (API key, token, password, server address), ask the user and tell them exactly where to put it, e.g. "add `DEEPSEEK_API_KEY=...` to `src/backend/.env`". Never invent, print or commit secrets. Keep `.env.example` up to date with variable names only.
 - Ask when blocked on a decision that is the user's to make; otherwise choose a sensible default and mention it.
 
 ## Project phase
@@ -55,7 +67,7 @@ AI-powered processing of incoming business documents (invoices first): intake â†
 
 ## Architecture rules (summary â€” details in `docs/ARCHITECTURE.md`)
 
-- Modular monolith with vertical slices: `backend/app/modules/<module>/features/<slice>.py`.
+- Modular monolith with vertical slices: `src/backend/app/modules/<module>/features/<slice>.py`.
 - No repository pattern: handlers use the SQLAlchemy `AsyncSession` directly.
 - Business rules live in pure functions in `domain.py` (no DB, no I/O).
 - Ports and adapters only for external dependencies: LLM, file storage, OCR, exporters, notifiers.
@@ -67,7 +79,7 @@ AI-powered processing of incoming business documents (invoices first): intake â†
 
 - Domain logic: plain unit tests.
 - Slices: integration tests against real Postgres (testcontainers); LLM and other external services replaced by fake adapters.
-- Evals (LLM quality) are separate from tests and live in `evals/`.
+- Evals (LLM quality) are separate from tests and live in `src/evals/`.
 
 ## Commands
 

@@ -28,12 +28,14 @@ Deliberately not used: LangChain/LlamaIndex (one structured call does not need a
 
 ## Repository layout
 
+The root holds only `README.md`, `CLAUDE.md`, `docs/`, `src/` and unavoidable dotfiles.
+
 ```
-backend/     FastAPI app, modules, worker, bot
-frontend/    React app
-evals/       datasets, generator, eval runs
-deploy/      docker-compose, Caddyfile
-docs/
+docs/              architecture, status
+src/backend/       FastAPI app, modules, worker, bot
+src/frontend/      React app
+src/evals/         datasets, generator, eval runs
+src/deploy/        docker-compose, Caddyfile
 ```
 
 ## Processes
@@ -75,7 +77,7 @@ postgres · redis · minio
 ### Module layout
 
 ```
-backend/app/modules/<module>/
+src/backend/app/modules/<module>/
   public.py        contract for other modules
   events.py        events published by the module
   models.py        ORM models (module schema only)
@@ -84,8 +86,8 @@ backend/app/modules/<module>/
   router.py        collects slice routes
   features/        one file per slice: request/response schemas, handler, route or event consumer
   tests/
-backend/app/infrastructure/   adapters: deepseek, minio, telegram, sheets, ...
-backend/app/shared/           settings, db session, outbox, events, logging
+src/backend/app/infrastructure/   adapters: deepseek, minio, telegram, sheets, ...
+src/backend/app/shared/           settings, db session, outbox, events, logging
 ```
 
 ### Data access
