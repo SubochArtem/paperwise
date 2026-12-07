@@ -96,8 +96,10 @@ Backend (run from `src/backend`):
 uv sync                              # install dependencies
 uv run uvicorn app.main:app --reload # run API on :8000
 uv run ruff format . && uv run ruff check .
-uv run mypy app tests
-uv run pytest
+uv run mypy app tests migrations conftest.py
+uv run pytest                        # needs Docker (testcontainers Postgres)
+uv run alembic upgrade head          # apply migrations to local DB
+uv run alembic revision --autogenerate -m "..."
 ```
 
 Extend this section as tooling is added.

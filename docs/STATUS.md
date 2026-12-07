@@ -4,7 +4,7 @@
 
 - Milestone: **M1 — Scaffold**
 - Branch: none
-- Next step: `feat/shared-db` — SQLAlchemy async + Alembic, schema per module.
+- Next step: `feat/shared-outbox` — outbox table, arq worker, event dispatch with idempotent consumers.
 
 ## Milestones
 
@@ -16,10 +16,10 @@ Each milestone ends with a user review checkpoint.
 ### M1 — Scaffold
 - [x] Backend: uv project, FastAPI app, settings, structlog, health endpoint, ruff/mypy/pytest config
 - [x] Docker Compose: Postgres, Redis, SeaweedFS (S3)
-- [ ] SQLAlchemy async + Alembic, schema per module
+- [x] SQLAlchemy async + Alembic, schema per module
 - [ ] Outbox + arq worker + event dispatch with idempotent consumers
 - [ ] Tooling: import-linter, pre-commit (ruff and mypy strict already configured)
-- [ ] Test infra: pytest, pytest-asyncio, testcontainers
+- [x] Test infra: pytest, pytest-asyncio, testcontainers (per-test transaction rollback)
 - [ ] Frontend: Vite + React + TS, Tailwind, shadcn/ui, TanStack Query/Router, orval client
 
 ### M2 — Documents
@@ -71,6 +71,7 @@ Each milestone ends with a user review checkpoint.
 - Python 3.14 (installed locally); backend is a flat `app/` package, not an installable lib (`tool.uv.package = false`).
 - File storage: SeaweedFS instead of MinIO (MinIO images are no longer published on Docker Hub).
 - Local infra credentials are dev-only defaults committed in `src/deploy`; production gets its own secrets.
+- All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
 
@@ -78,4 +79,4 @@ Each milestone ends with a user review checkpoint.
 
 ## Notes for next session
 
-- Continue M1 with `feat/shared-db`.
+- Continue M1 with `feat/shared-outbox`.
