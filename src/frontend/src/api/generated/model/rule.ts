@@ -23,4 +23,6 @@ export const Rule = {
   due_before_issue: 'due_before_issue',
   duplicate: 'duplicate',
   amount_anomaly: 'amount_anomaly',
+  amount_above_limit: 'amount_above_limit',
+  no_amount_limit: 'no_amount_limit',
 } as const;

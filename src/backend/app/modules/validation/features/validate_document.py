@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
@@ -25,7 +27,19 @@ from app.shared.outbox import publish
 logger = structlog.get_logger(__name__)
 
 
-async def validate_document(session: AsyncSession, event: ExtractionCompleted) -> None:
+@dataclass(frozen=True)
+class ValidateDocument:
+    amount_limits: Mapping[str, Decimal]
+
+    async def __call__(self, session: AsyncSession, event: ExtractionCompleted) -> None:
+        await validate_document(session, event, self.amount_limits)
+
+
+async def validate_document(
+    session: AsyncSession,
+    event: ExtractionCompleted,
+    amount_limits: Mapping[str, Decimal] | None = None,
+) -> None:
     result = await extraction.get_extraction(session, event.extraction_id)
     if result is None:
         raise LookupError(f"Extraction {event.extraction_id} not found")
@@ -46,6 +60,7 @@ async def validate_document(session: AsyncSession, event: ExtractionCompleted) -
         today=datetime.now(UTC).date(),
         prior=prior,
         supplier_totals=totals,
+        amount_limits=amount_limits,
     )
     decision = decide(issues)
 

@@ -43,6 +43,8 @@ class Rule(StrEnum):
     DUE_BEFORE_ISSUE = "due_before_issue"
     DUPLICATE = "duplicate"
     AMOUNT_ANOMALY = "amount_anomaly"
+    AMOUNT_ABOVE_LIMIT = "amount_above_limit"
+    NO_AMOUNT_LIMIT = "no_amount_limit"
 
 
 @dataclass(frozen=True)
@@ -75,11 +77,13 @@ def validate(
     today: date,
     prior: Sequence[PriorInvoice] = (),
     supplier_totals: Sequence[Decimal] = (),
+    amount_limits: Mapping[str, Decimal] | None = None,
 ) -> list[Issue]:
     """Runs all rules.
 
     `prior` holds other documents' invoices with the same number (duplicate check);
-    `supplier_totals` holds the supplier's recent gross totals in the same currency.
+    `supplier_totals` holds the supplier's recent gross totals in the same currency;
+    `amount_limits` maps a currency code to the largest gross total that may be auto-approved.
     """
     if doc_type != DocType.INVOICE or invoice is None:
         return [
@@ -94,6 +98,7 @@ def validate(
         *check_dates(invoice, today),
         *check_duplicate(key, prior),
         *check_amount_anomaly(key.gross_total, supplier_totals),
+        *check_amount_limit(key.currency, key.gross_total, amount_limits or {}),
     ]
 
 
@@ -362,6 +367,39 @@ def check_amount_anomaly(gross_total: Decimal | None, history: Sequence[Decimal]
             f"Total {gross_total} is more than {ANOMALY_FACTOR}x the supplier's usual {median}",
             "gross_total",
             {"amount": str(gross_total), "median": str(median), "factor": str(ANOMALY_FACTOR)},
+        )
+    ]
+
+
+def check_amount_limit(
+    currency: str | None, gross_total: Decimal | None, limits: Mapping[str, Decimal]
+) -> list[Issue]:
+    """Large amounts always go to review; no limits configured means no limit."""
+    if not limits or gross_total is None:
+        return []
+    limit = next(
+        (value for code, value in limits.items() if currency and code.upper() == currency), None
+    )
+    if limit is None:
+        # Without a known currency the amount cannot be compared, so a person has to look.
+        return [
+            Issue(
+                Rule.NO_AMOUNT_LIMIT,
+                Severity.ERROR,
+                f"No auto-approval limit is configured for currency {currency or 'unknown'}",
+                "currency",
+                {"currency": currency or ""},
+            )
+        ]
+    if gross_total <= limit:
+        return []
+    return [
+        Issue(
+            Rule.AMOUNT_ABOVE_LIMIT,
+            Severity.ERROR,
+            f"Total {gross_total} {currency} is above the auto-approval limit {limit}",
+            "gross_total",
+            {"amount": str(gross_total), "limit": str(limit), "currency": currency or ""},
         )
     ]
 

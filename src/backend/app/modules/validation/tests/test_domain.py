@@ -234,6 +234,31 @@ def test_amount_anomaly(history: list[str], anomaly: bool) -> None:
     assert rules(issues) == ([(Rule.AMOUNT_ANOMALY, "gross_total")] if anomaly else [])
 
 
+@pytest.mark.parametrize(
+    ("limits", "currency", "expected"),
+    [
+        ({}, "RUB", []),
+        ({"RUB": Decimal("420.60")}, "RUB", []),
+        ({"rub": Decimal(1000)}, "RUB", []),
+        ({"RUB": Decimal("420.59")}, "RUB", [(Rule.AMOUNT_ABOVE_LIMIT, "gross_total")]),
+        ({"USD": Decimal(1000)}, "RUB", [(Rule.NO_AMOUNT_LIMIT, "currency")]),
+        ({"RUB": Decimal(1000)}, None, [(Rule.NO_AMOUNT_LIMIT, "currency")]),
+    ],
+)
+def test_amount_limit(
+    limits: dict[str, Decimal], currency: str | None, expected: list[tuple[Rule, str]]
+) -> None:
+    issues = check(make_invoice(currency=currency), amount_limits=limits)
+    assert [i for i in rules(issues) if i != (Rule.MISSING_FIELD, "currency")] == expected
+    if expected:
+        assert decide(issues) == Decision.REVIEW
+
+
+def test_amount_limit_params() -> None:
+    [issue] = check(make_invoice(), amount_limits={"RUB": Decimal(100)})
+    assert issue.params == {"amount": "420.60", "limit": "100", "currency": "RUB"}
+
+
 def test_keys() -> None:
     assert supplier_key(Party(name="X", tax_id=" 7707-083893 ")) == "tax:7707083893"
     assert supplier_key(Party(name='  OOO  "Romashka", Ltd. ')) == "name:ooo romashka ltd"
