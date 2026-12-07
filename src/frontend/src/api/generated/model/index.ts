@@ -5,4 +5,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './bodyUploadDocument';
+export * from './documentSource';
+export * from './documentStatus';
 export * from './healthResponse';
+export * from './uploadDocumentResponse';
