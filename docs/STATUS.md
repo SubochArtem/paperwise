@@ -108,4 +108,4 @@ Each milestone ends with a user review checkpoint.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
 - New consumers: register in `app/worker.py` `build_registry()`.
-- DeepSeek adapter is not wired yet: open it with `open_deepseek_provider(settings)` in the worker when the extraction consumer lands (fails fast if `DEEPSEEK_API_KEY` is missing). `FakeLLMProvider` in `extraction/tests/fakes.py`. Adapter tests use `httpx2.MockTransport` (openai SDK 3.x is built on `httpx2`). Not yet smoke-tested against the real API (no key).
+- DeepSeek adapter is not wired yet: open it with `open_deepseek_provider(settings)` in the worker when the extraction consumer lands (fails fast if `DEEPSEEK_API_KEY` is missing). `FakeLLMProvider` in `extraction/tests/fakes.py`. Adapter tests use `httpx2.MockTransport` (openai SDK 3.x is built on `httpx2`). Smoke-tested against the real API (text + image, ~1 s per call). The model copies amounts as written (`1 250,50`): the extraction prompt/schema must ask for normalized decimals.
