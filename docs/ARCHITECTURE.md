@@ -106,6 +106,8 @@ RECEIVED → EXTRACTING → VALIDATING ─┬─► APPROVED ─► EXPORTED
 FAILED     (after retries are exhausted; can be rerun)
 ```
 
+Allowed transitions are an explicit table in `documents/domain.py`. Forward skips are allowed because events can arrive out of order; stale, repeated or backward transitions are ignored. Every change is appended to `status_history`.
+
 Duplicates are detected at intake by the file's sha256: no new document is created, the existing one is returned (`200` with `duplicate: true` instead of `201`).
 
 Files are stored content-addressed under `documents/<sha256[:2]>/<sha256>`; the type is detected from magic bytes (PDF, PNG, JPEG), not from the client's content type.

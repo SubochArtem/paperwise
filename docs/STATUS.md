@@ -4,7 +4,7 @@
 
 - Milestone: **M2 — Documents**
 - Branch: none
-- Next step: `feat/documents-status` — status tracking from events + status history.
+- Next step: `feat/documents-sse` — SSE stream of status updates.
 
 ## Milestones
 
@@ -25,7 +25,7 @@ Each milestone ends with a user review checkpoint.
 ### M2 — Documents
 - [x] Upload, S3 storage, hash dedup
 - [x] List / get / file endpoints, `documents.public.get_document`
-- [ ] Status tracking from events + status history
+- [x] Status transition table + `change_status()` (consumers are added with each event in M3+)
 - [ ] SSE stream of status updates
 - [ ] Frontend: Inbox (upload + live list), Documents table
 
@@ -82,6 +82,7 @@ Each milestone ends with a user review checkpoint.
 - Module slice tests build a bare `FastAPI()` with the module router (modules must not import `app.main`).
 - Document read API: `GET /api/documents` (`status` repeatable filter, `limit` ≤ 200 / `offset`, newest first, returns `items` + `total`); `GET /api/documents/{id}` includes status history; `GET /api/documents/{id}/file` streams through the backend (no presigned URLs: works behind the Vite proxy and future cookie auth), `?download=true` for attachment. Paths use the `{id:uuid}` converter so `/documents/stream` will not collide.
 - Shared response model `DocumentSummary` lives in `documents/schemas.py`; slice responses extend it.
+- Status transitions: explicit table `domain.ALLOWED_TRANSITIONS`; forward skips allowed (unordered delivery), backward / repeated / from terminal (`rejected`, `exported`) are ignored and logged, not raised (a retry would not help). `FAILED` reachable only before review; from `FAILED` any pipeline status except `RECEIVED` (rerun). `change_status()` in `documents/features/change_status.py` locks the row (`FOR UPDATE`), writes `status_history`, does not commit.
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
@@ -92,8 +93,9 @@ Each milestone ends with a user review checkpoint.
 
 ## Notes for next session
 
-- Next: `feat/documents-status` — consumers in `documents` for pipeline events that change status and append `status_history`; events of other modules do not exist yet, so start with a domain transition table (allowed from → to) and a `change_status()` helper used by consumers.
-- Module slice tests share `client` / `storage` fixtures in `documents/tests/conftest.py`.
+- Next: `feat/documents-sse` — SSE stream of status changes for the Inbox. Choose the mechanism (Postgres `LISTEN/NOTIFY` from `change_status()`/intake vs Redis pub/sub); the API process must get changes made by the worker.
+- Every documents consumer for a pipeline event calls `change_status()`. Nothing moves a document to `EXTRACTING` yet: M3 needs an `ExtractionStarted` event (not in the events table — confirm with the user, events change = checkpoint) or let `ExtractionCompleted` skip straight to `VALIDATING`.
+- Module slice tests share `client` / `storage` fixtures in `documents/tests/conftest.py`; `add_document()` factory in `documents/tests/factories.py`.
 - `page_count` and `doc_type` are filled later (extraction, M3).
 - After any backend API change run `npm run api:generate` in `src/frontend` and commit the result.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
