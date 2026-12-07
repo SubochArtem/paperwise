@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.documents import domain
+from app.modules.documents import domain, public
 from app.modules.documents.domain import DocumentStatus
 from app.modules.documents.features.change_status import change_status
 from app.modules.documents.models import Document, StatusHistory
@@ -66,3 +66,29 @@ async def test_truncates_long_reason(session: AsyncSession) -> None:
 async def test_unknown_document_raises(session: AsyncSession) -> None:
     with pytest.raises(LookupError):
         await change_status(session, uuid7(), DocumentStatus.EXTRACTING)
+
+
+async def test_start_rerun_moves_failed_document_to_extracting(session: AsyncSession) -> None:
+    document = await add_document(session, status=DocumentStatus.FAILED)
+
+    assert await public.start_rerun(session, document.id)
+
+    await session.refresh(document)
+    assert document.status == DocumentStatus.EXTRACTING
+    assert await history(session, document) == [("failed", "extracting", "Rerun")]
+
+
+@pytest.mark.parametrize("status", [DocumentStatus.EXTRACTING, DocumentStatus.VALIDATING])
+async def test_start_rerun_ignores_documents_that_are_not_failed(
+    session: AsyncSession, status: DocumentStatus
+) -> None:
+    document = await add_document(session, status=status)
+
+    assert not await public.start_rerun(session, document.id)
+
+    await session.refresh(document)
+    assert document.status == status
+
+
+async def test_start_rerun_of_unknown_document_is_rejected(session: AsyncSession) -> None:
+    assert not await public.start_rerun(session, uuid7())

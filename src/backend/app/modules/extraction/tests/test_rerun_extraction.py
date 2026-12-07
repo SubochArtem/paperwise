@@ -45,6 +45,13 @@ async def add_document(session: AsyncSession, status: str) -> UUID:
     return document_id
 
 
+async def document_status(session: AsyncSession, document_id: UUID) -> str | None:
+    status: str | None = await session.scalar(
+        text("SELECT status FROM documents.documents WHERE id = :id"), {"id": document_id}
+    )
+    return status
+
+
 async def started_events(session: AsyncSession) -> list[ExtractionStarted]:
     messages = await session.scalars(
         select(OutboxMessage).where(OutboxMessage.event_type == ExtractionStarted.event_type)
@@ -60,6 +67,7 @@ async def test_rerun_of_failed_document_starts_extraction(
     response = await client.post(f"/api/documents/{document_id}/extraction/rerun")
 
     assert response.status_code == 202
+    assert await document_status(session, document_id) == "extracting"
     [event] = await started_events(session)
     assert event.document_id == document_id
     assert (event.file_key, event.mime_type) == (f"documents/{document_id}", "application/pdf")
@@ -81,3 +89,13 @@ async def test_rerun_of_unknown_document_is_not_found(client: AsyncClient) -> No
     response = await client.post(f"/api/documents/{uuid7()}/extraction/rerun")
 
     assert response.status_code == 404
+
+
+async def test_repeated_rerun_is_rejected(client: AsyncClient, session: AsyncSession) -> None:
+    document_id = await add_document(session, "failed")
+
+    first = await client.post(f"/api/documents/{document_id}/extraction/rerun")
+    second = await client.post(f"/api/documents/{document_id}/extraction/rerun")
+
+    assert (first.status_code, second.status_code) == (202, 409)
+    assert len(await started_events(session)) == 1

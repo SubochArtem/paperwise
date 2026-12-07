@@ -23,7 +23,7 @@ async def rerun_extraction(document_id: UUID, session: SessionDep) -> Response:
     document = await documents.get_document(session, document_id)
     if document is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found")
-    if document.status is not documents.DocumentStatus.FAILED:
+    if not await documents.start_rerun(session, document_id):
         raise HTTPException(status.HTTP_409_CONFLICT, "Only failed documents can be rerun")
     publish(
         session,
