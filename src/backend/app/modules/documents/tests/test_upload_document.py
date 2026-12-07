@@ -1,8 +1,6 @@
-from collections.abc import AsyncIterator
 
 import pytest
-from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
+from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,34 +9,11 @@ from app.modules.documents.domain import DocumentSource
 from app.modules.documents.features import upload_document
 from app.modules.documents.features.upload_document import receive_document
 from app.modules.documents.models import Document, StatusHistory
-from app.modules.documents.router import router
+from app.modules.documents.tests.conftest import MAX_UPLOAD_BYTES
 from app.modules.documents.tests.fakes import InMemoryFileStorage
-from app.shared.config import Settings
-from app.shared.db import get_session
 from app.shared.outbox import OutboxMessage
 
 PDF = b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n"
-MAX_UPLOAD_BYTES = 1024
-
-
-@pytest.fixture
-def storage() -> InMemoryFileStorage:
-    return InMemoryFileStorage()
-
-
-@pytest.fixture
-async def client(session: AsyncSession, storage: InMemoryFileStorage) -> AsyncIterator[AsyncClient]:
-    app = FastAPI()
-    app.include_router(router, prefix="/api")
-    app.state.settings = Settings(app_env="test", max_upload_bytes=MAX_UPLOAD_BYTES)
-    app.state.file_storage = storage
-
-    async def test_session() -> AsyncIterator[AsyncSession]:
-        yield session
-
-    app.dependency_overrides[get_session] = test_session
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        yield client
 
 
 async def upload(
