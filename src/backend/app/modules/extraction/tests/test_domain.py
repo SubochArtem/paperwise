@@ -2,7 +2,11 @@ import pytest
 
 from app.modules.extraction.domain import (
     MIN_TEXT_LAYER_CHARS,
+    InputMode,
     PageMode,
+    input_mode,
+    normalize_amount,
+    normalize_rate,
     page_heading,
     page_mode,
     render_zoom,
@@ -45,3 +49,40 @@ def test_zoom_for_degenerate_page() -> None:
 
 def test_page_heading() -> None:
     assert page_heading(2, 3) == "--- Page 2 of 3 ---"
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("1250.50", "1250.50"),
+        ("1 250,50", "1250.50"),
+        ("1\N{NO-BREAK SPACE}250,50", "1250.50"),
+        ("1.250,50", "1250.50"),
+        ("1,250.50", "1250.50"),
+        ("1'250.50", "1250.50"),
+        ("12,5", "12.5"),
+        ("", None),
+        (" ", None),
+        (12.5, 12.5),
+        (None, None),
+    ],
+)
+def test_normalize_amount(value: object, expected: object) -> None:
+    assert normalize_amount(value) == expected
+
+
+@pytest.mark.parametrize(("value", "expected"), [("20%", "20"), (" 10 % ", "10"), ("0", "0")])
+def test_normalize_rate(value: str, expected: str) -> None:
+    assert normalize_rate(value) == expected
+
+
+@pytest.mark.parametrize(
+    ("modes", "expected"),
+    [
+        ([PageMode.TEXT, PageMode.TEXT], InputMode.TEXT),
+        ([PageMode.IMAGE], InputMode.IMAGE),
+        ([PageMode.TEXT, PageMode.IMAGE], InputMode.MIXED),
+    ],
+)
+def test_input_mode(modes: list[PageMode], expected: InputMode) -> None:
+    assert input_mode(modes) is expected

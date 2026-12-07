@@ -17,3 +17,11 @@ class FakeLLMProvider:
             usage=LLMUsage(input_tokens=100, cached_input_tokens=0, output_tokens=50),
             latency_ms=10,
         )
+
+
+class InMemoryFileStorage:
+    def __init__(self, objects: dict[str, bytes] | None = None) -> None:
+        self.objects = objects or {}
+
+    async def get(self, key: str) -> bytes:
+        return self.objects[key]

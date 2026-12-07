@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from enum import StrEnum
 
 PDF_MIME_TYPE = "application/pdf"
@@ -34,3 +35,44 @@ def render_zoom(width_pt: float, height_pt: float, *, dpi: int, max_side_px: int
 
 def page_heading(number: int, page_count: int) -> str:
     return f"--- Page {number} of {page_count} ---"
+
+
+class InputMode(StrEnum):
+    TEXT = "text"
+    IMAGE = "image"
+    MIXED = "mixed"
+
+
+def input_mode(page_modes: Sequence[PageMode]) -> InputMode:
+    modes = set(page_modes)
+    if modes == {PageMode.TEXT}:
+        return InputMode.TEXT
+    if modes == {PageMode.IMAGE}:
+        return InputMode.IMAGE
+    return InputMode.MIXED
+
+
+_GROUPING_CHARS = str.maketrans(
+    "", "", " '\N{NO-BREAK SPACE}\N{NARROW NO-BREAK SPACE}\N{THIN SPACE}"
+)
+
+
+def normalize_amount(value: object) -> object:
+    """Turns `1 250,50` or `1.250,50` into `1250.50`; non-strings are left to Pydantic."""
+    if not isinstance(value, str):
+        return value
+    text = value.translate(_GROUPING_CHARS)
+    if not text:
+        return None
+    comma, dot = text.rfind(","), text.rfind(".")
+    if comma > dot:
+        text = text.replace(".", "").replace(",", ".")
+    elif comma != -1:
+        text = text.replace(",", "")
+    return text
+
+
+def normalize_rate(value: object) -> object:
+    if isinstance(value, str):
+        value = value.strip().removesuffix("%")
+    return normalize_amount(value)

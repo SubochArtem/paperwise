@@ -1,0 +1,187 @@
+import json
+from decimal import Decimal
+from typing import Any
+from uuid import uuid7
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.extraction.events import (
+    ExtractionCompleted,
+    ExtractionFailed,
+    ExtractionStarted,
+)
+from app.modules.extraction.features.extract_document import ExtractDocument
+from app.modules.extraction.models import Extraction
+from app.modules.extraction.prompt import PROMPT_VERSION
+from app.modules.extraction.schemas import Invoice
+from app.modules.extraction.tests.fakes import FakeLLMProvider, InMemoryFileStorage
+from app.modules.extraction.tests.pdfs import INVOICE_TEXT, make_pdf
+from app.shared.config import Settings
+from app.shared.events import Event
+from app.shared.llm import ImagePart, LLMError, TextPart
+from app.shared.outbox import OutboxMessage
+
+FILE_KEY = "documents/ab/abc"
+
+INVOICE_OUTPUT: dict[str, Any] = {
+    "doc_type": "invoice",
+    "invoice": {
+        "number": "42",
+        "issue_date": "2026-12-05",
+        "currency": "EUR",
+        "supplier": {"name": "Acme LLC", "tax_id": "123456789"},
+        "lines": [
+            {
+                "description": "Paper A4",
+                "quantity": "10",
+                "unit_price": "1 250,50",
+                "net_amount": "12505.00",
+                "vat_rate": "20%",
+            }
+        ],
+        "gross_total": "15006.00",
+        "confidence": 0.99,
+    },
+}
+
+
+def started(mime_type: str = "application/pdf") -> ExtractionStarted:
+    return ExtractionStarted(document_id=uuid7(), file_key=FILE_KEY, mime_type=mime_type)
+
+
+def handler(llm: FakeLLMProvider, data: bytes | None = None) -> ExtractDocument:
+    storage = InMemoryFileStorage({FILE_KEY: data if data is not None else make_pdf(INVOICE_TEXT)})
+    return ExtractDocument(llm, storage, Settings(app_env="test"))
+
+
+async def extractions(session: AsyncSession) -> list[Extraction]:
+    return list(await session.scalars(select(Extraction).order_by(Extraction.attempt)))
+
+
+async def published[E: Event](session: AsyncSession, event_class: type[E]) -> list[E]:
+    messages = await session.scalars(
+        select(OutboxMessage).where(OutboxMessage.event_type == event_class.event_type)
+    )
+    return [event_class.model_validate(m.payload) for m in messages]
+
+
+async def test_extracts_invoice(session: AsyncSession) -> None:
+    llm = FakeLLMProvider(json.dumps(INVOICE_OUTPUT))
+    event = started()
+
+    await handler(llm)(session, event)
+
+    [extraction] = await extractions(session)
+    assert extraction.document_id == event.document_id
+    assert extraction.attempt == 1
+    assert extraction.doc_type == "invoice"
+    assert (extraction.page_count, extraction.input_mode) == (1, "text")
+    assert (extraction.model, extraction.prompt_version) == ("fake-model", PROMPT_VERSION)
+    assert (extraction.tokens_in, extraction.tokens_cached, extraction.tokens_out) == (100, 0, 50)
+    assert extraction.latency_ms == 10
+    assert extraction.error is None
+
+    invoice = Invoice.model_validate(extraction.data)
+    assert invoice.number == "42"
+    assert invoice.supplier.name == "Acme LLC"
+    assert invoice.lines[0].unit_price == Decimal("1250.50")
+    assert invoice.lines[0].vat_rate == Decimal(20)
+    assert invoice.gross_total == Decimal("15006.00")
+    assert extraction.data is not None
+    assert extraction.data["gross_total"] == "15006.00"
+    assert "confidence" not in extraction.data
+
+    [completed] = await published(session, ExtractionCompleted)
+    assert completed.extraction_id == extraction.id
+    assert (completed.doc_type, completed.page_count) == ("invoice", 1)
+    assert await published(session, ExtractionFailed) == []
+
+    [request] = llm.requests
+    assert isinstance(request.content[0], TextPart)
+    assert INVOICE_TEXT in request.content[0].text
+
+
+async def test_other_document_has_no_data(session: AsyncSession) -> None:
+    llm = FakeLLMProvider(json.dumps({"doc_type": "other", "invoice": None}))
+
+    await handler(llm)(session, started())
+
+    [extraction] = await extractions(session)
+    assert (extraction.doc_type, extraction.data) == ("other", None)
+    [completed] = await published(session, ExtractionCompleted)
+    assert completed.doc_type == "other"
+
+
+async def test_image_is_sent_to_the_model(session: AsyncSession) -> None:
+    llm = FakeLLMProvider(json.dumps(INVOICE_OUTPUT))
+
+    await handler(llm, b"\x89PNG-image")(session, started("image/png"))
+
+    [extraction] = await extractions(session)
+    assert extraction.input_mode == "image"
+    assert llm.requests[0].content[0] == ImagePart(data=b"\x89PNG-image", mime_type="image/png")
+
+
+async def test_each_run_is_a_new_attempt(session: AsyncSession) -> None:
+    output = json.dumps(INVOICE_OUTPUT)
+    event = started()
+
+    await handler(FakeLLMProvider(output))(session, event)
+    await handler(FakeLLMProvider(output))(session, event)
+
+    assert [e.attempt for e in await extractions(session)] == [1, 2]
+
+
+@pytest.mark.parametrize(
+    ("response", "error"),
+    [
+        ("not json", "Invalid JSON"),
+        (json.dumps({"doc_type": "receipt"}), "doc_type"),
+        (json.dumps({"doc_type": "invoice", "invoice": {"issue_date": "05.12.2026"}}), "date"),
+        (LLMError("DeepSeek output truncated", retryable=False), "truncated"),
+    ],
+)
+async def test_bad_model_output_fails_extraction(
+    session: AsyncSession, response: str | LLMError, error: str
+) -> None:
+    event = started()
+
+    await handler(FakeLLMProvider(response))(session, event)
+
+    [extraction] = await extractions(session)
+    assert extraction.error is not None
+    assert error in extraction.error
+    assert extraction.doc_type is None
+    [failed] = await published(session, ExtractionFailed)
+    assert (failed.document_id, failed.extraction_id) == (event.document_id, extraction.id)
+    assert failed.reason == extraction.error
+    assert await published(session, ExtractionCompleted) == []
+
+
+async def test_model_output_is_kept_when_it_does_not_parse(session: AsyncSession) -> None:
+    await handler(FakeLLMProvider("not json"))(session, started())
+
+    [extraction] = await extractions(session)
+    assert extraction.model == "fake-model"
+    assert extraction.raw_response == {"text": "not json"}
+
+
+async def test_unreadable_file_fails_without_calling_the_model(session: AsyncSession) -> None:
+    llm = FakeLLMProvider()
+
+    await handler(llm, b"%PDF-broken")(session, started())
+
+    [extraction] = await extractions(session)
+    assert extraction.error is not None
+    assert "Cannot open PDF" in extraction.error
+    assert llm.requests == []
+    assert len(await published(session, ExtractionFailed)) == 1
+
+
+async def test_retryable_llm_error_is_raised_for_a_retry(session: AsyncSession) -> None:
+    llm = FakeLLMProvider(LLMError("DeepSeek API error 503", retryable=True))
+
+    with pytest.raises(LLMError):
+        await handler(llm)(session, started())

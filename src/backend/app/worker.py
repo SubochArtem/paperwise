@@ -1,3 +1,4 @@
+from contextlib import AsyncExitStack
 from datetime import timedelta
 from typing import Any
 from uuid import UUID
@@ -7,9 +8,21 @@ from arq import Retry, cron, func
 from arq.connections import ArqRedis, RedisSettings
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.shared.config import get_settings
+from app.infrastructure.deepseek import open_deepseek_provider
+from app.infrastructure.s3 import open_s3_storage
+from app.modules.documents.events import DocumentReceived
+from app.modules.documents.features.track_extraction import (
+    on_extraction_completed,
+    on_extraction_failed,
+    on_extraction_started,
+)
+from app.modules.extraction.events import ExtractionCompleted, ExtractionFailed, ExtractionStarted
+from app.modules.extraction.features.extract_document import ExtractDocument
+from app.modules.extraction.features.start_extraction import start_extraction
+from app.modules.extraction.ports import FileStorage, LLMProvider
+from app.shared.config import Settings, get_settings
 from app.shared.db import create_engine, create_session_factory
-from app.shared.events import EventRegistry
+from app.shared.events import Consumer, EventRegistry
 from app.shared.logging import configure_logging
 from app.shared.outbox import dispatch_pending, handle_event
 
@@ -19,8 +32,22 @@ HANDLE_EVENT_MAX_TRIES = 8
 MAX_RETRY_DELAY = timedelta(minutes=5)
 
 
-def build_registry() -> EventRegistry:
-    return EventRegistry()
+def build_registry(llm: LLMProvider, storage: FileStorage, settings: Settings) -> EventRegistry:
+    return EventRegistry(
+        [
+            Consumer("extraction.start_extraction", DocumentReceived, start_extraction),
+            Consumer(
+                "extraction.extract_document",
+                ExtractionStarted,
+                ExtractDocument(llm, storage, settings),
+            ),
+            Consumer("documents.on_extraction_started", ExtractionStarted, on_extraction_started),
+            Consumer(
+                "documents.on_extraction_completed", ExtractionCompleted, on_extraction_completed
+            ),
+            Consumer("documents.on_extraction_failed", ExtractionFailed, on_extraction_failed),
+        ]
+    )
 
 
 def retry_delay(job_try: int) -> timedelta:
@@ -30,14 +57,18 @@ def retry_delay(job_try: int) -> timedelta:
 async def startup(ctx: dict[str, Any]) -> None:
     settings = get_settings()
     configure_logging(settings)
+    stack = AsyncExitStack()
+    ctx["resources"] = stack
+    llm = await stack.enter_async_context(open_deepseek_provider(settings))
+    storage = await stack.enter_async_context(open_s3_storage(settings))
     engine = create_engine(settings.database_url)
-    ctx["engine"] = engine
+    stack.push_async_callback(engine.dispose)
     ctx["session_factory"] = create_session_factory(engine)
-    ctx["registry"] = build_registry()
+    ctx["registry"] = build_registry(llm, storage, settings)
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:
-    await ctx["engine"].dispose()
+    await ctx["resources"].aclose()
 
 
 async def dispatch_outbox(ctx: dict[str, Any]) -> int:
