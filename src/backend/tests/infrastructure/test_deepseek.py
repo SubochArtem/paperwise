@@ -6,6 +6,7 @@ from typing import Any
 import httpx2
 import pytest
 from openai import AsyncOpenAI
+from pydantic import SecretStr
 
 from app.infrastructure.deepseek import DeepSeekLLMProvider, open_deepseek_provider
 from app.modules.extraction.ports import LLMProvider
@@ -157,9 +158,10 @@ async def test_maps_connection_errors(
     assert error.value.retryable is True
 
 
-async def test_open_requires_api_key() -> None:
+@pytest.mark.parametrize("api_key", [None, SecretStr("")])
+async def test_open_requires_api_key(api_key: SecretStr | None) -> None:
     with pytest.raises(RuntimeError, match="DEEPSEEK_API_KEY"):
-        async with open_deepseek_provider(Settings(app_env="test", deepseek_api_key=None)):
+        async with open_deepseek_provider(Settings(app_env="test", deepseek_api_key=api_key)):
             pass
 
 
