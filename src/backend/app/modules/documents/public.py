@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.documents.domain import DocumentSource, DocumentStatus
 from app.modules.documents.models import Document
 
+__all__ = ["DocumentInfo", "DocumentSource", "DocumentStatus", "get_document"]
+
 
 @dataclass(frozen=True)
 class DocumentInfo:
