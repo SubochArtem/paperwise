@@ -46,3 +46,55 @@ def test_clean_filename_truncates_and_keeps_extension() -> None:
 
     assert len(name) == domain.MAX_FILENAME_LENGTH
     assert name.endswith(".pdf")
+
+
+S = domain.DocumentStatus
+
+
+def test_every_status_has_transitions() -> None:
+    assert set(domain.ALLOWED_TRANSITIONS) == set(S)
+
+
+@pytest.mark.parametrize(
+    ("from_status", "to_status"),
+    [
+        (S.RECEIVED, S.EXTRACTING),
+        (S.EXTRACTING, S.VALIDATING),
+        (S.VALIDATING, S.NEEDS_REVIEW),
+        (S.VALIDATING, S.APPROVED),
+        (S.NEEDS_REVIEW, S.APPROVED),
+        (S.NEEDS_REVIEW, S.REJECTED),
+        (S.APPROVED, S.EXPORTED),
+        (S.EXTRACTING, S.FAILED),
+        (S.FAILED, S.EXTRACTING),
+        (S.RECEIVED, S.NEEDS_REVIEW),
+        (S.EXTRACTING, S.EXPORTED),
+    ],
+)
+def test_allowed_transitions(from_status: S, to_status: S) -> None:
+    assert domain.can_transition(from_status, to_status)
+
+
+@pytest.mark.parametrize(
+    ("from_status", "to_status"),
+    [
+        (S.RECEIVED, S.RECEIVED),
+        (S.VALIDATING, S.EXTRACTING),
+        (S.NEEDS_REVIEW, S.VALIDATING),
+        (S.APPROVED, S.NEEDS_REVIEW),
+        (S.APPROVED, S.REJECTED),
+        (S.APPROVED, S.FAILED),
+        (S.NEEDS_REVIEW, S.FAILED),
+        (S.REJECTED, S.APPROVED),
+        (S.REJECTED, S.EXPORTED),
+        (S.EXPORTED, S.APPROVED),
+        (S.FAILED, S.RECEIVED),
+    ],
+)
+def test_forbidden_transitions(from_status: S, to_status: S) -> None:
+    assert not domain.can_transition(from_status, to_status)
+
+
+@pytest.mark.parametrize("status", list(S))
+def test_no_transition_back_to_received(status: S) -> None:
+    assert not domain.can_transition(status, S.RECEIVED)

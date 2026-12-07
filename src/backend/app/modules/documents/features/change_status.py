@@ -1,0 +1,56 @@
+from uuid import UUID
+
+import structlog
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.documents import domain
+from app.modules.documents.domain import DocumentStatus
+from app.modules.documents.models import Document, StatusHistory
+
+logger = structlog.get_logger(__name__)
+
+
+async def change_status(
+    session: AsyncSession,
+    document_id: UUID,
+    to_status: DocumentStatus,
+    *,
+    reason: str | None = None,
+) -> bool:
+    """Applies a transition for an event consumer; returns False if the event is stale or repeated.
+
+    Does not commit: the consumer's transaction also records the processed event.
+    """
+    # The row lock serialises consumers of different events for the same document.
+    document = await session.scalar(
+        select(Document).where(Document.id == document_id).with_for_update()
+    )
+    if document is None:
+        raise LookupError(f"Document {document_id} not found")
+
+    from_status = DocumentStatus(document.status)
+    if not domain.can_transition(from_status, to_status):
+        if from_status != to_status:
+            logger.info(
+                "status_transition_ignored",
+                document_id=str(document_id),
+                from_status=from_status,
+                to_status=to_status,
+            )
+        return False
+
+    document.status = to_status
+    session.add(
+        StatusHistory(
+            document_id=document_id,
+            from_status=from_status,
+            to_status=to_status,
+            reason=reason[: domain.MAX_STATUS_REASON_LENGTH] if reason else None,
+        )
+    )
+    await session.flush()
+    logger.info(
+        "status_changed", document_id=str(document_id), from_status=from_status, to_status=to_status
+    )
+    return True
