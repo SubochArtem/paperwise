@@ -1,0 +1,112 @@
+from collections.abc import AsyncIterator
+from datetime import timedelta
+from typing import Any, ClassVar
+
+import pytest
+from arq import Retry, Worker
+from arq.connections import RedisSettings, create_pool
+from sqlalchemy import delete
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+
+from app.shared.db import create_session_factory
+from app.shared.events import Consumer, Event, EventRegistry
+from app.shared.outbox import OutboxMessage, ProcessedEvent, publish
+from app.worker import (
+    HANDLE_EVENT,
+    HANDLE_EVENT_MAX_TRIES,
+    dispatch_outbox,
+    handle_event_job,
+    retry_delay,
+)
+
+
+class Pinged(Event):
+    event_type: ClassVar[str] = "test.Pinged"
+
+
+@pytest.fixture
+async def committing_session_factory(
+    engine: AsyncEngine,
+) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    session_factory = create_session_factory(engine)
+    yield session_factory
+    async with session_factory() as session:
+        await session.execute(delete(ProcessedEvent))
+        await session.execute(delete(OutboxMessage))
+        await session.commit()
+
+
+async def test_published_event_reaches_consumer_through_redis(
+    committing_session_factory: async_sessionmaker[AsyncSession], redis_url: str
+) -> None:
+    received: list[Pinged] = []
+
+    async def on_pinged(_: AsyncSession, event: Pinged) -> None:
+        received.append(event)
+
+    registry = EventRegistry([Consumer("test.on_pinged", Pinged, on_pinged)])
+    event = Pinged()
+    async with committing_session_factory() as session:
+        publish(session, event)
+        await session.commit()
+
+    redis_settings = RedisSettings.from_dsn(redis_url)
+    redis = await create_pool(redis_settings)
+    dispatch_ctx: dict[str, Any] = {
+        "redis": redis,
+        "session_factory": committing_session_factory,
+        "registry": registry,
+    }
+
+    async def startup(ctx: dict[Any, Any]) -> None:
+        ctx.update(session_factory=committing_session_factory, registry=registry)
+
+    worker = Worker(
+        functions=[HANDLE_EVENT],
+        redis_settings=redis_settings,
+        on_startup=startup,
+        burst=True,
+        poll_delay=0.05,
+        handle_signals=False,
+    )
+    try:
+        assert await dispatch_outbox(dispatch_ctx) == 1
+        assert await dispatch_outbox(dispatch_ctx) == 0
+        await worker.main()
+    finally:
+        await worker.close()
+        await redis.aclose()
+
+    assert received == [event]
+    assert worker.jobs_complete == 1
+
+
+def test_retry_delay_grows_and_is_capped() -> None:
+    assert retry_delay(1) == timedelta(seconds=2)
+    assert retry_delay(3) == timedelta(seconds=8)
+    assert retry_delay(20) == timedelta(minutes=5)
+
+
+async def test_failing_consumer_is_retried_until_max_tries(
+    committing_session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    async def on_pinged(_: AsyncSession, __: Pinged) -> None:
+        raise RuntimeError("boom")
+
+    registry = EventRegistry([Consumer("test.on_pinged", Pinged, on_pinged)])
+    event = Pinged()
+    async with committing_session_factory() as session:
+        publish(session, event)
+        await session.commit()
+
+    def ctx(job_try: int) -> dict[str, Any]:
+        return {
+            "session_factory": committing_session_factory,
+            "registry": registry,
+            "job_try": job_try,
+        }
+
+    with pytest.raises(Retry):
+        await handle_event_job(ctx(1), "test.on_pinged", str(event.event_id))
+    with pytest.raises(RuntimeError, match="boom"):
+        await handle_event_job(ctx(HANDLE_EVENT_MAX_TRIES), "test.on_pinged", str(event.event_id))

@@ -4,7 +4,7 @@
 
 - Milestone: **M1 — Scaffold**
 - Branch: none
-- Next step: `feat/shared-outbox` — outbox table, arq worker, event dispatch with idempotent consumers.
+- Next step: `chore/tooling` — import-linter contracts, pre-commit.
 
 ## Milestones
 
@@ -17,7 +17,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Backend: uv project, FastAPI app, settings, structlog, health endpoint, ruff/mypy/pytest config
 - [x] Docker Compose: Postgres, Redis, SeaweedFS (S3)
 - [x] SQLAlchemy async + Alembic, schema per module
-- [ ] Outbox + arq worker + event dispatch with idempotent consumers
+- [x] Outbox + arq worker + event dispatch with idempotent consumers
 - [ ] Tooling: import-linter, pre-commit (ruff and mypy strict already configured)
 - [x] Test infra: pytest, pytest-asyncio, testcontainers (per-test transaction rollback)
 - [ ] Frontend: Vite + React + TS, Tailwind, shadcn/ui, TanStack Query/Router, orval client
@@ -71,12 +71,17 @@ Each milestone ends with a user review checkpoint.
 - Python 3.14 (installed locally); backend is a flat `app/` package, not an installable lib (`tool.uv.package = false`).
 - File storage: SeaweedFS instead of MinIO (MinIO images are no longer published on Docker Hub).
 - Local infra credentials are dev-only defaults committed in `src/deploy`; production gets its own secrets.
+- Outbox dispatch: arq cron every second → one job per consumer; idempotency via `shared.processed_events`. No ordering guarantee.
+- `testcontainers[redis]` conflicts with arq (redis<6); tests start Redis via generic `DockerContainer`.
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
 
-- None.
+- arq 0.28 pins redis-py <6 and calls deprecated `close()` (warning filtered in pytest).
+- Processed outbox rows are never purged yet; add a retention job later.
+- Worker logs every cron tick at INFO; tune if noisy.
 
 ## Notes for next session
 
-- Continue M1 with `feat/shared-outbox`.
+- Continue M1 with `chore/tooling` (import-linter, pre-commit), then the frontend scaffold (last M1 item → checkpoint).
+- New consumers: register in `app/worker.py` `build_registry()`.
