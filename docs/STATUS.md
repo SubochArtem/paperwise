@@ -4,7 +4,7 @@
 
 - Milestone: **M1 — Scaffold**
 - Branch: none
-- Next step: `chore/infra-compose` — Docker Compose with Postgres, Redis, MinIO.
+- Next step: `feat/shared-db` — SQLAlchemy async + Alembic, schema per module.
 
 ## Milestones
 
@@ -15,7 +15,7 @@ Each milestone ends with a user review checkpoint.
 
 ### M1 — Scaffold
 - [x] Backend: uv project, FastAPI app, settings, structlog, health endpoint, ruff/mypy/pytest config
-- [ ] Docker Compose: Postgres, Redis, MinIO
+- [x] Docker Compose: Postgres, Redis, SeaweedFS (S3)
 - [ ] SQLAlchemy async + Alembic, schema per module
 - [ ] Outbox + arq worker + event dispatch with idempotent consumers
 - [ ] Tooling: import-linter, pre-commit (ruff and mypy strict already configured)
@@ -23,7 +23,7 @@ Each milestone ends with a user review checkpoint.
 - [ ] Frontend: Vite + React + TS, Tailwind, shadcn/ui, TanStack Query/Router, orval client
 
 ### M2 — Documents
-- [ ] Upload, MinIO storage, hash dedup
+- [ ] Upload, S3 storage, hash dedup
 - [ ] List / get / file URL endpoints
 - [ ] Status tracking from events + status history
 - [ ] SSE stream of status updates
@@ -69,6 +69,8 @@ Each milestone ends with a user review checkpoint.
 - LLM: DeepSeek (V4.1 Flash, vision-capable) behind `LLMProvider`; verify exact model id in the DeepSeek console.
 - Merge regular features without review; review at checkpoints.
 - Python 3.14 (installed locally); backend is a flat `app/` package, not an installable lib (`tool.uv.package = false`).
+- File storage: SeaweedFS instead of MinIO (MinIO images are no longer published on Docker Hub).
+- Local infra credentials are dev-only defaults committed in `src/deploy`; production gets its own secrets.
 
 ## Known issues / environment
 
@@ -76,4 +78,4 @@ Each milestone ends with a user review checkpoint.
 
 ## Notes for next session
 
-- Continue M1 with `chore/infra-compose`, then SQLAlchemy + Alembic.
+- Continue M1 with `feat/shared-db`.
