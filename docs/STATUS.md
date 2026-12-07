@@ -4,7 +4,7 @@
 
 - Milestone: **M2 — Documents**
 - Branch: none
-- Next step: `feat/documents-upload` — upload endpoint, S3 storage, hash dedup.
+- Next step: `feat/documents-read` — list / get / file URL endpoints.
 
 ## Milestones
 
@@ -23,7 +23,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Frontend: Vite + React + TS, Tailwind, shadcn/ui, TanStack Query/Router, orval client, Vitest; app shell with nav and API status; light/dark/system theme; i18n en/ru (react-i18next)
 
 ### M2 — Documents
-- [ ] Upload, S3 storage, hash dedup
+- [x] Upload, S3 storage, hash dedup
 - [ ] List / get / file URL endpoints
 - [ ] Status tracking from events + status history
 - [ ] SSE stream of status updates
@@ -77,6 +77,9 @@ Each milestone ends with a user review checkpoint.
 - pre-commit config lives at the repo root; hooks `cd src/backend && uv run ...`; tests are not in pre-commit (need Docker).
 - Frontend: npm; TypeScript pinned to 6.0 (typescript-eslint does not support TS 7); generated `routeTree.gen.ts` and `src/api/generated/` are committed; FastAPI operation id = route function name.
 - Theme via Tailwind `dark` class + shadcn variables; i18n via react-i18next with typed TS dictionaries (en default, ru); every UI string goes through `t()`.
+- Intake: `receive_document()` in `documents/features/upload_document.py` is the single entry for all channels (upload, Telegram, email). Duplicate file → existing document returned, no `DUPLICATE` status. Type from magic bytes; S3 keys content-addressed by sha256. Max upload size: `MAX_UPLOAD_BYTES` (20 MB).
+- S3 client: aiobotocore (aioboto3 has no type stubs). `FileStorage` port lives in `documents/ports.py`; the app opens the S3 adapter in the lifespan and creates the bucket if missing. `SettingsDep` reads settings from `app.state`.
+- Module slice tests build a bare `FastAPI()` with the module router (modules must not import `app.main`).
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
@@ -87,7 +90,8 @@ Each milestone ends with a user review checkpoint.
 
 ## Notes for next session
 
-- Start M2 with `feat/documents-upload` (documents module, upload endpoint, SeaweedFS storage port, sha256 dedup).
+- Next: `feat/documents-read` — `GET /api/documents` (paginated, filter by status), `GET /api/documents/{id}`, `GET /api/documents/{id}/file` (stream from storage or presigned URL), plus `documents.public` for other modules.
+- `page_count` and `doc_type` are filled later (extraction, M3).
 - After any backend API change run `npm run api:generate` in `src/frontend` and commit the result.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
