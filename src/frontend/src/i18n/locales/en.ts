@@ -71,6 +71,7 @@ export const en = {
     },
     source: { upload: 'Upload', email: 'Email', telegram: 'Telegram' },
     filter: { label: 'Status filter', all: 'All' },
+    rerun: { action: 'Rerun', failed: 'Could not rerun' },
     pagination: {
       range: '{{from}}–{{to}} of {{total}}',
       previous: 'Previous',

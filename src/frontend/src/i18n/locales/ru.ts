@@ -73,6 +73,7 @@ export const ru: Translation = {
     },
     source: { upload: 'Загрузка', email: 'Почта', telegram: 'Telegram' },
     filter: { label: 'Фильтр по статусу', all: 'Все' },
+    rerun: { action: 'Повторить', failed: 'Не удалось перезапустить' },
     pagination: {
       range: '{{from}}–{{to}} из {{total}}',
       previous: 'Назад',

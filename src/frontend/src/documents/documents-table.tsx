@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { getGetDocumentFileUrl } from '@/api/generated/documents/documents'
 import type { DocumentSummary } from '@/api/generated/model'
 import { formatDateTime, formatFileSize } from '@/documents/format'
+import { RerunButton } from '@/documents/rerun-button'
 import { StatusBadge } from '@/documents/status-badge'
 
 export function DocumentsTable({ documents }: { documents: DocumentSummary[] }) {
@@ -33,7 +34,10 @@ export function DocumentsTable({ documents }: { documents: DocumentSummary[] }) 
                 </a>
               </td>
               <td className="px-3 py-2">
-                <StatusBadge status={doc.status} />
+                <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <StatusBadge status={doc.status} />
+                  {doc.status === 'failed' && <RerunButton documentId={doc.id} />}
+                </span>
               </td>
               <td className="px-3 py-2">{t(`documents.source.${doc.source}`)}</td>
               <td className="px-3 py-2 text-right tabular-nums">
