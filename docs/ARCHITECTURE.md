@@ -10,7 +10,7 @@ Key business metric: **straight-through processing (STP) rate** — share of doc
 
 | Area | Choice |
 |---|---|
-| Backend | Python 3.13, FastAPI, Pydantic v2, pydantic-settings |
+| Backend | Python 3.14, FastAPI, Pydantic v2, pydantic-settings |
 | Data | PostgreSQL, SQLAlchemy 2.0 async, asyncpg, Alembic |
 | Files | MinIO (S3) via aioboto3 |
 | Background jobs | arq + Redis, outbox in Postgres, tenacity for retries |
