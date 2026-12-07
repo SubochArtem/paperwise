@@ -1,0 +1,51 @@
+import { useTranslation } from 'react-i18next'
+import { getGetDocumentFileUrl } from '@/api/generated/documents/documents'
+import type { DocumentSummary } from '@/api/generated/model'
+import { formatDateTime, formatFileSize } from '@/documents/format'
+import { StatusBadge } from '@/documents/status-badge'
+
+export function DocumentsTable({ documents }: { documents: DocumentSummary[] }) {
+  const { t, i18n } = useTranslation()
+  return (
+    <div className="overflow-x-auto rounded-lg border">
+      <table className="w-full text-sm">
+        <thead className="bg-muted/50 text-left text-muted-foreground">
+          <tr>
+            <th className="px-3 py-2 font-medium">{t('documents.columns.file')}</th>
+            <th className="px-3 py-2 font-medium">{t('documents.columns.status')}</th>
+            <th className="px-3 py-2 font-medium">{t('documents.columns.source')}</th>
+            <th className="px-3 py-2 text-right font-medium">{t('documents.columns.size')}</th>
+            <th className="px-3 py-2 font-medium">{t('documents.columns.received')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {documents.map((doc) => (
+            <tr key={doc.id} className="border-t">
+              <td className="max-w-80 truncate px-3 py-2">
+                <a
+                  href={getGetDocumentFileUrl(doc.id)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:underline"
+                  title={doc.filename}
+                >
+                  {doc.filename}
+                </a>
+              </td>
+              <td className="px-3 py-2">
+                <StatusBadge status={doc.status} />
+              </td>
+              <td className="px-3 py-2">{t(`documents.source.${doc.source}`)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">
+                {formatFileSize(doc.size_bytes, i18n.language)}
+              </td>
+              <td className="px-3 py-2 whitespace-nowrap">
+                {formatDateTime(doc.created_at, i18n.language)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
