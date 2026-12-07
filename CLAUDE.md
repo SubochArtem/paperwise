@@ -83,4 +83,14 @@ src/deploy/      docker-compose, Caddyfile
 
 ## Commands
 
-Fill in as tooling is added.
+Backend (run from `src/backend`):
+
+```
+uv sync                              # install dependencies
+uv run uvicorn app.main:app --reload # run API on :8000
+uv run ruff format . && uv run ruff check .
+uv run mypy app tests
+uv run pytest
+```
+
+Extend this section as tooling is added.

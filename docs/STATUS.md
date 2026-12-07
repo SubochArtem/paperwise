@@ -3,8 +3,8 @@
 ## Current
 
 - Milestone: **M1 — Scaffold**
-- Branch: none yet
-- Next step: install `uv` (`sudo pacman -S uv`), then start `chore/scaffold-backend`.
+- Branch: none
+- Next step: `chore/infra-compose` — Docker Compose with Postgres, Redis, MinIO.
 
 ## Milestones
 
@@ -14,11 +14,11 @@ Each milestone ends with a user review checkpoint.
 - [x] Git repository, `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/STATUS.md`
 
 ### M1 — Scaffold
-- [ ] Backend: uv project, FastAPI app, settings, structlog, health endpoint
+- [x] Backend: uv project, FastAPI app, settings, structlog, health endpoint, ruff/mypy/pytest config
 - [ ] Docker Compose: Postgres, Redis, MinIO
 - [ ] SQLAlchemy async + Alembic, schema per module
 - [ ] Outbox + arq worker + event dispatch with idempotent consumers
-- [ ] Tooling: ruff, mypy strict, import-linter, pre-commit
+- [ ] Tooling: import-linter, pre-commit (ruff and mypy strict already configured)
 - [ ] Test infra: pytest, pytest-asyncio, testcontainers
 - [ ] Frontend: Vite + React + TS, Tailwind, shadcn/ui, TanStack Query/Router, orval client
 
@@ -68,11 +68,12 @@ Each milestone ends with a user review checkpoint.
 - Modular monolith, vertical slices, no repositories, outbox events.
 - LLM: DeepSeek (V4.1 Flash, vision-capable) behind `LLMProvider`; verify exact model id in the DeepSeek console.
 - Merge regular features without review; review at checkpoints.
+- Python 3.14 (installed locally); backend is a flat `app/` package, not an installable lib (`tool.uv.package = false`).
 
 ## Known issues / environment
 
-- `uv` is not installed yet.
+- None.
 
 ## Notes for next session
 
-- Start M1 with the backend scaffold.
+- Continue M1 with `chore/infra-compose`, then SQLAlchemy + Alembic.
