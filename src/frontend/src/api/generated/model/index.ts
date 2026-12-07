@@ -6,7 +6,16 @@
  */
 
 export * from './bodyUploadDocument';
+export * from './documentDetails';
+export * from './documentList';
 export * from './documentSource';
 export * from './documentStatus';
+export * from './documentSummary';
+export * from './getDocumentFileParams';
 export * from './healthResponse';
+export * from './hTTPValidationError';
+export * from './listDocumentsParams';
+export * from './statusChange';
 export * from './uploadDocumentResponse';
+export * from './validationError';
+export * from './validationErrorCtx';
