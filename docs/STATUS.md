@@ -4,7 +4,7 @@
 
 - Milestone: **M3 — Extraction**
 - Branch: none
-- Next step: `feat/extraction-invoice` — classification + invoice schema + extraction slice (consumer of `DocumentReceived`).
+- Next step: `feat/extraction-rerun` — rerun extraction, give-up → `ExtractionFailed`, LLM cost; last feature of M3 (checkpoint).
 
 ## Milestones
 
@@ -32,8 +32,8 @@ Each milestone ends with a user review checkpoint.
 ### M3 — Extraction
 - [x] `LLMProvider` port + DeepSeek adapter
 - [x] PDF text layer / page images (PyMuPDF)
-- [ ] Classification + invoice schema + extraction slice
-- [ ] Rerun extraction, LLM call logging (tokens, cost, latency)
+- [x] Classification + invoice schema + extraction slice
+- [ ] Rerun extraction, give-up handling, LLM cost (tokens and latency are already stored)
 
 ### M4 — Validation & counterparties
 - [ ] Validation rules (totals, VAT, tax ID checksum, dates, duplicates, amount anomalies)
@@ -89,6 +89,10 @@ Each milestone ends with a user review checkpoint.
 - Documents page keeps the status filter and page in URL search params (`?status=[...]&page=N`), page size 25. Domain UI lives in `src/frontend/src/documents/`; route files stay thin, tests live outside `src/routes/` (the router plugin treats files there as routes).
 - LLM: model id `deepseek-flash` (DeepSeek-V4.1-Flash, text + image input). Port `extraction.ports.LLMProvider.complete_json(LLMRequest) -> LLMResponse`; value types and `LLMError(retryable)` live in `shared/llm.py` because adapters may not import modules. JSON mode (`response_format=json_object`, no schema enforcement): parsing/validation is the caller's job. Thinking disabled by default (`LLM_THINKING`). Blank output / 429 / 5xx / connection → retryable; truncation (`finish_reason=length`) and 4xx → not. SDK keeps its own 2 quick retries on top of outbox retries. Cost is not computed by the adapter (next: LLM call logging).
 - PDF → LLM input: `extraction/document_content.load_document_content()` decides per page (`domain.page_mode`): text layer with ≥ 50 non-space chars and ≤ 10% U+FFFD → text (`get_text(sort=True)`, keeps table columns; `to_markdown` was worse and 40× slower), otherwise JPEG render (150 dpi, longest side ≤ 2000 px). Every page is prefixed with `--- Page N of M ---`; PNG/JPEG uploads pass through as one page. Unreadable / encrypted / > `EXTRACTION_MAX_PAGES` (20) → `DocumentContentError` (not retryable). PyMuPDF 2.x pulls onnxruntime + numpy (~250 MB, mandatory); mypy uses `untyped_calls_exclude = ["pymupdf"]`. PyMuPDF is AGPL — fine for an internal service, revisit if distributed.
+- Extraction flow: `DocumentReceived` → `extraction.start_extraction` publishes `ExtractionStarted` (new event, approved by the user) → `extraction.extract_document` (`ExtractDocument` handler object with LLM, storage, settings; built in `worker.build_registry`) → `ExtractionCompleted` / `ExtractionFailed`. documents: Started → `EXTRACTING`, Completed → `VALIDATING` + `doc_type`/`page_count` (written even if the transition is stale), Failed → `FAILED` with reason.
+- Invoice schema (`extraction/schemas.py`): all fields optional, lenient (`extra=ignore`); amounts are `Decimal` with a normalizer for `1 250,50` / `1.250,50` / `20%`; net/vat/gross per line and totals. Dates must be ISO, otherwise the extraction fails. Classification and extraction in one call, prompt version `invoice-v1`.
+- `extraction.extractions`: one row per attempt, unique `(document_id, attempt)`, stores tokens (in/cached/out), latency, raw response, error; `cost` is nullable until the cost feature.
+- extraction declares its own `FileStorage` port (`get` only); the S3 adapter satisfies both modules' ports. Worker opens DeepSeek + S3 in `startup` (AsyncExitStack); it fails fast without `DEEPSEEK_API_KEY`.
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
@@ -96,18 +100,20 @@ Each milestone ends with a user review checkpoint.
 - arq 0.28 pins redis-py <6 and calls deprecated `close()` (warning filtered in pytest).
 - Processed outbox rows are never purged yet; add a retention job later.
 - Worker logs every cron tick at INFO; tune if noisy.
+- When a retryable LLM error exhausts all 8 tries, nothing publishes `ExtractionFailed`: the document stays in `EXTRACTING`. Fix in the rerun feature.
+- The LLM call runs inside the consumer's DB transaction (holds a connection for its duration, ~2 s). Fine for MVP; revisit if concurrency grows.
 
 ## Notes for next session
 
 - Frontend tests: `EventSource` is faked globally in `src/test/setup.ts` (`FakeEventSource.latest().emit(...)`); `stubApi()` / `makeDocument()` in `src/test/api.ts`. `DocumentStatusChanged` TS type in `documents/status-stream.ts` mirrors the backend model by hand.
 - Document details page (status history, file preview) is not built yet; it comes with the Review screen in M5.
 - Production run command (M8) must include `--timeout-graceful-shutdown`.
-- Every documents consumer for a pipeline event calls `change_status()`. Nothing moves a document to `EXTRACTING` yet: M3 needs an `ExtractionStarted` event (not in the events table — confirm with the user, events change = checkpoint) or let `ExtractionCompleted` skip straight to `VALIDATING`.
+- Every documents consumer for a pipeline event calls `change_status()`.
+- End-to-end check (API + worker + real DeepSeek): text and scanned synthetic Russian invoices both reached `validating` with correct fields; ~1.5–2 s per call, ~800–1600 input tokens per page.
 - Module slice tests share `client` / `storage` fixtures in `documents/tests/conftest.py`; `add_document()` factory in `documents/tests/factories.py`.
-- `page_count` and `doc_type` are filled later (extraction, M3): `DocumentContent.page_count` must reach `documents` via the `ExtractionCompleted` payload.
 - `load_document_content()` is CPU-bound: call it via `asyncio.to_thread` in the extraction consumer.
 - After any backend API change run `npm run api:generate` in `src/frontend` and commit the result.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
 - New consumers: register in `app/worker.py` `build_registry()`.
-- DeepSeek adapter is not wired yet: open it with `open_deepseek_provider(settings)` in the worker when the extraction consumer lands (fails fast if `DEEPSEEK_API_KEY` is missing). `FakeLLMProvider` in `extraction/tests/fakes.py`. Adapter tests use `httpx2.MockTransport` (openai SDK 3.x is built on `httpx2`). Smoke-tested against the real API (text + image, ~1 s per call). The model copies amounts as written (`1 250,50`): the extraction prompt/schema must ask for normalized decimals.
+- `FakeLLMProvider` and `InMemoryFileStorage` in `extraction/tests/fakes.py`. Adapter tests use `httpx2.MockTransport` (openai SDK 3.x is built on `httpx2`). Smoke-tested against the real API (text + image, ~1 s per call).

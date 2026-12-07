@@ -125,7 +125,8 @@ Published through the transactional outbox; consumers are idempotent (`processed
 | Event | Publisher | Consumers |
 |---|---|---|
 | `DocumentReceived` | documents | extraction |
-| `ExtractionCompleted` | extraction | validation, documents |
+| `ExtractionStarted` | extraction | extraction, documents |
+| `ExtractionCompleted` (`doc_type`, `page_count`) | extraction | validation, documents |
 | `ExtractionFailed` | extraction | documents, notifications |
 | `ValidationCompleted` (decision `auto`/`review`) | validation | review, documents |
 | `ReviewRequired` | review | documents, notifications |
@@ -138,7 +139,9 @@ Published through the transactional outbox; consumers are idempotent (`processed
 ```
 POST /api/documents
   documents:   store file in S3, check hash → insert + DocumentReceived
-  extraction:  PDF → text or page images → LLM → Invoice → insert + ExtractionCompleted
+  extraction:  DocumentReceived → ExtractionStarted (documents: EXTRACTING)
+               ExtractionStarted → PDF → text or page images → LLM → Invoice
+                 → insert extraction + ExtractionCompleted / ExtractionFailed
   validation:  counterparties.public.match(...) → rules → decision → ValidationCompleted
   review:      auto   → approved_documents + DocumentApproved
                review → review_task + ReviewRequired → human → DocumentApproved
@@ -157,6 +160,9 @@ POST /api/documents
 
 - PDF with a text layer → send text (cheaper, more accurate). Scans → page images to the vision model. Optional OCR fallback.
 - All pages of a document go in one request.
+- Extraction is two outbox steps: `ExtractionStarted` is published first, so `EXTRACTING` is committed and visible before the slow LLM call. A rerun publishes `ExtractionStarted` again.
+- One LLM call classifies the document (`invoice` / `other`) and extracts the invoice. Every attempt is a row in `extractions` (`attempt` = 1, 2, …), failed ones included.
+- Retryable LLM errors are raised so the outbox retries; unreadable files, invalid model output and non-retryable LLM errors publish `ExtractionFailed`.
 - Structured output validated by Pydantic; one schema per document type.
 - Every call is stored with model, prompt version, tokens, cost and latency.
 - The model's self-reported confidence is not trusted; routing is based on validation results.

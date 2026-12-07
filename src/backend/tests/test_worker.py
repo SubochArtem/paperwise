@@ -8,12 +8,17 @@ from arq.connections import RedisSettings, create_pool
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from app.modules.documents.events import DocumentReceived
+from app.modules.extraction.events import ExtractionCompleted, ExtractionFailed, ExtractionStarted
+from app.modules.extraction.tests.fakes import FakeLLMProvider, InMemoryFileStorage
+from app.shared.config import Settings
 from app.shared.db import create_session_factory
 from app.shared.events import Consumer, Event, EventRegistry
 from app.shared.outbox import OutboxMessage, ProcessedEvent, publish
 from app.worker import (
     HANDLE_EVENT,
     HANDLE_EVENT_MAX_TRIES,
+    build_registry,
     dispatch_outbox,
     handle_event_job,
     retry_delay,
@@ -110,3 +115,18 @@ async def test_failing_consumer_is_retried_until_max_tries(
         await handle_event_job(ctx(1), "test.on_pinged", str(event.event_id))
     with pytest.raises(RuntimeError, match="boom"):
         await handle_event_job(ctx(HANDLE_EVENT_MAX_TRIES), "test.on_pinged", str(event.event_id))
+
+
+def test_registry_wires_extraction_pipeline() -> None:
+    registry = build_registry(FakeLLMProvider(), InMemoryFileStorage(), Settings(app_env="test"))
+
+    def consumers(event: type[Event]) -> set[str]:
+        return {c.name for c in registry.consumers_for(event.event_type)}
+
+    assert consumers(DocumentReceived) == {"extraction.start_extraction"}
+    assert consumers(ExtractionStarted) == {
+        "extraction.extract_document",
+        "documents.on_extraction_started",
+    }
+    assert consumers(ExtractionCompleted) == {"documents.on_extraction_completed"}
+    assert consumers(ExtractionFailed) == {"documents.on_extraction_failed"}
