@@ -4,7 +4,7 @@
 
 - Milestone: **M2 — Documents**
 - Branch: none
-- Next step: `feat/documents-sse` — SSE stream of status updates.
+- Next step: `feat/frontend-inbox` — Inbox (upload + live list) and Documents table. Last feature of M2 → checkpoint review before merge.
 
 ## Milestones
 
@@ -26,7 +26,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Upload, S3 storage, hash dedup
 - [x] List / get / file endpoints, `documents.public.get_document`
 - [x] Status transition table + `change_status()` (consumers are added with each event in M3+)
-- [ ] SSE stream of status updates
+- [x] SSE stream of status updates (Postgres `LISTEN/NOTIFY`)
 - [ ] Frontend: Inbox (upload + live list), Documents table
 
 ### M3 — Extraction
@@ -83,6 +83,8 @@ Each milestone ends with a user review checkpoint.
 - Document read API: `GET /api/documents` (`status` repeatable filter, `limit` ≤ 200 / `offset`, newest first, returns `items` + `total`); `GET /api/documents/{id}` includes status history; `GET /api/documents/{id}/file` streams through the backend (no presigned URLs: works behind the Vite proxy and future cookie auth), `?download=true` for attachment. Paths use the `{id:uuid}` converter so `/documents/stream` will not collide.
 - Shared response model `DocumentSummary` lives in `documents/schemas.py`; slice responses extend it.
 - Status transitions: explicit table `domain.ALLOWED_TRANSITIONS`; forward skips allowed (unordered delivery), backward / repeated / from terminal (`rejected`, `exported`) are ignored and logged, not raised (a retry would not help). `FAILED` reachable only before review; from `FAILED` any pipeline status except `RECEIVED` (rerun). `change_status()` in `documents/features/change_status.py` locks the row (`FOR UPDATE`), writes `status_history`, does not commit.
+- Live updates: Postgres `LISTEN/NOTIFY` (transactional, no Redis client in the API), one listener connection per API process; SSE via FastAPI's native `fastapi.sse`. The stream route is excluded from OpenAPI (orval rejects the OpenAPI 3.2 `itemSchema`); the payload contract is `DocumentStatusChanged` in `documents/notifications.py`.
+- uvicorn must run with `--timeout-graceful-shutdown` (open SSE streams otherwise block shutdown and `--reload` forever); the forced cancel logs a traceback, which is expected.
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
@@ -93,7 +95,8 @@ Each milestone ends with a user review checkpoint.
 
 ## Notes for next session
 
-- Next: `feat/documents-sse` — SSE stream of status changes for the Inbox. Choose the mechanism (Postgres `LISTEN/NOTIFY` from `change_status()`/intake vs Redis pub/sub); the API process must get changes made by the worker.
+- Next: `feat/frontend-inbox` — Inbox: drag-and-drop upload (`uploadDocument`), live list via `EventSource('/api/documents/stream')`: on `ready` invalidate the documents query, on `status` patch or invalidate; Documents table with status filter + pagination. Define a TS type for `DocumentStatusChanged` by hand (route is not in OpenAPI). Check that the Vite proxy does not buffer SSE.
+- Production run command (M8) must include `--timeout-graceful-shutdown`.
 - Every documents consumer for a pipeline event calls `change_status()`. Nothing moves a document to `EXTRACTING` yet: M3 needs an `ExtractionStarted` event (not in the events table — confirm with the user, events change = checkpoint) or let `ExtractionCompleted` skip straight to `VALIDATING`.
 - Module slice tests share `client` / `storage` fixtures in `documents/tests/conftest.py`; `add_document()` factory in `documents/tests/factories.py`.
 - `page_count` and `doc_type` are filled later (extraction, M3).

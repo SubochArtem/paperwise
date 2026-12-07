@@ -147,6 +147,12 @@ POST /api/documents
 
 `documents` updates the status on each event and pushes changes to the frontend via SSE.
 
+### Live status updates
+
+- Intake and `change_status()` call `pg_notify('documents_status', …)` in the same transaction, so a notification is delivered only after commit; the worker's changes reach the API process this way.
+- Each API process holds one `LISTEN` connection (`shared/pg_notify.PgListener`) and fans notifications out to SSE subscribers in memory.
+- `GET /api/documents/stream` sends `ready` once subscribed, then `status` events (`DocumentStatusChanged`: `document_id`, `status`, `previous_status`). Nothing is replayed: on `ready` the client reloads its data. The stream is closed when a subscriber falls behind or the listener reconnects, and the browser reconnects by itself.
+
 ## Extraction
 
 - PDF with a text layer → send text (cheaper, more accurate). Scans → page images to the vision model. Optional OCR fallback.

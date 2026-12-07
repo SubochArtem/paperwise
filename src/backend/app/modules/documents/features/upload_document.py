@@ -12,6 +12,7 @@ from app.modules.documents.dependencies import FileStorageDep
 from app.modules.documents.domain import DocumentSource, DocumentStatus
 from app.modules.documents.events import DocumentReceived
 from app.modules.documents.models import Document, StatusHistory
+from app.modules.documents.notifications import notify_status_changed
 from app.modules.documents.ports import FileStorage
 from app.modules.documents.schemas import DocumentSummary
 from app.shared.config import SettingsDep
@@ -83,6 +84,7 @@ async def receive_document(
         return IntakeResult(existing, duplicate=True)
 
     session.add(StatusHistory(document_id=document.id, to_status=DocumentStatus.RECEIVED))
+    await notify_status_changed(session, document.id, DocumentStatus.RECEIVED, None)
     publish(
         session,
         DocumentReceived(document_id=document.id, file_key=key, mime_type=mime_type, source=source),

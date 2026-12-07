@@ -5,12 +5,14 @@ from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 
 from app.infrastructure.s3 import open_s3_storage
+from app.modules.documents.notifications import STATUS_CHANNEL
 from app.modules.documents.ports import FileStorage
 from app.modules.documents.router import router as documents_router
 from app.shared import health
 from app.shared.config import Settings, get_settings
 from app.shared.db import create_engine, create_session_factory
 from app.shared.logging import configure_logging
+from app.shared.pg_notify import PgListener
 
 
 def create_app(
@@ -19,12 +21,15 @@ def create_app(
     settings = settings or get_settings()
     configure_logging(settings)
     engine = create_engine(settings.database_url)
+    pg_listener = PgListener(settings.database_url, [STATUS_CHANNEL])
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         async with AsyncExitStack() as stack:
             if file_storage is None:
                 app.state.file_storage = await stack.enter_async_context(open_s3_storage(settings))
+            await pg_listener.start()
+            stack.push_async_callback(pg_listener.stop)
             yield
             await engine.dispose()
 
@@ -37,6 +42,7 @@ def create_app(
     app.state.settings = settings
     app.state.session_factory = create_session_factory(engine)
     app.state.file_storage = file_storage
+    app.state.pg_listener = pg_listener
 
     api = APIRouter(prefix="/api")
     api.include_router(health.router)

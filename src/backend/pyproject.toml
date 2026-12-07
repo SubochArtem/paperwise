@@ -22,6 +22,7 @@ package = false
 
 [dependency-groups]
 dev = [
+    "asyncpg-stubs>=0.32.0",
     "httpx>=0.29.0",
     "import-linter>=2.17",
     "mypy>=2.4.1",
