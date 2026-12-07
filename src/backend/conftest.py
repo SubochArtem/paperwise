@@ -10,9 +10,13 @@ from testcontainers.community.postgres import PostgresContainer
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
+from app.shared.config import Settings
 from app.shared.db import create_engine
 
 BACKEND_DIR = Path(__file__).parent
+
+# Tests must not depend on the developer's local .env (API keys, LLM prices, ...).
+Settings.model_config["env_file"] = None
 
 
 @pytest.fixture(scope="session")
