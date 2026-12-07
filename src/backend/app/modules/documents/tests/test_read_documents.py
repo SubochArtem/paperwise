@@ -3,36 +3,11 @@ from uuid import uuid7
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.documents import domain, public
-from app.modules.documents.domain import DocumentSource, DocumentStatus
-from app.modules.documents.models import Document, StatusHistory
+from app.modules.documents import public
+from app.modules.documents.domain import DocumentStatus
+from app.modules.documents.models import StatusHistory
+from app.modules.documents.tests.factories import PDF, add_document
 from app.modules.documents.tests.fakes import InMemoryFileStorage
-
-PDF = b"%PDF-1.7\n%%EOF\n"
-
-
-async def add_document(
-    session: AsyncSession,
-    *,
-    filename: str = "invoice.pdf",
-    status: DocumentStatus = DocumentStatus.RECEIVED,
-    data: bytes | None = None,
-) -> Document:
-    data = data if data is not None else PDF + uuid7().bytes
-    sha256 = domain.file_hash(data)
-    document = Document(
-        file_key=domain.file_key(sha256),
-        file_hash=sha256,
-        filename=filename,
-        mime_type="application/pdf",
-        size_bytes=len(data),
-        source=DocumentSource.UPLOAD,
-        status=status,
-    )
-    session.add(document)
-    await session.flush()
-    await session.refresh(document)
-    return document
 
 
 async def test_list_returns_newest_first_with_total(

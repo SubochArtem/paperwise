@@ -4,6 +4,7 @@ from pathlib import PurePosixPath, PureWindowsPath
 
 MAX_FILENAME_LENGTH = 255
 DEFAULT_FILENAME = "document"
+MAX_STATUS_REASON_LENGTH = 1000
 
 
 class DocumentStatus(StrEnum):
@@ -15,6 +16,40 @@ class DocumentStatus(StrEnum):
     REJECTED = "rejected"
     EXPORTED = "exported"
     FAILED = "failed"
+
+
+_S = DocumentStatus
+
+# Forward skips are allowed because event delivery is unordered: when a later event overtakes an
+# earlier one, the earlier one arrives afterwards and is ignored as stale.
+ALLOWED_TRANSITIONS: dict[DocumentStatus, frozenset[DocumentStatus]] = {
+    _S.RECEIVED: frozenset(
+        {
+            _S.EXTRACTING,
+            _S.VALIDATING,
+            _S.NEEDS_REVIEW,
+            _S.APPROVED,
+            _S.REJECTED,
+            _S.EXPORTED,
+            _S.FAILED,
+        }
+    ),
+    _S.EXTRACTING: frozenset(
+        {_S.VALIDATING, _S.NEEDS_REVIEW, _S.APPROVED, _S.REJECTED, _S.EXPORTED, _S.FAILED}
+    ),
+    _S.VALIDATING: frozenset({_S.NEEDS_REVIEW, _S.APPROVED, _S.REJECTED, _S.EXPORTED, _S.FAILED}),
+    _S.NEEDS_REVIEW: frozenset({_S.APPROVED, _S.REJECTED, _S.EXPORTED}),
+    _S.APPROVED: frozenset({_S.EXPORTED}),
+    _S.REJECTED: frozenset(),
+    _S.EXPORTED: frozenset(),
+    _S.FAILED: frozenset(
+        {_S.EXTRACTING, _S.VALIDATING, _S.NEEDS_REVIEW, _S.APPROVED, _S.REJECTED, _S.EXPORTED}
+    ),
+}
+
+
+def can_transition(from_status: DocumentStatus, to_status: DocumentStatus) -> bool:
+    return to_status in ALLOWED_TRANSITIONS[from_status]
 
 
 class DocumentSource(StrEnum):
