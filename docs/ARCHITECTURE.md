@@ -119,6 +119,7 @@ Published through the transactional outbox; consumers are idempotent (`processed
 - `publish(session, event)` adds a row to `shared.outbox` in the caller's transaction.
 - The worker's cron job (every second) locks pending rows (`FOR UPDATE SKIP LOCKED`) and enqueues one arq job per consumer with job id `event:<event_id>:<consumer>`.
 - A consumer job inserts `(consumer, event_id)` into `processed_events` and runs the handler in the same transaction; a duplicate delivery finds the row and is skipped. Failures retry with exponential backoff (max 8 tries).
+- A consumer may declare `on_give_up(session, event, error)`: after the last failed try it runs in a fresh transaction (and claims `processed_events`), so the pipeline can publish a failure event instead of leaving the document stuck.
 - Consumers are registered in `app/worker.py` (`build_registry`) as `Consumer(name, EventClass, handler)`; names are `<module>.<handler>`. Events subclass `app.shared.events.Event` with a stable `event_type`.
 - Delivery order between events is not guaranteed; consumers must tolerate out-of-order events.
 
@@ -160,11 +161,12 @@ POST /api/documents
 
 - PDF with a text layer → send text (cheaper, more accurate). Scans → page images to the vision model. Optional OCR fallback.
 - All pages of a document go in one request.
-- Extraction is two outbox steps: `ExtractionStarted` is published first, so `EXTRACTING` is committed and visible before the slow LLM call. A rerun publishes `ExtractionStarted` again.
+- Extraction is two outbox steps: `ExtractionStarted` is published first, so `EXTRACTING` is committed and visible before the slow LLM call.
+- Rerun (`POST /api/documents/{id}/extraction/rerun`, failed documents only): `documents.public.start_rerun()` locks the document and moves it `FAILED → EXTRACTING`, and extraction publishes `ExtractionStarted` in the same transaction; a concurrent second rerun gets `409`.
 - One LLM call classifies the document (`invoice` / `other`) and extracts the invoice. Every attempt is a row in `extractions` (`attempt` = 1, 2, …), failed ones included.
-- Retryable LLM errors are raised so the outbox retries; unreadable files, invalid model output and non-retryable LLM errors publish `ExtractionFailed`.
+- Retryable LLM errors are raised so the outbox retries; unreadable files, invalid model output and non-retryable LLM errors publish `ExtractionFailed`. When retries are exhausted, the give-up handler records a failed attempt and publishes `ExtractionFailed`.
 - Structured output validated by Pydantic; one schema per document type.
-- Every call is stored with model, prompt version, tokens, cost and latency.
+- Every call is stored with model, prompt version, tokens, cost and latency. Cost = tokens × prices per million tokens from settings (`LLM_PRICE_*_PER_MTOK`; cached input billed separately); null when prices are not configured.
 - The model's self-reported confidence is not trusted; routing is based on validation results.
 
 ## Validation rules
