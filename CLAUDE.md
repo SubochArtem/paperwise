@@ -106,4 +106,15 @@ uv run alembic upgrade head          # apply migrations to local DB
 uv run alembic revision --autogenerate -m "..."
 ```
 
+Frontend (run from `src/frontend`):
+
+```
+npm install
+npm run dev                          # Vite on :5173, proxies /api to :8000
+npm run api:generate                 # export OpenAPI from backend + regenerate orval client
+npm run check                        # prettier check, eslint, tsc, vitest
+npm run format                       # prettier --write
+npm run build
+```
+
 Extend this section as tooling is added.
