@@ -135,7 +135,10 @@ def test_registry_wires_extraction_pipeline() -> None:
         "extraction.extract_document",
         "documents.on_extraction_started",
     }
-    assert consumers(ExtractionCompleted) == {"documents.on_extraction_completed"}
+    assert consumers(ExtractionCompleted) == {
+        "documents.on_extraction_completed",
+        "validation.validate_document",
+    }
     assert consumers(ExtractionFailed) == {"documents.on_extraction_failed"}
 
 

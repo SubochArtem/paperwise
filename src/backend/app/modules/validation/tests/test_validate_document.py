@@ -1,0 +1,220 @@
+import json
+from collections.abc import AsyncIterator
+from typing import Any
+from uuid import UUID, uuid7
+
+import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.extraction.events import ExtractionCompleted
+from app.modules.validation.events import ValidationCompleted
+from app.modules.validation.features.validate_document import validate_document
+from app.modules.validation.models import ValidationIssue, ValidationRun
+from app.modules.validation.router import router
+from app.shared.db import get_session
+from app.shared.outbox import OutboxMessage
+
+INVOICE: dict[str, Any] = {
+    "number": "INV-42",
+    "issue_date": "2026-12-01",
+    "currency": "RUB",
+    "supplier": {"name": "OOO Romashka", "tax_id": "7707083893"},
+    "lines": [{"quantity": "2", "unit_price": "100.00", "net_amount": "200.00"}],
+    "net_total": "200.00",
+    "vat_total": "40.00",
+    "gross_total": "240.00",
+}
+
+
+# Lines sum to 200.00, but the printed totals are internally consistent.
+WRONG_NET_TOTAL: dict[str, Any] = {
+    **INVOICE,
+    "net_total": "250.00",
+    "vat_total": "50.00",
+    "gross_total": "300.00",
+}
+
+
+@pytest.fixture
+async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    app = FastAPI()
+    app.include_router(router, prefix="/api")
+
+    async def test_session() -> AsyncIterator[AsyncSession]:
+        yield session
+
+    app.dependency_overrides[get_session] = test_session
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        yield client
+
+
+# Raw SQL: validation may not import the extraction module's models.
+async def add_extraction(
+    session: AsyncSession,
+    data: dict[str, Any] | None,
+    *,
+    doc_type: str = "invoice",
+    document_id: UUID | None = None,
+) -> ExtractionCompleted:
+    extraction_id = uuid7()
+    document_id = document_id or uuid7()
+    attempt = await session.scalar(
+        text("SELECT count(*) + 1 FROM extraction.extractions WHERE document_id = :id"),
+        {"id": document_id},
+    )
+    await session.execute(
+        text(
+            "INSERT INTO extraction.extractions"
+            " (id, document_id, attempt, page_count, doc_type, data, prompt_version)"
+            " VALUES (:id, :document_id, :attempt, 1, :doc_type, CAST(:data AS jsonb), 'test')"
+        ),
+        {
+            "id": extraction_id,
+            "document_id": document_id,
+            "attempt": attempt,
+            "doc_type": doc_type,
+            "data": json.dumps(data) if data is not None else None,
+        },
+    )
+    return ExtractionCompleted(
+        document_id=document_id, extraction_id=extraction_id, doc_type=doc_type, page_count=1
+    )
+
+
+async def run(session: AsyncSession, data: dict[str, Any] | None, **kwargs: Any) -> UUID:
+    event = await add_extraction(session, data, **kwargs)
+    await validate_document(session, event)
+    return event.document_id
+
+
+async def completed(session: AsyncSession) -> list[ValidationCompleted]:
+    messages = await session.scalars(
+        select(OutboxMessage)
+        .where(OutboxMessage.event_type == ValidationCompleted.event_type)
+        .order_by(OutboxMessage.created_at, OutboxMessage.id)
+    )
+    return [ValidationCompleted.model_validate(m.payload) for m in messages]
+
+
+async def issue_rules(session: AsyncSession, document_id: UUID) -> list[str]:
+    rows = await session.scalars(
+        select(ValidationIssue.rule_code)
+        .join(ValidationRun, ValidationRun.id == ValidationIssue.run_id)
+        .where(ValidationRun.document_id == document_id)
+        .order_by(ValidationIssue.id)
+    )
+    return list(rows)
+
+
+async def test_valid_invoice_is_auto(session: AsyncSession) -> None:
+    event = await add_extraction(session, INVOICE)
+
+    await validate_document(session, event)
+
+    run = await session.scalar(select(ValidationRun))
+    assert run is not None
+    assert (run.document_id, run.extraction_id) == (event.document_id, event.extraction_id)
+    assert run.decision == "auto"
+    assert (run.supplier_key, run.number_key, run.currency) == ("tax:7707083893", "INV42", "RUB")
+    assert str(run.gross_total) == "240.00"
+    assert await issue_rules(session, event.document_id) == []
+    [published] = await completed(session)
+    assert published.document_id == event.document_id
+    assert published.validation_run_id == run.id
+    assert published.decision == "auto"
+
+
+async def test_wrong_totals_go_to_review(session: AsyncSession) -> None:
+    document_id = await run(session, WRONG_NET_TOTAL)
+
+    assert await issue_rules(session, document_id) == ["net_total_mismatch"]
+    [published] = await completed(session)
+    assert published.decision == "review"
+
+
+async def test_other_document_goes_to_review(session: AsyncSession) -> None:
+    document_id = await run(session, None, doc_type="other")
+
+    assert await issue_rules(session, document_id) == ["not_invoice"]
+    run_row = await session.scalar(select(ValidationRun))
+    assert run_row is not None
+    assert (run_row.supplier_key, run_row.gross_total) == (None, None)
+
+
+async def test_duplicate_of_another_document(session: AsyncSession) -> None:
+    first = await run(session, INVOICE)
+    second = await run(session, {**INVOICE, "number": "inv 42"})
+
+    assert await issue_rules(session, first) == []
+    assert await issue_rules(session, second) == ["duplicate"]
+    issue = await session.scalar(select(ValidationIssue))
+    assert issue is not None
+    assert issue.params == {"document_id": str(first)}
+
+
+async def test_rerun_of_the_same_document_is_not_a_duplicate(session: AsyncSession) -> None:
+    document_id = await run(session, INVOICE)
+    await run(session, INVOICE, document_id=document_id)
+
+    assert [e.decision for e in await completed(session)] == ["auto", "auto"]
+
+
+async def test_only_latest_run_of_a_document_counts(session: AsyncSession) -> None:
+    first = await run(session, {**INVOICE, "number": "OLD-1"})
+    # The first document was rerun and now has another number.
+    await run(session, INVOICE, document_id=first)
+    second = await run(session, {**INVOICE, "number": "OLD-1"})
+
+    assert await issue_rules(session, second) == []
+
+
+async def test_amount_anomaly_against_supplier_history(session: AsyncSession) -> None:
+    for number in ("A-1", "A-2", "A-3"):
+        await run(session, {**INVOICE, "number": number})
+    other_currency = await run(
+        session, {**INVOICE, "number": "B-1", "currency": "EUR", **_totals("2400.00")}
+    )
+    big = await run(session, {**INVOICE, "number": "A-4", **_totals("2400.00")})
+
+    assert "amount_anomaly" not in await issue_rules(session, other_currency)
+    assert "amount_anomaly" in await issue_rules(session, big)
+
+
+async def test_get_issues(session: AsyncSession, client: AsyncClient) -> None:
+    document_id = await run(session, WRONG_NET_TOTAL)
+
+    response = await client.get(f"/api/documents/{document_id}/issues")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["decision"] == "review"
+    assert body["issues"] == [
+        {
+            "rule": "net_total_mismatch",
+            "severity": "error",
+            "field_path": "net_total",
+            "message": "Sum of line net amounts is 200.00, the document says 250.00",
+            "params": {"expected": "200.00", "actual": "250.00"},
+        }
+    ]
+
+
+async def test_get_issues_returns_latest_run(session: AsyncSession, client: AsyncClient) -> None:
+    document_id = await run(session, WRONG_NET_TOTAL)
+    await run(session, INVOICE, document_id=document_id)
+
+    body = (await client.get(f"/api/documents/{document_id}/issues")).json()
+
+    assert (body["decision"], body["issues"]) == ("auto", [])
+
+
+async def test_get_issues_not_validated(client: AsyncClient) -> None:
+    response = await client.get(f"/api/documents/{uuid7()}/issues")
+    assert response.status_code == 404
+
+
+def _totals(gross: str) -> dict[str, Any]:
+    return {"lines": [], "net_total": None, "vat_total": None, "gross_total": gross}

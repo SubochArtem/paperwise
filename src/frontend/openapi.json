@@ -290,6 +290,52 @@
           }
         }
       }
+    },
+    "/api/documents/{document_id}/issues": {
+      "get": {
+        "tags": [
+          "validation"
+        ],
+        "summary": "Get Issues",
+        "operationId": "get_issues",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationReport"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Document has not been validated"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -308,6 +354,14 @@
           "file"
         ],
         "title": "Body_upload_document"
+      },
+      "Decision": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "review"
+        ],
+        "title": "Decision"
       },
       "DocumentDetails": {
         "properties": {
@@ -546,6 +600,75 @@
         ],
         "title": "HealthResponse"
       },
+      "IssueOut": {
+        "properties": {
+          "rule": {
+            "$ref": "#/components/schemas/Rule"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "field_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Path"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule",
+          "severity",
+          "field_path",
+          "message",
+          "params"
+        ],
+        "title": "IssueOut"
+      },
+      "Rule": {
+        "type": "string",
+        "enum": [
+          "not_invoice",
+          "missing_field",
+          "line_net_mismatch",
+          "line_vat_mismatch",
+          "line_gross_mismatch",
+          "net_total_mismatch",
+          "vat_total_mismatch",
+          "gross_total_mismatch",
+          "invalid_tax_id",
+          "future_date",
+          "old_date",
+          "due_before_issue",
+          "duplicate",
+          "amount_anomaly"
+        ],
+        "title": "Rule"
+      },
+      "Severity": {
+        "type": "string",
+        "enum": [
+          "error",
+          "warning"
+        ],
+        "title": "Severity"
+      },
       "StatusChange": {
         "properties": {
           "from_status": {
@@ -704,6 +827,44 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "ValidationReport": {
+        "properties": {
+          "validation_run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Validation Run Id"
+          },
+          "extraction_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Extraction Id"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/IssueOut"
+            },
+            "type": "array",
+            "title": "Issues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "validation_run_id",
+          "extraction_id",
+          "decision",
+          "created_at",
+          "issues"
+        ],
+        "title": "ValidationReport"
       }
     }
   }

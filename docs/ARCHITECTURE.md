@@ -179,13 +179,20 @@ POST /api/documents
 - Duplicate: same supplier + number + total already exists.
 - Amount anomaly relative to the supplier's history; amounts above a threshold always go to review.
 
+Implementation:
+
+- Rules are pure functions in `validation/domain.py`; each finding is an issue (`rule_code`, `severity`, `field_path`, English `message`, string `params` for UI translation).
+- Severity `error` blocks auto-approval (decision `review`), `warning` is only shown to the reviewer. A non-invoice document gets a `not_invoice` error.
+- Validation reads the extraction via `extraction.public.get_extraction()`. Every `ExtractionCompleted` (reruns included) creates a new run; the latest run per document is current.
+- Duplicate and anomaly checks compare against the latest runs of other documents, using the normalized key stored on each run (`supplier_key` = tax ID or normalized name, `number_key`, `currency`, `gross_total`).
+
 ## Data model
 
 **documents** — `documents` (id, file_key, file_hash unique, filename, mime_type, size_bytes, page_count, source, source_ref, doc_type, status, created_at, updated_at); `status_history` (document_id, from_status, to_status, reason, at)
 
 **extraction** — `extractions` (id, document_id, attempt, model, prompt_version, input_mode, data jsonb, raw_response jsonb, tokens_in, tokens_out, cost, latency_ms, error, created_at)
 
-**validation** — `validation_runs` (id, document_id, extraction_id, decision, created_at); `validation_issues` (run_id, rule_code, field_path, severity, message)
+**validation** — `validation_runs` (id, document_id, extraction_id unique, decision, supplier_key, number_key, currency, gross_total, created_at); `validation_issues` (run_id, rule_code, field_path, severity, message, params jsonb)
 
 **review** — `review_tasks` (id, document_id, extraction_id, status, assigned_to, created_at, completed_at); `field_corrections` (task_id, field_path, old_value, new_value); `approved_documents` (document_id, data jsonb, counterparty_id, approved_by, approved_at)
 
