@@ -1,0 +1,207 @@
+# Architecture
+
+## Goal
+
+Mid-size companies receive invoices, acts and contracts by email, messengers and paper, and staff retype them into accounting systems. Paperwise extracts the data with an LLM, validates it with deterministic rules, sends only doubtful documents to a human, and exports approved data.
+
+Key business metric: **straight-through processing (STP) rate** — share of documents approved without a human.
+
+## Stack
+
+| Area | Choice |
+|---|---|
+| Backend | Python 3.13, FastAPI, Pydantic v2, pydantic-settings |
+| Data | PostgreSQL, SQLAlchemy 2.0 async, asyncpg, Alembic |
+| Files | MinIO (S3) via aioboto3 |
+| Background jobs | arq + Redis, outbox in Postgres, tenacity for retries |
+| LLM | DeepSeek via `openai` SDK (OpenAI-compatible) behind `LLMProvider` |
+| Documents | PyMuPDF; Tesseract as optional OCR fallback |
+| Matching | RapidFuzz |
+| Channels | aiogram (Telegram), imap-tools (email), gspread (Sheets), openpyxl (XLSX) |
+| Observability | structlog; Langfuse or own `llm_calls` logging |
+| Frontend | React, TypeScript, Vite, Tailwind, shadcn/ui, TanStack Query/Router/Table, React Hook Form + Zod, react-pdf, Recharts, orval |
+| Evals | Jinja2, WeasyPrint, Faker, Augraphy, Typer CLI |
+| Quality | pytest, pytest-asyncio, testcontainers, polyfactory, ruff, mypy, import-linter, pre-commit |
+| Infra | Docker Compose, Caddy, GitHub Actions, Azure VM |
+
+Deliberately not used: LangChain/LlamaIndex (one structured call does not need a framework), Celery, SQLModel, message brokers.
+
+## Repository layout
+
+```
+backend/     FastAPI app, modules, worker, bot
+frontend/    React app
+evals/       datasets, generator, eval runs
+deploy/      docker-compose, Caddyfile
+docs/
+```
+
+## Processes
+
+All backend processes run from the same codebase with different entrypoints.
+
+```
+api        FastAPI: REST + SSE
+worker     arq: outbox dispatch, pipeline steps, mailbox polling, exports
+bot        aiogram: Telegram intake and notifications
+web        built frontend served by Caddy
+postgres · redis · minio
+```
+
+## Modules
+
+| Module | Responsibility |
+|---|---|
+| `documents` | intake (upload, email, Telegram), file storage, dedup, **document status** |
+| `extraction` | classification, LLM calls, prompt versions, raw responses |
+| `validation` | validation rules, auto/review decision |
+| `review` | review queue, corrections, **final approved data** |
+| `counterparties` | counterparty registry, matching, aliases |
+| `export` | Google Sheets, XLSX/CSV, webhook |
+| `notifications` | Telegram notifications |
+| `analytics` | metrics projection for the dashboard |
+| `evals` | storing and serving eval run results |
+| `identity` | users, login, roles |
+
+### Boundary rules
+
+- Each module owns a Postgres schema (`documents.*`, `extraction.*`, ...) and writes only to it.
+- No foreign keys across modules; references are plain UUIDs.
+- Cross-module access only via the other module's `public.py` (sync queries) or events (async).
+- Only `documents` changes document status, in reaction to events.
+- Every approval goes through `review` (auto-approval is done by the `system` user), so approved data lives in one place.
+- Enforced by `import-linter`: a module may import only `public.py` and `events.py` of other modules; no cycles.
+
+### Module layout
+
+```
+backend/app/modules/<module>/
+  public.py        contract for other modules
+  events.py        events published by the module
+  models.py        ORM models (module schema only)
+  domain.py        pure business logic, no DB or I/O
+  ports.py         interfaces for external dependencies (if any)
+  router.py        collects slice routes
+  features/        one file per slice: request/response schemas, handler, route or event consumer
+  tests/
+backend/app/infrastructure/   adapters: deepseek, minio, telegram, sheets, ...
+backend/app/shared/           settings, db session, outbox, events, logging
+```
+
+### Data access
+
+No repository pattern. Handlers use `AsyncSession` directly (it already is unit of work + identity map). Business rules are pure functions in `domain.py`; handlers load data, call domain functions, persist results and publish events in the same transaction.
+
+## Document lifecycle
+
+```
+RECEIVED → EXTRACTING → VALIDATING ─┬─► APPROVED ─► EXPORTED
+                                    │      ▲
+                                    └─► NEEDS_REVIEW ──► REJECTED
+DUPLICATE  (at intake)
+FAILED     (after retries are exhausted; can be rerun)
+```
+
+## Events
+
+Published through the transactional outbox; consumers are idempotent (`processed_events`).
+
+| Event | Publisher | Consumers |
+|---|---|---|
+| `DocumentReceived` | documents | extraction |
+| `ExtractionCompleted` | extraction | validation, documents |
+| `ExtractionFailed` | extraction | documents, notifications |
+| `ValidationCompleted` (decision `auto`/`review`) | validation | review, documents |
+| `ReviewRequired` | review | documents, notifications |
+| `DocumentApproved` (by `system`/user) | review | export, documents, counterparties, analytics |
+| `DocumentRejected` | review | documents, analytics |
+| `ExportCompleted` / `ExportFailed` | export | documents, notifications, analytics |
+
+## Pipeline
+
+```
+POST /api/documents
+  documents:   store file in MinIO, check hash → insert + DocumentReceived
+  extraction:  PDF → text or page images → LLM → Invoice → insert + ExtractionCompleted
+  validation:  counterparties.public.match(...) → rules → decision → ValidationCompleted
+  review:      auto   → approved_documents + DocumentApproved
+               review → review_task + ReviewRequired → human → DocumentApproved
+  export:      Sheets / webhook → ExportCompleted
+```
+
+`documents` updates the status on each event and pushes changes to the frontend via SSE.
+
+## Extraction
+
+- PDF with a text layer → send text (cheaper, more accurate). Scans → page images to the vision model. Optional OCR fallback.
+- All pages of a document go in one request.
+- Structured output validated by Pydantic; one schema per document type.
+- Every call is stored with model, prompt version, tokens, cost and latency.
+- The model's self-reported confidence is not trusted; routing is based on validation results.
+
+## Validation rules
+
+- Line totals: `quantity × unit_price = total`; sum of lines = subtotal; subtotal + VAT = total.
+- VAT amounts match rates.
+- Tax ID (INN/UNP/VAT ID) checksum.
+- Dates: not in the future, not unreasonably old.
+- Counterparty found in the registry (fuzzy match by name and tax ID).
+- Duplicate: same supplier + number + total already exists.
+- Amount anomaly relative to the supplier's history; amounts above a threshold always go to review.
+
+## Data model
+
+**documents** — `documents` (id, file_key, file_hash unique, filename, mime_type, page_count, source, source_ref, doc_type, status, created_at, updated_at); `status_history` (document_id, from_status, to_status, reason, at)
+
+**extraction** — `extractions` (id, document_id, attempt, model, prompt_version, input_mode, data jsonb, raw_response jsonb, tokens_in, tokens_out, cost, latency_ms, error, created_at)
+
+**validation** — `validation_runs` (id, document_id, extraction_id, decision, created_at); `validation_issues` (run_id, rule_code, field_path, severity, message)
+
+**review** — `review_tasks` (id, document_id, extraction_id, status, assigned_to, created_at, completed_at); `field_corrections` (task_id, field_path, old_value, new_value); `approved_documents` (document_id, data jsonb, counterparty_id, approved_by, approved_at)
+
+**counterparties** — `counterparties` (id, name, tax_id, aliases text[], created_at)
+
+**export** — `export_targets` (id, kind, config jsonb, enabled); `export_jobs` (id, document_id, target_id, status, attempts, response, error)
+
+**analytics** — `document_metrics` (document_id, received_at, approved_at, auto_approved, corrections_count, cost, processing_ms)
+
+**evals** — `eval_runs` (id, dataset, model, prompt_version, started_at, summary jsonb); `eval_results` (run_id, sample_id, field_accuracy, exact_match, issues jsonb, cost)
+
+**identity** — `users` (id, email, password_hash, role)
+
+**shared** — `outbox` (id, event_type, payload jsonb, created_at, processed_at, attempts, last_error); `processed_events` (consumer, event_id)
+
+## API
+
+| Module | Endpoints |
+|---|---|
+| documents | `POST /api/documents`, `GET /api/documents`, `GET /api/documents/{id}`, `GET /api/documents/{id}/file`, `GET /api/documents/stream` (SSE) |
+| extraction | `GET /api/documents/{id}/extraction`, `POST /api/documents/{id}/extraction/rerun` |
+| validation | `GET /api/documents/{id}/issues` |
+| review | `GET /api/reviews`, `GET /api/reviews/{id}`, `POST /api/reviews/{id}/approve`, `POST /api/reviews/{id}/reject` |
+| counterparties | CRUD `/api/counterparties` |
+| export | `GET /api/exports/xlsx`, `POST /api/exports/{id}/retry`, `/api/export-targets` |
+| analytics | `GET /api/analytics/summary` |
+| evals | `GET /api/evals/runs`, `GET /api/evals/runs/{id}` |
+| identity | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` |
+
+## Frontend screens
+
+1. Inbox — drag-and-drop upload, live feed of statuses.
+2. Documents — filterable table.
+3. Review — PDF on the left, fields and line items on the right, validation issues highlighted, approve/reject, keyboard shortcuts.
+4. Counterparties — registry and document history.
+5. Dashboard — volume, STP rate, cost and time per document, frequent issues.
+6. Evals — runs and model/prompt comparison.
+7. Settings — intake channels, export targets, auto-approval thresholds.
+
+## Evals
+
+- Dataset: synthetic invoices (templates + Faker + scan noise), public datasets (FATURA, SROIE, CORD), a few anonymized real documents; target 100–200 samples with ground truth.
+- Metrics: field accuracy, document exact match, STP rate, errors missed by validation, cost and latency per document.
+- Results are stored in the DB and compared across models and prompt versions.
+
+## Security
+
+- Secrets only in `.env` (git-ignored); `.env.example` lists names.
+- Synthetic data only for the public demo. For real clients: masking, self-hosted model option, retention policy.
