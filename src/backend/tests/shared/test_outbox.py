@@ -6,7 +6,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.events import Consumer, Event, EventRegistry
-from app.shared.outbox import OutboxMessage, dispatch_pending, handle_event, publish
+from app.shared.outbox import (
+    OutboxMessage,
+    dispatch_pending,
+    give_up_event,
+    handle_event,
+    publish,
+)
 
 
 class InvoiceArrived(Event):
@@ -141,3 +147,44 @@ async def test_handle_event_rejects_unknown_event(session: AsyncSession) -> None
 
     with pytest.raises(LookupError):
         await handle_event(session, registry, "a.on_invoice", InvoiceArrived(number="X").event_id)
+
+
+class GiveUpRecorder:
+    def __init__(self) -> None:
+        self.received: list[tuple[InvoiceArrived, Exception]] = []
+
+    async def __call__(self, _: AsyncSession, event: InvoiceArrived, error: Exception) -> None:
+        self.received.append((event, error))
+
+
+async def test_give_up_runs_handler_once_and_marks_event_processed(session: AsyncSession) -> None:
+    on_give_up = GiveUpRecorder()
+    recorder = Recorder()
+    registry = EventRegistry(
+        [Consumer("a.on_invoice", InvoiceArrived, recorder, on_give_up=on_give_up)]
+    )
+    event = InvoiceArrived(number="INV-1")
+    await published(session, event)
+    error = RuntimeError("still failing")
+
+    first = await give_up_event(session, registry, "a.on_invoice", event.event_id, error)
+    second = await give_up_event(session, registry, "a.on_invoice", event.event_id, error)
+    late_delivery = await handle_event(session, registry, "a.on_invoice", event.event_id)
+
+    assert (first, second, late_delivery) == (True, False, False)
+    assert on_give_up.received == [(event, error)]
+    assert recorder.received == []
+
+
+async def test_give_up_without_handler_does_nothing(session: AsyncSession) -> None:
+    recorder = Recorder()
+    registry = EventRegistry([Consumer("a.on_invoice", InvoiceArrived, recorder)])
+    event = InvoiceArrived(number="INV-1")
+    await published(session, event)
+
+    gave_up = await give_up_event(
+        session, registry, "a.on_invoice", event.event_id, RuntimeError("x")
+    )
+
+    assert gave_up is False
+    assert await handle_event(session, registry, "a.on_invoice", event.event_id) is True
