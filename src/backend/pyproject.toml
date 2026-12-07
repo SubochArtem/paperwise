@@ -12,6 +12,7 @@ dependencies = [
     "openai>=3.66.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "pymupdf>=2.2",
     "python-multipart>=0.0.34",
     "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",
@@ -50,6 +51,8 @@ ignore = ["PLR0913"]
 strict = true
 python_version = "3.14"
 plugins = ["pydantic.mypy"]
+# PyMuPDF is only partially annotated.
+untyped_calls_exclude = ["pymupdf"]
 
 [tool.importlinter]
 root_package = "app"

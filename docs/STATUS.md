@@ -4,7 +4,7 @@
 
 - Milestone: **M3 — Extraction**
 - Branch: none
-- Next step: `feat/extraction-pdf` — PDF text layer / page images (PyMuPDF).
+- Next step: `feat/extraction-invoice` — classification + invoice schema + extraction slice (consumer of `DocumentReceived`).
 
 ## Milestones
 
@@ -31,7 +31,7 @@ Each milestone ends with a user review checkpoint.
 
 ### M3 — Extraction
 - [x] `LLMProvider` port + DeepSeek adapter
-- [ ] PDF text layer / page images (PyMuPDF)
+- [x] PDF text layer / page images (PyMuPDF)
 - [ ] Classification + invoice schema + extraction slice
 - [ ] Rerun extraction, LLM call logging (tokens, cost, latency)
 
@@ -88,6 +88,7 @@ Each milestone ends with a user review checkpoint.
 - Frontend live updates: one `EventSource` for the whole app (`useDocumentStatusStream` in the root route); `status` patches cached `/api/documents` lists in place and refetches them (debounced 300 ms), `ready` (every reconnect) refetches. The Vite proxy does not buffer SSE (checked, ~40 ms).
 - Documents page keeps the status filter and page in URL search params (`?status=[...]&page=N`), page size 25. Domain UI lives in `src/frontend/src/documents/`; route files stay thin, tests live outside `src/routes/` (the router plugin treats files there as routes).
 - LLM: model id `deepseek-flash` (DeepSeek-V4.1-Flash, text + image input). Port `extraction.ports.LLMProvider.complete_json(LLMRequest) -> LLMResponse`; value types and `LLMError(retryable)` live in `shared/llm.py` because adapters may not import modules. JSON mode (`response_format=json_object`, no schema enforcement): parsing/validation is the caller's job. Thinking disabled by default (`LLM_THINKING`). Blank output / 429 / 5xx / connection → retryable; truncation (`finish_reason=length`) and 4xx → not. SDK keeps its own 2 quick retries on top of outbox retries. Cost is not computed by the adapter (next: LLM call logging).
+- PDF → LLM input: `extraction/document_content.load_document_content()` decides per page (`domain.page_mode`): text layer with ≥ 50 non-space chars and ≤ 10% U+FFFD → text (`get_text(sort=True)`, keeps table columns; `to_markdown` was worse and 40× slower), otherwise JPEG render (150 dpi, longest side ≤ 2000 px). Every page is prefixed with `--- Page N of M ---`; PNG/JPEG uploads pass through as one page. Unreadable / encrypted / > `EXTRACTION_MAX_PAGES` (20) → `DocumentContentError` (not retryable). PyMuPDF 2.x pulls onnxruntime + numpy (~250 MB, mandatory); mypy uses `untyped_calls_exclude = ["pymupdf"]`. PyMuPDF is AGPL — fine for an internal service, revisit if distributed.
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
@@ -103,7 +104,8 @@ Each milestone ends with a user review checkpoint.
 - Production run command (M8) must include `--timeout-graceful-shutdown`.
 - Every documents consumer for a pipeline event calls `change_status()`. Nothing moves a document to `EXTRACTING` yet: M3 needs an `ExtractionStarted` event (not in the events table — confirm with the user, events change = checkpoint) or let `ExtractionCompleted` skip straight to `VALIDATING`.
 - Module slice tests share `client` / `storage` fixtures in `documents/tests/conftest.py`; `add_document()` factory in `documents/tests/factories.py`.
-- `page_count` and `doc_type` are filled later (extraction, M3).
+- `page_count` and `doc_type` are filled later (extraction, M3): `DocumentContent.page_count` must reach `documents` via the `ExtractionCompleted` payload.
+- `load_document_content()` is CPU-bound: call it via `asyncio.to_thread` in the extraction consumer.
 - After any backend API change run `npm run api:generate` in `src/frontend` and commit the result.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.

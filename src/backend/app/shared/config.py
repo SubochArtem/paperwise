@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     llm_model: str = "deepseek-flash"
     llm_thinking: bool = False
     llm_timeout_seconds: float = 120.0
+    extraction_max_pages: int = 20
+    extraction_render_dpi: int = 150
+    extraction_max_image_side_px: int = 2000
 
 
 @lru_cache
