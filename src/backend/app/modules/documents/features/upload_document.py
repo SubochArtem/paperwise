@@ -1,11 +1,8 @@
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Annotated
-from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
-from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +13,7 @@ from app.modules.documents.domain import DocumentSource, DocumentStatus
 from app.modules.documents.events import DocumentReceived
 from app.modules.documents.models import Document, StatusHistory
 from app.modules.documents.ports import FileStorage
+from app.modules.documents.schemas import DocumentSummary
 from app.shared.config import SettingsDep
 from app.shared.db import SessionDep
 from app.shared.outbox import publish
@@ -99,14 +97,7 @@ async def _find_by_hash(session: AsyncSession, sha256: str) -> Document | None:
     return await session.scalar(select(Document).where(Document.file_hash == sha256))
 
 
-class UploadDocumentResponse(BaseModel):
-    id: UUID
-    filename: str
-    mime_type: str
-    size_bytes: int
-    status: DocumentStatus
-    source: DocumentSource
-    created_at: datetime
+class UploadDocumentResponse(DocumentSummary):
     duplicate: bool
 
 
@@ -146,14 +137,6 @@ async def upload_document(
 
     if result.duplicate:
         response.status_code = status.HTTP_200_OK
-    document = result.document
     return UploadDocumentResponse(
-        id=document.id,
-        filename=document.filename,
-        mime_type=document.mime_type,
-        size_bytes=document.size_bytes,
-        status=DocumentStatus(document.status),
-        source=DocumentSource(document.source),
-        created_at=document.created_at,
-        duplicate=result.duplicate,
+        **DocumentSummary.from_model(result.document).model_dump(), duplicate=result.duplicate
     )

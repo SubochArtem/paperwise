@@ -4,7 +4,7 @@
 
 - Milestone: **M2 — Documents**
 - Branch: none
-- Next step: `feat/documents-read` — list / get / file URL endpoints.
+- Next step: `feat/documents-status` — status tracking from events + status history.
 
 ## Milestones
 
@@ -24,7 +24,7 @@ Each milestone ends with a user review checkpoint.
 
 ### M2 — Documents
 - [x] Upload, S3 storage, hash dedup
-- [ ] List / get / file URL endpoints
+- [x] List / get / file endpoints, `documents.public.get_document`
 - [ ] Status tracking from events + status history
 - [ ] SSE stream of status updates
 - [ ] Frontend: Inbox (upload + live list), Documents table
@@ -80,6 +80,8 @@ Each milestone ends with a user review checkpoint.
 - Intake: `receive_document()` in `documents/features/upload_document.py` is the single entry for all channels (upload, Telegram, email). Duplicate file → existing document returned, no `DUPLICATE` status. Type from magic bytes; S3 keys content-addressed by sha256. Max upload size: `MAX_UPLOAD_BYTES` (20 MB).
 - S3 client: aiobotocore (aioboto3 has no type stubs). `FileStorage` port lives in `documents/ports.py`; the app opens the S3 adapter in the lifespan and creates the bucket if missing. `SettingsDep` reads settings from `app.state`.
 - Module slice tests build a bare `FastAPI()` with the module router (modules must not import `app.main`).
+- Document read API: `GET /api/documents` (`status` repeatable filter, `limit` ≤ 200 / `offset`, newest first, returns `items` + `total`); `GET /api/documents/{id}` includes status history; `GET /api/documents/{id}/file` streams through the backend (no presigned URLs: works behind the Vite proxy and future cookie auth), `?download=true` for attachment. Paths use the `{id:uuid}` converter so `/documents/stream` will not collide.
+- Shared response model `DocumentSummary` lives in `documents/schemas.py`; slice responses extend it.
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
@@ -90,7 +92,8 @@ Each milestone ends with a user review checkpoint.
 
 ## Notes for next session
 
-- Next: `feat/documents-read` — `GET /api/documents` (paginated, filter by status), `GET /api/documents/{id}`, `GET /api/documents/{id}/file` (stream from storage or presigned URL), plus `documents.public` for other modules.
+- Next: `feat/documents-status` — consumers in `documents` for pipeline events that change status and append `status_history`; events of other modules do not exist yet, so start with a domain transition table (allowed from → to) and a `change_status()` helper used by consumers.
+- Module slice tests share `client` / `storage` fixtures in `documents/tests/conftest.py`.
 - `page_count` and `doc_type` are filled later (extraction, M3).
 - After any backend API change run `npm run api:generate` in `src/frontend` and commit the result.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.

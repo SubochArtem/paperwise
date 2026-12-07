@@ -1,0 +1,136 @@
+from uuid import uuid7
+
+from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.documents import domain, public
+from app.modules.documents.domain import DocumentSource, DocumentStatus
+from app.modules.documents.models import Document, StatusHistory
+from app.modules.documents.tests.fakes import InMemoryFileStorage
+
+PDF = b"%PDF-1.7\n%%EOF\n"
+
+
+async def add_document(
+    session: AsyncSession,
+    *,
+    filename: str = "invoice.pdf",
+    status: DocumentStatus = DocumentStatus.RECEIVED,
+    data: bytes | None = None,
+) -> Document:
+    data = data if data is not None else PDF + uuid7().bytes
+    sha256 = domain.file_hash(data)
+    document = Document(
+        file_key=domain.file_key(sha256),
+        file_hash=sha256,
+        filename=filename,
+        mime_type="application/pdf",
+        size_bytes=len(data),
+        source=DocumentSource.UPLOAD,
+        status=status,
+    )
+    session.add(document)
+    await session.flush()
+    await session.refresh(document)
+    return document
+
+
+async def test_list_returns_newest_first_with_total(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    documents = [await add_document(session, filename=f"{i}.pdf") for i in range(3)]
+
+    response = await client.get("/api/documents", params={"limit": 2})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 3
+    assert [item["id"] for item in body["items"]] == [str(documents[2].id), str(documents[1].id)]
+    assert body["items"][0]["filename"] == "2.pdf"
+    assert body["items"][0]["status"] == "received"
+
+    rest = (await client.get("/api/documents", params={"limit": 2, "offset": 2})).json()
+    assert [item["id"] for item in rest["items"]] == [str(documents[0].id)]
+
+
+async def test_list_filters_by_status(client: AsyncClient, session: AsyncSession) -> None:
+    await add_document(session, status=DocumentStatus.RECEIVED)
+    review = await add_document(session, status=DocumentStatus.NEEDS_REVIEW)
+    failed = await add_document(session, status=DocumentStatus.FAILED)
+
+    response = await client.get("/api/documents", params={"status": ["needs_review", "failed"]})
+
+    body = response.json()
+    assert body["total"] == 2
+    assert {item["id"] for item in body["items"]} == {str(review.id), str(failed.id)}
+
+
+async def test_list_rejects_unknown_status_and_bad_limit(client: AsyncClient) -> None:
+    assert (await client.get("/api/documents", params={"status": "nope"})).status_code == 422
+    assert (await client.get("/api/documents", params={"limit": 0})).status_code == 422
+    assert (await client.get("/api/documents", params={"limit": 201})).status_code == 422
+
+
+async def test_get_returns_details_with_history(client: AsyncClient, session: AsyncSession) -> None:
+    document = await add_document(session, status=DocumentStatus.EXTRACTING)
+    session.add_all(
+        [
+            StatusHistory(document_id=document.id, to_status=DocumentStatus.RECEIVED),
+            StatusHistory(
+                document_id=document.id,
+                from_status=DocumentStatus.RECEIVED,
+                to_status=DocumentStatus.EXTRACTING,
+            ),
+        ]
+    )
+    await session.flush()
+
+    response = await client.get(f"/api/documents/{document.id}")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == str(document.id)
+    assert body["status"] == "extracting"
+    assert [(h["from_status"], h["to_status"]) for h in body["history"]] == [
+        (None, "received"),
+        ("received", "extracting"),
+    ]
+
+
+async def test_get_unknown_document_is_404(client: AsyncClient) -> None:
+    assert (await client.get(f"/api/documents/{uuid7()}")).status_code == 404
+    assert (await client.get("/api/documents/not-a-uuid")).status_code == 404
+
+
+async def test_file_is_served_inline_with_original_name(
+    client: AsyncClient, session: AsyncSession, storage: InMemoryFileStorage
+) -> None:
+    document = await add_document(session, filename="Счёт 42.pdf", data=PDF)
+    await storage.put(document.file_key, PDF, "application/pdf")
+
+    response = await client.get(f"/api/documents/{document.id}/file")
+
+    assert response.status_code == 200
+    assert response.content == PDF
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.headers["content-disposition"] == (
+        "inline; filename*=UTF-8''%D0%A1%D1%87%D1%91%D1%82%2042.pdf"
+    )
+
+    download = await client.get(f"/api/documents/{document.id}/file", params={"download": True})
+    assert download.headers["content-disposition"].startswith("attachment;")
+
+
+async def test_file_of_unknown_document_is_404(client: AsyncClient) -> None:
+    assert (await client.get(f"/api/documents/{uuid7()}/file")).status_code == 404
+
+
+async def test_public_get_document(session: AsyncSession) -> None:
+    document = await add_document(session, status=DocumentStatus.VALIDATING)
+
+    info = await public.get_document(session, document.id)
+
+    assert info is not None
+    assert info.file_key == document.file_key
+    assert info.status is DocumentStatus.VALIDATING
+    assert await public.get_document(session, uuid7()) is None

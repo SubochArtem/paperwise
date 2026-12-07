@@ -12,8 +12,11 @@ export interface UploadDocumentResponse {
   filename: string;
   mime_type: string;
   size_bytes: number;
+  page_count: number | null;
+  doc_type: string | null;
   status: DocumentStatus;
   source: DocumentSource;
   created_at: string;
+  updated_at: string;
   duplicate: boolean;
 }
