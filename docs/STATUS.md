@@ -4,7 +4,7 @@
 
 - Milestone: **M3 — Extraction**
 - Branch: none
-- Next step: `feat/extraction-llm-provider` — `LLMProvider` port + DeepSeek adapter.
+- Next step: `feat/extraction-pdf` — PDF text layer / page images (PyMuPDF).
 
 ## Milestones
 
@@ -30,7 +30,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Frontend: Inbox (upload + live list), Documents table
 
 ### M3 — Extraction
-- [ ] `LLMProvider` port + DeepSeek adapter
+- [x] `LLMProvider` port + DeepSeek adapter
 - [ ] PDF text layer / page images (PyMuPDF)
 - [ ] Classification + invoice schema + extraction slice
 - [ ] Rerun extraction, LLM call logging (tokens, cost, latency)
@@ -87,6 +87,7 @@ Each milestone ends with a user review checkpoint.
 - uvicorn must run with `--timeout-graceful-shutdown` (open SSE streams otherwise block shutdown and `--reload` forever); the forced cancel logs a traceback, which is expected.
 - Frontend live updates: one `EventSource` for the whole app (`useDocumentStatusStream` in the root route); `status` patches cached `/api/documents` lists in place and refetches them (debounced 300 ms), `ready` (every reconnect) refetches. The Vite proxy does not buffer SSE (checked, ~40 ms).
 - Documents page keeps the status filter and page in URL search params (`?status=[...]&page=N`), page size 25. Domain UI lives in `src/frontend/src/documents/`; route files stay thin, tests live outside `src/routes/` (the router plugin treats files there as routes).
+- LLM: model id `deepseek-flash` (DeepSeek-V4.1-Flash, text + image input). Port `extraction.ports.LLMProvider.complete_json(LLMRequest) -> LLMResponse`; value types and `LLMError(retryable)` live in `shared/llm.py` because adapters may not import modules. JSON mode (`response_format=json_object`, no schema enforcement): parsing/validation is the caller's job. Thinking disabled by default (`LLM_THINKING`). Blank output / 429 / 5xx / connection → retryable; truncation (`finish_reason=length`) and 4xx → not. SDK keeps its own 2 quick retries on top of outbox retries. Cost is not computed by the adapter (next: LLM call logging).
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
@@ -107,3 +108,4 @@ Each milestone ends with a user review checkpoint.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
 - New consumers: register in `app/worker.py` `build_registry()`.
+- DeepSeek adapter is not wired yet: open it with `open_deepseek_provider(settings)` in the worker when the extraction consumer lands (fails fast if `DEEPSEEK_API_KEY` is missing). `FakeLLMProvider` in `extraction/tests/fakes.py`. Adapter tests use `httpx2.MockTransport` (openai SDK 3.x is built on `httpx2`). Not yet smoke-tested against the real API (no key).
