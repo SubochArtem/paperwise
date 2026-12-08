@@ -205,6 +205,36 @@ async def test_duplicate_of_another_document(session: AsyncSession) -> None:
     assert issue.params == {"document_id": str(first)}
 
 
+# Raw SQL: validation may not import the review module's models.
+async def reject(session: AsyncSession, document_id: UUID) -> None:
+    await session.execute(
+        text(
+            "INSERT INTO review.review_tasks"
+            " (id, document_id, extraction_id, validation_run_id, status)"
+            " VALUES (:id, :document_id, :id, :id, 'rejected')"
+        ),
+        {"id": uuid7(), "document_id": document_id},
+    )
+
+
+async def test_rejected_document_is_not_a_duplicate(session: AsyncSession) -> None:
+    first = await run(session, INVOICE)
+    await reject(session, first)
+
+    second = await run(session, INVOICE)
+
+    assert await issue_rules(session, second) == []
+
+
+async def test_rejected_documents_are_not_supplier_history(session: AsyncSession) -> None:
+    for number in ("A-1", "A-2", "A-3"):
+        await reject(session, await run(session, {**INVOICE, "number": number}))
+
+    big = await run(session, {**INVOICE, "number": "A-4", **_totals("2400.00")})
+
+    assert "amount_anomaly" not in await issue_rules(session, big)
+
+
 async def test_rerun_of_the_same_document_is_not_a_duplicate(session: AsyncSession) -> None:
     document_id = await run(session, INVOICE)
     await run(session, INVOICE, document_id=document_id)
