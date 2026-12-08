@@ -1,0 +1,160 @@
+import hashlib
+import json
+import random
+from collections.abc import Iterator, Mapping
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass, field
+from datetime import date
+from functools import partial
+from pathlib import Path
+from typing import Any
+
+from faker import Faker
+
+from generator import noise
+from generator.model import EXPECTED_ISSUES, Defect, Variant, invoice_truth
+from generator.profiles import PROFILES
+from generator.render import TEMPLATES, invoice_context, other_context, render_pdf
+from generator.spec import make_invoice
+
+GENERATOR_VERSION = 1
+
+DEFAULT_PROFILES = {"ru": 0.45, "by": 0.15, "en": 0.2, "de": 0.2}
+DEFAULT_VARIANTS = {Variant.TEXT: 0.5, Variant.SCAN: 0.35, Variant.PHOTO: 0.15}
+
+
+@dataclass(frozen=True)
+class Options:
+    count: int
+    seed: int
+    reference_date: date
+    profiles: Mapping[str, float] = field(default_factory=lambda: DEFAULT_PROFILES)
+    variants: Mapping[Variant, float] = field(default_factory=lambda: DEFAULT_VARIANTS)
+    defect_rate: float = 0.25
+    other_rate: float = 0.05
+    mixed_rate_share: float = 0.25
+    max_lines: int = 40
+
+
+@dataclass(frozen=True)
+class Sample:
+    id: str
+    filename: str
+    data: bytes
+    truth: dict[str, Any]
+
+
+def sample_seed(seed: int, index: int) -> int:
+    """Each sample has its own seed, so it does not change when the dataset size changes."""
+    digest = hashlib.sha256(f"{seed}:{index}".encode()).digest()
+    return int.from_bytes(digest[:4]) >> 1  # fits a C int (OpenCV seeds)
+
+
+def _pick[T](rng: random.Random, weights: Mapping[T, float]) -> T:
+    return rng.choices(list(weights), weights=list(weights.values()))[0]
+
+
+def _output(pdf: bytes, variant: Variant, seed: int) -> tuple[Variant, bytes, str]:
+    if variant is Variant.PHOTO and noise.page_count(pdf) > 1:
+        variant = Variant.SCAN  # a phone photo shows one page
+    match variant:
+        case Variant.TEXT:
+            return variant, pdf, "pdf"
+        case Variant.SCAN:
+            return variant, noise.scan_pdf(pdf, seed), "pdf"
+        case Variant.PHOTO:
+            return variant, noise.photo_jpeg(pdf, seed), "jpg"
+
+
+def make_sample(index: int, options: Options) -> Sample:
+    seed = sample_seed(options.seed, index)
+    rng = random.Random(seed)
+    profile = PROFILES[_pick(rng, options.profiles)]
+    fake = Faker(profile.faker_locale)
+    fake.seed_instance(seed)
+    variant = _pick(rng, options.variants)
+    sample_id = f"{index:05d}"
+
+    if rng.random() < options.other_rate:
+        pdf = render_pdf("other", other_context(fake, profile, rng, options.reference_date))
+        variant, data, ext = _output(pdf, variant, seed)
+        truth: dict[str, Any] = {
+            "doc_type": "other",
+            "invoice": None,
+            "expected_issues": ["not_invoice"],
+            "template": "other",
+            "defects": [],
+        }
+    else:
+        template = TEMPLATES[rng.choice(sorted(TEMPLATES))]
+        defects: list[Defect] = []
+        if rng.random() < options.defect_rate:
+            allowed = [d for d in Defect if d is not Defect.INVALID_TAX_ID or profile.has_checksum]
+            defects.append(rng.choice(allowed))
+        invoice = make_invoice(
+            fake,
+            rng,
+            profile,
+            options.reference_date,
+            max_lines=options.max_lines,
+            mixed_rates=template.per_line_rate and rng.random() < options.mixed_rate_share,
+            defects=defects,
+        )
+        pdf = render_pdf(template.name, invoice_context(invoice, template, profile, rng))
+        variant, data, ext = _output(pdf, variant, seed)
+        truth = {
+            "doc_type": "invoice",
+            "invoice": invoice_truth(invoice, template.columns),
+            "expected_issues": [EXPECTED_ISSUES[d] for d in defects],
+            "template": template.name,
+            "defects": [str(d) for d in defects],
+        }
+
+    filename = f"samples/{sample_id}.{ext}"
+    return Sample(
+        id=sample_id,
+        filename=filename,
+        data=data,
+        truth={
+            "id": sample_id,
+            "file": filename,
+            "profile": profile.key,
+            "variant": str(variant),
+            "pages": noise.page_count(pdf),
+            "seed": seed,
+        }
+        | truth,
+    )
+
+
+def _samples(options: Options, workers: int) -> Iterator[Sample]:
+    build = partial(make_sample, options=options)
+    if workers <= 1:
+        yield from map(build, range(options.count))
+        return
+    with ProcessPoolExecutor(workers) as pool:
+        yield from pool.map(build, range(options.count), chunksize=4)
+
+
+def generate(options: Options, out_dir: Path, workers: int = 1) -> list[dict[str, Any]]:
+    """Writes `samples/`, `manifest.jsonl` (ground truth per sample) and `dataset.json`."""
+    (out_dir / "samples").mkdir(parents=True, exist_ok=True)
+    truths = []
+    for sample in _samples(options, workers):
+        (out_dir / sample.filename).write_bytes(sample.data)
+        truths.append(sample.truth)
+    with (out_dir / "manifest.jsonl").open("w", encoding="utf-8") as manifest:
+        for truth in truths:
+            manifest.write(json.dumps(truth, ensure_ascii=False) + "\n")
+    meta = {
+        "generator_version": GENERATOR_VERSION,
+        "count": options.count,
+        "seed": options.seed,
+        "reference_date": options.reference_date.isoformat(),
+        "profiles": dict(options.profiles),
+        "variants": {str(k): v for k, v in options.variants.items()},
+        "defect_rate": options.defect_rate,
+        "other_rate": options.other_rate,
+    }
+    (out_dir / "dataset.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    return truths

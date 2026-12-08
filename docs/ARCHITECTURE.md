@@ -293,6 +293,11 @@ Implementation:
 
 ## Evals
 
+- `src/evals` is a separate uv project (heavy dependencies stay out of the backend image).
+- Synthetic generator (`python -m generator`): Faker data per country profile (`ru`, `by`, `en`, `de`: language, currency, VAT rates, tax IDs with valid INN/UNP checksums, number and date formats) → Jinja2 HTML templates (`classic`, `modern`, `minimal`, plus `other` for non-invoices) → WeasyPrint PDF. Variants: `text` (born-digital), `scan` (image-only PDF: Augraphy ink/paper noise, slight rotation), `photo` (one JPEG: perspective, background, lighting; multi-page documents fall back to `scan`). Rotation and perspective are done with OpenCV, because Augraphy's `Geometric` distorts text unevenly.
+- Output in `data/generated/<name>/` (git-ignored): `samples/`, `manifest.jsonl` (ground truth, one sample per line), `dataset.json` (options). Every sample has its own seed derived from the dataset seed and index, so ground truth is reproducible and does not depend on the dataset size; `--reference-date` pins issue dates.
+- Ground truth is what a perfect reader extracts, in the backend `Invoice` shape (amounts as strings): line fields whose column the template does not print are null; `vat_total` is null for VAT-exempt invoices.
+- Defects (default 25% of invoices, one each): `wrong_gross_total`, `wrong_line_net`, `invalid_tax_id` (INN/UNP profiles only), `due_before_issue`; `expected_issues` lists the validation rules that must fire (others, such as `unknown_counterparty`, may also appear). Non-invoices expect `not_invoice`.
 - Dataset: synthetic invoices (templates + Faker + scan noise), public datasets (FATURA, SROIE, CORD), a few anonymized real documents; target 100–200 samples with ground truth.
 - Metrics: field accuracy, document exact match, STP rate, errors missed by validation, cost and latency per document.
 - Results are stored in the DB and compared across models and prompt versions.

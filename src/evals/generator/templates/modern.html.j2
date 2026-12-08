@@ -1,0 +1,44 @@
+{% extends "base.html.j2" %}
+{% block style %}
+  .band { background: {{ style.accent }}; color: #fff; padding: 12pt 14pt; }
+  .band h1 { margin: 0; font-size: 2em; letter-spacing: 2pt; text-transform: uppercase; }
+  .band .company { font-size: 1.1em; font-weight: bold; }
+  .meta { margin: 12pt 0; }
+  .meta td { width: 33%; }
+  .meta .k { color: {{ style.accent }}; font-size: 0.85em; text-transform: uppercase; }
+  .lines th { background: {{ style.accent }}; color: #fff; text-align: left; }
+  .lines td { border-bottom: 1px solid #ddd; }
+  .lines tr:nth-child(even) td { background: #f6f6f6; }
+  .totals tr:last-child td { border-top: 2px solid {{ style.accent }}; color: {{ style.accent }}; }
+{% endblock %}
+{% block body %}
+<div class="band">
+  <table><tr>
+    <td><h1>{{ labels.invoice }}</h1></td>
+    <td class="num"><span class="company">{{ supplier.name }}</span><br>{{ supplier.address }}<br>{{ tax_id_label }}: {{ supplier.tax_id }}</td>
+  </tr></table>
+</div>
+<table class="meta"><tr>
+  <td><div class="k">{{ labels.number }}</div>{{ number }}</td>
+  <td><div class="k">{{ labels.date }}</div>{{ issue_date }}</td>
+  <td>{% if due_date %}<div class="k">{{ labels.due }}</div>{{ due_date }}{% endif %}</td>
+</tr><tr>
+  <td colspan="2"><div class="k">{{ labels.buyer }}</div><b>{{ buyer.name }}</b><br>{{ buyer.address }}{% if buyer.tax_id %}<br>{{ tax_id_label }}: {{ buyer.tax_id }}{% endif %}</td>
+  <td><div class="k">{{ labels.account }}</div>{{ supplier.bank_account }}<br>{{ labels.currency.format(currency=currency) }}</td>
+</tr></table>
+<table class="lines">
+  <thead><tr>
+    <th>{{ labels.row }}</th><th>{{ labels.description }}</th>
+    {% for c in columns %}<th class="num">{{ labels[c] }}</th>{% endfor %}
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>{% for cell in row %}<td{% if loop.index0 != 1 %} class="num"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+<table class="totals">
+  {% for label, value in totals %}<tr><td>{{ label }}</td><td class="num">{{ value }}</td></tr>{% endfor %}
+</table>
+<p class="muted">{{ labels.thanks }}</p>
+{% endblock %}

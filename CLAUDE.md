@@ -118,4 +118,13 @@ npm run format                       # prettier --write
 npm run build
 ```
 
+Evals (run from `src/evals`, a separate uv project; needs Pango for WeasyPrint):
+
+```
+uv sync
+uv run python -m generator --count 100 --seed 1   # synthetic invoices → data/generated/synthetic
+uv run ruff format . && uv run ruff check . && uv run mypy generator tests
+uv run pytest
+```
+
 Extend this section as tooling is added.

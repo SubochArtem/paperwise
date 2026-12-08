@@ -1,0 +1,34 @@
+{% extends "base.html.j2" %}
+{% block style %}
+  h1 { font-weight: normal; font-size: 1.6em; margin: 0 0 14pt; }
+  .head td { width: 50%; }
+  .lines { margin-top: 16pt; }
+  .lines th { text-align: left; border-bottom: 1.5px solid #111; font-weight: normal; color: #555; }
+  .lines td { border-bottom: 0.5px solid #ccc; }
+  .footer { margin-top: 24pt; font-size: 0.85em; color: #555; border-top: 0.5px solid #ccc; padding-top: 6pt; }
+{% endblock %}
+{% block body %}
+<table class="head"><tr>
+  <td><h1>{{ title }}</h1>
+    {% if due_date %}{{ labels.due }}: {{ due_date }}{% endif %}</td>
+  <td class="num"><b>{{ supplier.name }}</b><br>{{ supplier.address }}</td>
+</tr></table>
+<p><span class="muted">{{ labels.buyer }}</span><br><b>{{ buyer.name }}</b><br>{{ buyer.address }}{% if buyer.tax_id %}<br>{{ tax_id_label }} {{ buyer.tax_id }}{% endif %}</p>
+<table class="lines">
+  <thead><tr>
+    <th>{{ labels.description }}</th>
+    {% for c in columns %}<th class="num">{{ labels[c] }}</th>{% endfor %}
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>{% for cell in row[1:] %}<td{% if loop.index0 != 0 %} class="num"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+<table class="totals">
+  {% for label, value in totals %}<tr><td>{{ label }}</td><td class="num">{{ value }}</td></tr>{% endfor %}
+</table>
+<div class="footer">
+  {{ supplier.name }} · {{ tax_id_label }} {{ supplier.tax_id }} · {{ labels.account }} {{ supplier.bank_account }} · {{ labels.currency.format(currency=currency) }}
+</div>
+{% endblock %}

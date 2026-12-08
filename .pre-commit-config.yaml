@@ -42,6 +42,28 @@ repos:
         files: ^src/backend/(.*\.py|pyproject\.toml)$
         pass_filenames: false
 
+  # Evals is a separate uv project with its own virtualenv.
+  - repo: local
+    hooks:
+      - id: evals-ruff-format
+        name: ruff format (evals)
+        entry: bash -c 'cd src/evals && uv run ruff format .'
+        language: system
+        files: ^src/evals/.*\.py$
+        pass_filenames: false
+      - id: evals-ruff-check
+        name: ruff check (evals)
+        entry: bash -c 'cd src/evals && uv run ruff check --fix .'
+        language: system
+        files: ^src/evals/.*\.py$
+        pass_filenames: false
+      - id: evals-mypy
+        name: mypy --strict (evals)
+        entry: bash -c 'cd src/evals && uv run mypy generator tests'
+        language: system
+        files: ^src/evals/.*\.py$
+        pass_filenames: false
+
   # Frontend tools run from src/frontend; generated code is excluded by the tools' own ignore files.
   - repo: local
     hooks:
