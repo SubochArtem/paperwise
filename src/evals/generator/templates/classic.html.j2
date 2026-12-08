@@ -1,0 +1,41 @@
+{% extends "base.html.j2" %}
+{% block style %}
+  .bank td { border: 1px solid #000; }
+  h1 { font-size: 1.45em; margin: 14pt 0 4pt; padding-bottom: 4pt; border-bottom: 2px solid #000; }
+  .parties td { padding: 4pt 0; }
+  .parties td:first-child { width: 22%; }
+  .lines th, .lines td { border: 1px solid #000; }
+  .lines th { background: #eee; font-weight: bold; text-align: center; }
+{% endblock %}
+{% block body %}
+<table class="bank">
+  <tr><td>{{ supplier.name }}<br><span class="muted">{{ tax_id_label }} {{ supplier.tax_id }}</span></td>
+      <td>{{ labels.account }} {{ supplier.bank_account }}</td></tr>
+</table>
+<h1>{{ title }}</h1>
+{% if due_date %}<p>{{ labels.due }}: {{ due_date }}</p>{% endif %}
+<table class="parties">
+  <tr><td>{{ labels.supplier }}:</td>
+      <td><b>{{ supplier.name }}</b>, {{ tax_id_label }} {{ supplier.tax_id }}, {{ supplier.address }}</td></tr>
+  <tr><td>{{ labels.buyer }}:</td>
+      <td><b>{{ buyer.name }}</b>{% if buyer.tax_id %}, {{ tax_id_label }} {{ buyer.tax_id }}{% endif %}, {{ buyer.address }}</td></tr>
+</table>
+<table class="lines">
+  <thead><tr>
+    <th>{{ labels.row }}</th><th>{{ labels.description }}</th>
+    {% for c in columns %}<th>{{ labels[c] }}{% if c in ("unit_price", "net_amount") %}, {{ currency }}{% endif %}</th>{% endfor %}
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>{% for cell in row %}<td{% if loop.index0 != 1 and columns[loop.index0 - 2] != "unit" %} class="num"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+<table class="totals">
+  {% for label, value in totals %}<tr><td class="num">{{ label }}:</td><td class="num">{{ value }}</td></tr>{% endfor %}
+</table>
+<p class="muted">{{ labels.thanks }}</p>
+<table class="signatures">
+  <tr><td>{{ labels.director }} ______________</td><td>{{ labels.accountant }} ______________</td></tr>
+</table>
+{% endblock %}

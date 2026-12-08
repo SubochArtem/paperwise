@@ -1,0 +1,15 @@
+{% extends "base.html.j2" %}
+{% block style %}
+  h1 { font-size: 1.4em; text-align: center; margin: 18pt 0 6pt; }
+  .place { margin-bottom: 14pt; }
+  p { text-align: justify; line-height: 1.45; }
+  .head { border-bottom: 2px solid {{ style.accent }}; padding-bottom: 6pt; }
+{% endblock %}
+{% block body %}
+<div class="head"><b>{{ sender }}</b> · {{ tax_id_label }} {{ sender_tax_id }}</div>
+<h1>{{ title }}</h1>
+<table class="place"><tr><td>{{ city }}</td><td class="num">{{ date }}</td></tr></table>
+<p><b>{{ sender }}</b> — <b>{{ recipient }}</b></p>
+{% for paragraph in paragraphs %}<p>{{ loop.index }}. {{ paragraph }}</p>{% endfor %}
+<table class="signatures"><tr><td>{{ sender }}<br><br>______________ {{ signer }}</td><td>{{ recipient }}<br><br>______________</td></tr></table>
+{% endblock %}
