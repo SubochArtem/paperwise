@@ -3,14 +3,19 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.extraction.public import Invoice
 from app.modules.review.domain import ReviewStatus
 from app.modules.review.models import ApprovedDocument, ReviewTask
 
-__all__ = ["ApprovedInvoice", "get_approved_document", "rejected_documents"]
+__all__ = [
+    "ApprovedInvoice",
+    "approved_documents_for_counterparty",
+    "get_approved_document",
+    "rejected_documents",
+]
 
 
 @dataclass(frozen=True)
@@ -24,8 +29,24 @@ class ApprovedInvoice:
 
 async def get_approved_document(session: AsyncSession, document_id: UUID) -> ApprovedInvoice | None:
     approved = await session.get(ApprovedDocument, document_id)
-    if approved is None:
-        return None
+    return _approved_invoice(approved) if approved is not None else None
+
+
+async def approved_documents_for_counterparty(
+    session: AsyncSession, counterparty_id: UUID, limit: int, offset: int
+) -> tuple[list[ApprovedInvoice], int]:
+    """Newest first, with the total count."""
+    query = select(ApprovedDocument).where(ApprovedDocument.counterparty_id == counterparty_id)
+    total = await session.scalar(select(func.count()).select_from(query.subquery()))
+    rows = await session.scalars(
+        query.order_by(ApprovedDocument.approved_at.desc(), ApprovedDocument.document_id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return [_approved_invoice(row) for row in rows], total or 0
+
+
+def _approved_invoice(approved: ApprovedDocument) -> ApprovedInvoice:
     return ApprovedInvoice(
         document_id=approved.document_id,
         invoice=Invoice.model_validate(approved.data),
