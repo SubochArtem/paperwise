@@ -5,6 +5,7 @@ from uuid import uuid7
 
 import pytest
 
+from app.modules.counterparties.public import CounterpartyMatch, MatchMethod
 from app.modules.extraction.public import DocType, Invoice, Party
 from app.modules.validation.domain import (
     Decision,
@@ -21,6 +22,7 @@ from app.modules.validation.domain import (
 )
 
 TODAY = date(2026, 12, 8)
+KNOWN = CounterpartyMatch(uuid7(), "Romashka", "7707083893", MatchMethod.TAX_ID, 1.0)
 
 
 def make_invoice(**overrides: Any) -> Invoice:
@@ -62,6 +64,7 @@ def rules(issues: list[Issue]) -> list[tuple[Rule, str | None]]:
 
 
 def check(invoice: Invoice, **kwargs: Any) -> list[Issue]:
+    kwargs.setdefault("counterparty", KNOWN)
     return validate(DocType.INVOICE, invoice, today=TODAY, **kwargs)
 
 
@@ -75,7 +78,7 @@ def test_valid_invoice_has_no_issues() -> None:
     ("doc_type", "invoice"), [(DocType.OTHER, None), (None, None), (DocType.INVOICE, None)]
 )
 def test_not_an_invoice_goes_to_review(doc_type: DocType | None, invoice: Invoice | None) -> None:
-    issues = validate(doc_type, invoice, today=TODAY)
+    issues = validate(doc_type, invoice, today=TODAY, counterparty=None)
     assert rules(issues) == [(Rule.NOT_INVOICE, None)]
     assert decide(issues) == Decision.REVIEW
 
@@ -266,3 +269,41 @@ def test_keys() -> None:
     assert number_key("№ INV-2026/01") == "INV202601"
     assert number_key(" - ") is None
     assert number_key(None) is None
+
+
+def test_unknown_counterparty_goes_to_review() -> None:
+    issues = check(make_invoice(), counterparty=None)
+
+    assert rules(issues) == [(Rule.UNKNOWN_COUNTERPARTY, "supplier")]
+    assert issues[0].params == {"name": "OOO Romashka", "tax_id": "7707083893"}
+    assert decide(issues) == Decision.REVIEW
+
+
+def test_unknown_counterparty_is_not_reported_without_supplier() -> None:
+    issues = check(make_invoice(supplier={}), counterparty=None)
+
+    assert rules(issues) == [(Rule.MISSING_FIELD, "supplier.name")]
+
+
+def test_counterparty_tax_id_mismatch() -> None:
+    match = CounterpartyMatch(uuid7(), "Romashka", "500100732259", MatchMethod.NAME, 1.0, True)
+
+    issues = check(make_invoice(), counterparty=match)
+
+    assert rules(issues) == [(Rule.COUNTERPARTY_TAX_ID_MISMATCH, "supplier.tax_id")]
+    assert issues[0].params == {
+        "name": "Romashka",
+        "expected": "500100732259",
+        "actual": "7707083893",
+    }
+    assert decide(issues) == Decision.REVIEW
+
+
+def test_fuzzy_counterparty_match_is_a_warning() -> None:
+    match = CounterpartyMatch(uuid7(), "Romashko", None, MatchMethod.FUZZY_NAME, 0.9)
+
+    issues = check(make_invoice(), counterparty=match)
+
+    assert rules(issues) == [(Rule.COUNTERPARTY_FUZZY_MATCH, "supplier.name")]
+    assert issues[0].severity == Severity.WARNING
+    assert decide(issues) == Decision.AUTO

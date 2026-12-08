@@ -18,6 +18,7 @@ class ValidationRun(Base):
     document_id: Mapped[UUID] = mapped_column(index=True)
     extraction_id: Mapped[UUID] = mapped_column(unique=True)
     decision: Mapped[str] = mapped_column(String(20))
+    counterparty_id: Mapped[UUID | None]
     # Normalized invoice key, kept for duplicate and amount-anomaly checks of later documents.
     supplier_key: Mapped[str | None] = mapped_column(String(300), index=True)
     number_key: Mapped[str | None] = mapped_column(String(100), index=True)

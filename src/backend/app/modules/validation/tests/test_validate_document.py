@@ -39,6 +39,25 @@ WRONG_NET_TOTAL: dict[str, Any] = {
 }
 
 
+# Raw SQL: validation may not import the counterparties module's models.
+async def add_counterparty(session: AsyncSession, name: str, tax_id: str | None) -> UUID:
+    counterparty_id = uuid7()
+    await session.execute(
+        text(
+            "INSERT INTO counterparties.counterparties"
+            " (id, name, tax_id, tax_id_key, aliases, name_keys)"
+            " VALUES (:id, :name, :tax_id, :tax_id, '{}', ARRAY[:key])"
+        ),
+        {"id": counterparty_id, "name": name, "tax_id": tax_id, "key": name.lower()},
+    )
+    return counterparty_id
+
+
+@pytest.fixture(autouse=True)
+async def romashka(session: AsyncSession) -> UUID:
+    return await add_counterparty(session, "Romashka", "7707083893")
+
+
 @pytest.fixture
 async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
     app = FastAPI()
@@ -110,7 +129,7 @@ async def issue_rules(session: AsyncSession, document_id: UUID) -> list[str]:
     return list(rows)
 
 
-async def test_valid_invoice_is_auto(session: AsyncSession) -> None:
+async def test_valid_invoice_is_auto(session: AsyncSession, romashka: UUID) -> None:
     event = await add_extraction(session, INVOICE)
 
     await validate_document(session, event)
@@ -119,6 +138,7 @@ async def test_valid_invoice_is_auto(session: AsyncSession) -> None:
     assert run is not None
     assert (run.document_id, run.extraction_id) == (event.document_id, event.extraction_id)
     assert run.decision == "auto"
+    assert run.counterparty_id == romashka
     assert (run.supplier_key, run.number_key, run.currency) == ("tax:7707083893", "INV42", "RUB")
     assert str(run.gross_total) == "240.00"
     assert await issue_rules(session, event.document_id) == []
@@ -126,6 +146,25 @@ async def test_valid_invoice_is_auto(session: AsyncSession) -> None:
     assert published.document_id == event.document_id
     assert published.validation_run_id == run.id
     assert published.decision == "auto"
+    assert published.counterparty_id == romashka
+
+
+async def test_unknown_supplier_goes_to_review(session: AsyncSession) -> None:
+    document_id = await run(session, {**INVOICE, "supplier": {"name": "Vasilek"}})
+
+    assert await issue_rules(session, document_id) == ["unknown_counterparty"]
+    [published] = await completed(session)
+    assert (published.decision, published.counterparty_id) == ("review", None)
+
+
+async def test_supplier_matched_by_name(session: AsyncSession) -> None:
+    acme = await add_counterparty(session, "acme", None)
+
+    document_id = await run(session, {**INVOICE, "supplier": {"name": "ACME Ltd"}})
+
+    assert await issue_rules(session, document_id) == []
+    [published] = await completed(session)
+    assert (published.decision, published.counterparty_id) == ("auto", acme)
 
 
 async def test_wrong_totals_go_to_review(session: AsyncSession) -> None:

@@ -7,6 +7,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from uuid import UUID
 
+from app.modules.counterparties.public import CounterpartyMatch, MatchMethod
 from app.modules.extraction.public import DocType, Invoice, InvoiceLine, Party
 
 CENT = Decimal("0.01")
@@ -45,6 +46,9 @@ class Rule(StrEnum):
     AMOUNT_ANOMALY = "amount_anomaly"
     AMOUNT_ABOVE_LIMIT = "amount_above_limit"
     NO_AMOUNT_LIMIT = "no_amount_limit"
+    UNKNOWN_COUNTERPARTY = "unknown_counterparty"
+    COUNTERPARTY_TAX_ID_MISMATCH = "counterparty_tax_id_mismatch"
+    COUNTERPARTY_FUZZY_MATCH = "counterparty_fuzzy_match"
 
 
 @dataclass(frozen=True)
@@ -75,12 +79,14 @@ def validate(
     invoice: Invoice | None,
     *,
     today: date,
+    counterparty: CounterpartyMatch | None,
     prior: Sequence[PriorInvoice] = (),
     supplier_totals: Sequence[Decimal] = (),
     amount_limits: Mapping[str, Decimal] | None = None,
 ) -> list[Issue]:
     """Runs all rules.
 
+    `counterparty` is the registry entry matched to the supplier, None if none was found;
     `prior` holds other documents' invoices with the same number (duplicate check);
     `supplier_totals` holds the supplier's recent gross totals in the same currency;
     `amount_limits` maps a currency code to the largest gross total that may be auto-approved.
@@ -95,6 +101,7 @@ def validate(
         *check_lines(invoice.lines),
         *check_totals(invoice),
         *check_tax_ids(invoice),
+        *check_counterparty(invoice.supplier, counterparty),
         *check_dates(invoice, today),
         *check_duplicate(key, prior),
         *check_amount_anomaly(key.gross_total, supplier_totals),
@@ -292,6 +299,48 @@ def is_valid_tax_id(tax_id: str) -> bool | None:
             return check == int(digits[8])
         case _:
             return None
+
+
+def check_counterparty(supplier: Party, match: CounterpartyMatch | None) -> list[Issue]:
+    if match is None:
+        if _is_blank(supplier.name) and _is_blank(supplier.tax_id):
+            return []  # reported as a missing field
+        # The first invoice from a new supplier is checked by a person; approval registers it.
+        return [
+            Issue(
+                Rule.UNKNOWN_COUNTERPARTY,
+                Severity.ERROR,
+                f"Supplier {supplier.name or supplier.tax_id} is not in the counterparty registry",
+                "supplier",
+                {"name": supplier.name or "", "tax_id": supplier.tax_id or ""},
+            )
+        ]
+    if match.tax_id_conflict:
+        return [
+            Issue(
+                Rule.COUNTERPARTY_TAX_ID_MISMATCH,
+                Severity.ERROR,
+                f"Supplier tax ID {supplier.tax_id} differs from {match.tax_id}"
+                f" registered for {match.name}",
+                "supplier.tax_id",
+                {
+                    "name": match.name,
+                    "expected": match.tax_id or "",
+                    "actual": supplier.tax_id or "",
+                },
+            )
+        ]
+    if match.method == MatchMethod.FUZZY_NAME:
+        return [
+            Issue(
+                Rule.COUNTERPARTY_FUZZY_MATCH,
+                Severity.WARNING,
+                f"Supplier {supplier.name} was matched to {match.name} by a similar name",
+                "supplier.name",
+                {"name": supplier.name or "", "matched": match.name, "score": str(match.score)},
+            )
+        ]
+    return []
 
 
 def check_dates(invoice: Invoice, today: date) -> list[Issue]:

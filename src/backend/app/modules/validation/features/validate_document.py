@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.modules.counterparties import public as counterparties
 from app.modules.extraction import public as extraction
 from app.modules.extraction.events import ExtractionCompleted
 from app.modules.validation.domain import (
@@ -44,9 +45,11 @@ async def validate_document(
     if result is None:
         raise LookupError(f"Extraction {event.extraction_id} not found")
 
-    key = (
-        invoice_key(result.invoice)
-        if result.doc_type == extraction.DocType.INVOICE and result.invoice is not None
+    invoice = result.invoice if result.doc_type == extraction.DocType.INVOICE else None
+    key = invoice_key(invoice) if invoice is not None else None
+    counterparty = (
+        await counterparties.match(session, invoice.supplier.name, invoice.supplier.tax_id)
+        if invoice is not None
         else None
     )
     prior = await _same_number(session, key, event.document_id) if key and key.number_key else []
@@ -58,6 +61,7 @@ async def validate_document(
         result.doc_type,
         result.invoice,
         today=datetime.now(UTC).date(),
+        counterparty=counterparty,
         prior=prior,
         supplier_totals=totals,
         amount_limits=amount_limits,
@@ -68,6 +72,7 @@ async def validate_document(
         document_id=event.document_id,
         extraction_id=event.extraction_id,
         decision=decision,
+        counterparty_id=counterparty.counterparty_id if counterparty else None,
         supplier_key=key.supplier_key if key else None,
         number_key=key.number_key if key else None,
         currency=key.currency if key else None,
@@ -90,6 +95,7 @@ async def validate_document(
         "validation_completed",
         document_id=str(event.document_id),
         decision=decision,
+        counterparty_id=str(counterparty.counterparty_id) if counterparty else None,
         issues=[issue.rule.value for issue in issues],
     )
     publish(
@@ -99,6 +105,7 @@ async def validate_document(
             extraction_id=event.extraction_id,
             validation_run_id=run.id,
             decision=decision.value,
+            counterparty_id=counterparty.counterparty_id if counterparty else None,
         ),
     )
 
