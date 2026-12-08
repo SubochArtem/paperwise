@@ -44,7 +44,7 @@ class WebhookConfigIn(BaseModel):
 
 
 class WebhookConfigOut(BaseModel):
-    kind: Literal[TargetKind.WEBHOOK] = TargetKind.WEBHOOK
+    kind: Literal[TargetKind.WEBHOOK]
     url: str
     has_secret: bool
 
@@ -68,7 +68,7 @@ class GoogleSheetsConfigIn(BaseModel):
 
 
 class GoogleSheetsConfigOut(BaseModel):
-    kind: Literal[TargetKind.GOOGLE_SHEETS] = TargetKind.GOOGLE_SHEETS
+    kind: Literal[TargetKind.GOOGLE_SHEETS]
     spreadsheet_id: str
     invoices_sheet: str
     lines_sheet: str | None
@@ -108,11 +108,14 @@ def _config_out(target: ExportTarget) -> WebhookConfigOut | GoogleSheetsConfigOu
     config = target.config
     if target.kind == TargetKind.GOOGLE_SHEETS:
         return GoogleSheetsConfigOut(
+            kind=TargetKind.GOOGLE_SHEETS,
             spreadsheet_id=config["spreadsheet_id"],
             invoices_sheet=config["invoices_sheet"],
             lines_sheet=config.get("lines_sheet"),
         )
-    return WebhookConfigOut(url=config["url"], has_secret=bool(config.get("secret")))
+    return WebhookConfigOut(
+        kind=TargetKind.WEBHOOK, url=config["url"], has_secret=bool(config.get("secret"))
+    )
 
 
 class GoogleSheetsAccount(BaseModel):

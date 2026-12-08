@@ -1,40 +1,88 @@
 import { ApiError } from '@/api/client'
 import type { ExportTargetIn, ExportTargetOut, WebhookConfigIn } from '@/api/generated/model'
 
+export type TargetKind = ExportTargetOut['config']['kind']
+
+export const targetKinds: TargetKind[] = ['webhook', 'google_sheets']
+
+export const DEFAULT_INVOICES_SHEET = 'Invoices'
+
 export interface TargetFormValues {
+  kind: TargetKind
   name: string
-  url: string
   enabled: boolean
+  url: string
   secret: string
   removeSecret: boolean
+  spreadsheet: string
+  invoicesSheet: string
+  linesSheet: string
 }
 
 export function initialValues(target?: ExportTargetOut): TargetFormValues {
+  const config = target?.config
   return {
+    kind: config?.kind ?? 'webhook',
     name: target?.name ?? '',
-    url: target?.config.url ?? '',
     enabled: target?.enabled ?? true,
+    url: config?.kind === 'webhook' ? config.url : '',
     secret: '',
     removeSecret: false,
+    spreadsheet: config?.kind === 'google_sheets' ? config.spreadsheet_id : '',
+    invoicesSheet:
+      config?.kind === 'google_sheets' ? config.invoices_sheet : DEFAULT_INVOICES_SHEET,
+    linesSheet: config?.kind === 'google_sheets' ? (config.lines_sheet ?? '') : '',
   }
 }
 
-// The API keeps the stored secret when `secret` is omitted and removes it on null.
+export function isComplete(values: TargetFormValues): boolean {
+  if (!values.name.trim()) return false
+  if (values.kind === 'webhook') return Boolean(values.url.trim())
+  return Boolean(values.spreadsheet.trim() && values.invoicesSheet.trim())
+}
+
 export function toExportTargetIn(values: TargetFormValues): ExportTargetIn {
+  const base = { name: values.name.trim(), enabled: values.enabled }
+  if (values.kind === 'google_sheets') {
+    return {
+      ...base,
+      config: {
+        kind: 'google_sheets',
+        // The API accepts a full spreadsheet link and stores its id.
+        spreadsheet_id: values.spreadsheet.trim(),
+        invoices_sheet: values.invoicesSheet.trim(),
+        lines_sheet: values.linesSheet.trim() || null,
+      },
+    }
+  }
+  // The API keeps the stored secret when `secret` is omitted and removes it on null.
   const config: WebhookConfigIn = { kind: 'webhook', url: values.url.trim() }
   const secret = values.secret.trim()
   if (values.removeSecret) config.secret = null
   else if (secret) config.secret = secret
-  return { name: values.name.trim(), enabled: values.enabled, config }
+  return { ...base, config }
 }
 
 // Toggling `enabled` resends the stored target; the secret is omitted, so it is kept.
 export function withEnabled(target: ExportTargetOut, enabled: boolean): ExportTargetIn {
+  const { config } = target
   return {
     name: target.name,
     enabled,
-    config: { kind: 'webhook', url: target.config.url },
+    config:
+      config.kind === 'webhook'
+        ? { kind: 'webhook', url: config.url }
+        : {
+            kind: 'google_sheets',
+            spreadsheet_id: config.spreadsheet_id,
+            invoices_sheet: config.invoices_sheet,
+            lines_sheet: config.lines_sheet,
+          },
   }
+}
+
+export function spreadsheetUrl(spreadsheetId: string): string {
+  return `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/edit`
 }
 
 export type SaveError = 'invalid' | 'failed'

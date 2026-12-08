@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ExportTargetOut } from '@/api/generated/model'
-import { initialValues, toExportTargetIn, withEnabled } from '@/export/form'
+import { initialValues, isComplete, toExportTargetIn, withEnabled } from '@/export/form'
 
 const target: ExportTargetOut = {
   id: '00000000-0000-0000-0000-0000000000e1',
@@ -23,13 +23,12 @@ describe('toExportTargetIn', () => {
   })
 
   it('sends a typed secret and null to remove it', () => {
-    expect(toExportTargetIn({ ...initialValues(target), secret: ' s3cret ' }).config.secret).toBe(
-      's3cret',
+    expect(toExportTargetIn({ ...initialValues(target), secret: ' s3cret ' }).config).toMatchObject(
+      { secret: 's3cret' },
     )
     expect(
-      toExportTargetIn({ ...initialValues(target), secret: 'ignored', removeSecret: true }).config
-        .secret,
-    ).toBeNull()
+      toExportTargetIn({ ...initialValues(target), secret: 'ignored', removeSecret: true }).config,
+    ).toMatchObject({ secret: null })
   })
 })
 
@@ -40,5 +39,37 @@ describe('withEnabled', () => {
       enabled: false,
       config: { kind: 'webhook', url: 'https://erp.example.com/hook' },
     })
+  })
+})
+
+const sheetsTarget: ExportTargetOut = {
+  ...target,
+  config: {
+    kind: 'google_sheets',
+    spreadsheet_id: 'sheet-id-0000000000000000',
+    invoices_sheet: 'Счета',
+    lines_sheet: null,
+  },
+}
+
+describe('Google Sheets targets', () => {
+  it('round-trips the stored config and sends a blank lines sheet as null', () => {
+    const values = initialValues(sheetsTarget)
+    expect(values).toMatchObject({ kind: 'google_sheets', invoicesSheet: 'Счета', linesSheet: '' })
+    expect(toExportTargetIn({ ...values, linesSheet: '  ' }).config).toEqual({
+      kind: 'google_sheets',
+      spreadsheet_id: 'sheet-id-0000000000000000',
+      invoices_sheet: 'Счета',
+      lines_sheet: null,
+    })
+    expect(withEnabled(sheetsTarget, false).config).toEqual(toExportTargetIn(values).config)
+  })
+
+  it('requires a spreadsheet and an invoices sheet', () => {
+    const values = { ...initialValues(), kind: 'google_sheets' as const, name: 'S' }
+    expect(values.invoicesSheet).toBe('Invoices')
+    expect(isComplete(values)).toBe(false)
+    expect(isComplete({ ...values, spreadsheet: 'id' })).toBe(true)
+    expect(isComplete({ ...values, spreadsheet: 'id', invoicesSheet: ' ' })).toBe(false)
   })
 })
