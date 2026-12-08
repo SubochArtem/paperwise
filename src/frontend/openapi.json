@@ -1261,6 +1261,113 @@
         }
       }
     },
+    "/api/exports/download": {
+      "get": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Download Approved Invoices",
+        "description": "Approved invoices, oldest first. XLSX has an invoices and a lines sheet; CSV holds the\ntable chosen by `rows`. `tz` is an IANA zone for the approval timestamps in the file.",
+        "operationId": "download_approved_invoices",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DownloadFormat",
+              "default": "xlsx"
+            }
+          },
+          {
+            "name": "rows",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CsvRows",
+              "default": "invoices"
+            }
+          },
+          {
+            "name": "approved_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Approved From"
+            }
+          },
+          {
+            "name": "approved_before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Approved Before"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "UTC",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/exports": {
       "get": {
         "tags": [
@@ -1705,6 +1812,14 @@
         ],
         "title": "CounterpartyOut"
       },
+      "CsvRows": {
+        "type": "string",
+        "enum": [
+          "invoices",
+          "lines"
+        ],
+        "title": "CsvRows"
+      },
       "CurrentUser": {
         "properties": {
           "id": {
@@ -1953,6 +2068,14 @@
           "updated_at"
         ],
         "title": "DocumentSummary"
+      },
+      "DownloadFormat": {
+        "type": "string",
+        "enum": [
+          "xlsx",
+          "csv"
+        ],
+        "title": "DownloadFormat"
       },
       "ExportJobList": {
         "properties": {

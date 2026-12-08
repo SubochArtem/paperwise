@@ -24,6 +24,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  DownloadApprovedInvoicesParams,
   ExportJobList,
   ExportJobOut,
   ExportTargetIn,
@@ -499,7 +500,161 @@ export const useDeleteExportTarget = <TError = void | HTTPValidationError,
       > => {
       return useMutation(getDeleteExportTargetMutationOptions(options), queryClient);
     }
-    export type listExportsResponse200 = {
+    export type downloadApprovedInvoicesResponse200ApplicationVndOpenxmlformatsOfficedocumentSpreadsheetmlSheet = {
+  data: Blob
+  status: 200
+}
+
+export type downloadApprovedInvoicesResponse200TextCsv = {
+  data: Blob
+  status: 200
+}
+
+export type downloadApprovedInvoicesResponse401 = {
+  data: void
+  status: 401
+}
+
+export type downloadApprovedInvoicesResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type downloadApprovedInvoicesResponseSuccess = (downloadApprovedInvoicesResponse200ApplicationVndOpenxmlformatsOfficedocumentSpreadsheetmlSheet | downloadApprovedInvoicesResponse200TextCsv) & {
+  headers: Headers;
+};
+export type downloadApprovedInvoicesResponseError = (downloadApprovedInvoicesResponse401 | downloadApprovedInvoicesResponse422) & {
+  headers: Headers;
+};
+
+export type downloadApprovedInvoicesResponse = (downloadApprovedInvoicesResponseSuccess | downloadApprovedInvoicesResponseError)
+
+export const getDownloadApprovedInvoicesUrl = (params?: DownloadApprovedInvoicesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/exports/download?${stringifiedParams}` : `/api/exports/download`
+}
+
+/**
+ * Approved invoices, oldest first. XLSX has an invoices and a lines sheet; CSV holds the
+ * table chosen by `rows`. `tz` is an IANA zone for the approval timestamps in the file.
+ * @summary Download Approved Invoices
+ */
+export const downloadApprovedInvoices = async (params?: DownloadApprovedInvoicesParams, options?: Parameters<typeof apiFetch>[1]): Promise<downloadApprovedInvoicesResponse> => {
+
+  return apiFetch<downloadApprovedInvoicesResponse>(getDownloadApprovedInvoicesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadApprovedInvoicesQueryKey = (params?: DownloadApprovedInvoicesParams,) => {
+    return [
+    `/api/exports/download`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getDownloadApprovedInvoicesQueryOptions = <TData = Awaited<ReturnType<typeof downloadApprovedInvoices>>, TError = void | HTTPValidationError>(params?: DownloadApprovedInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadApprovedInvoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadApprovedInvoicesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadApprovedInvoices>>> = ({ signal }) => downloadApprovedInvoices(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadApprovedInvoices>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DownloadApprovedInvoicesQueryResult = NonNullable<Awaited<ReturnType<typeof downloadApprovedInvoices>>>
+export type DownloadApprovedInvoicesQueryError = void | HTTPValidationError
+
+
+/**
+ * Approved invoices, oldest first. XLSX has an invoices and a lines sheet; CSV holds the
+ * table chosen by `rows`. `tz` is an IANA zone for the approval timestamps in the file.
+ * @summary Download Approved Invoices
+ */
+export function useDownloadApprovedInvoices<TData = Awaited<ReturnType<typeof downloadApprovedInvoices>>, TError = void | HTTPValidationError>(
+ params: undefined |  DownloadApprovedInvoicesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadApprovedInvoices>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadApprovedInvoices>>,
+          TError,
+          Awaited<ReturnType<typeof downloadApprovedInvoices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Approved invoices, oldest first. XLSX has an invoices and a lines sheet; CSV holds the
+ * table chosen by `rows`. `tz` is an IANA zone for the approval timestamps in the file.
+ * @summary Download Approved Invoices
+ */
+export function useDownloadApprovedInvoices<TData = Awaited<ReturnType<typeof downloadApprovedInvoices>>, TError = void | HTTPValidationError>(
+ params?: DownloadApprovedInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadApprovedInvoices>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof downloadApprovedInvoices>>,
+          TError,
+          Awaited<ReturnType<typeof downloadApprovedInvoices>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Approved invoices, oldest first. XLSX has an invoices and a lines sheet; CSV holds the
+ * table chosen by `rows`. `tz` is an IANA zone for the approval timestamps in the file.
+ * @summary Download Approved Invoices
+ */
+export function useDownloadApprovedInvoices<TData = Awaited<ReturnType<typeof downloadApprovedInvoices>>, TError = void | HTTPValidationError>(
+ params?: DownloadApprovedInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadApprovedInvoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Approved invoices, oldest first. XLSX has an invoices and a lines sheet; CSV holds the
+ * table chosen by `rows`. `tz` is an IANA zone for the approval timestamps in the file.
+ * @summary Download Approved Invoices
+ */
+export function useDownloadApprovedInvoices<TData = Awaited<ReturnType<typeof downloadApprovedInvoices>>, TError = void | HTTPValidationError>(
+ params?: DownloadApprovedInvoicesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof downloadApprovedInvoices>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDownloadApprovedInvoicesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type listExportsResponse200 = {
   data: ExportJobList
   status: 200
 }

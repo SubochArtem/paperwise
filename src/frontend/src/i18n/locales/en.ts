@@ -15,7 +15,7 @@ export const en = {
     documents: 'All documents with filters.',
     review: 'Documents waiting for human review.',
     counterparties: 'Supplier and customer registry.',
-    exports: 'Delivery of approved documents to external systems.',
+    exports: 'Download approved invoices and track their delivery to external systems.',
     dashboard: 'Volume, STP rate, cost and time per document.',
     evals: 'Extraction quality runs and comparisons.',
     settings: 'Intake channels, export targets and thresholds.',
@@ -336,6 +336,19 @@ export const en = {
       retry: 'Retry',
       retrying: 'Retrying…',
       retryFailed: 'Could not retry. Refresh the page and try again.',
+    },
+    download: {
+      title: 'Download approved invoices',
+      hint: 'Approval dates, both inclusive. Leave empty to include all approved invoices.',
+      from: 'Approved from',
+      to: 'Approved to',
+      kinds: { xlsx: 'Excel (XLSX)', 'csv-invoices': 'CSV: invoices', 'csv-lines': 'CSV: lines' },
+      preparing: 'Preparing…',
+      problems: {
+        range: 'The start date is after the end date.',
+        tooMany: 'Too many invoices for one file. Narrow the date range.',
+        failed: 'Could not download. Try again.',
+      },
     },
   },
 }
