@@ -2,7 +2,7 @@ from collections.abc import Sequence
 
 from app.shared.llm import ContentPart, LLMRequest, TextPart
 
-PROMPT_VERSION = "invoice-v1"
+PROMPT_VERSION = "invoice-v2"
 
 SYSTEM_PROMPT = """\
 You extract data from business documents. The user message contains the document's pages, \
@@ -42,6 +42,8 @@ that is not in the document.
 - An amount is a JSON string with a dot as the decimal separator and no thousands separators: \
 "1 250,50" becomes "1250.50".
 - vat_rate is a percentage without the % sign ("20"); use null when the line is exempt from VAT.
+- Line fields come only from the line's own row: when the table has no VAT rate or VAT amount \
+column, leave them null even if the totals block shows a rate.
 - net_* amounts exclude VAT, gross_* amounts include it.
 - tax_id is the taxpayer number (INN, UNP, VAT ID) without labels or spaces.
 - One entry in "lines" per row of the goods or services table, in document order; skip \
