@@ -15,7 +15,7 @@
 <div class="band">
   <table><tr>
     <td><h1>{{ labels.invoice }}</h1></td>
-    <td class="num"><span class="company">{{ supplier.name }}</span><br>{{ supplier.address }}<br>{{ tax_id_label }}: {{ supplier.tax_id }}</td>
+    <td class="num"><span class="company">{{ supplier.name }}</span><br>{{ supplier.address }}<br>{{ tax_id_label }}: {{ supplier.tax_id }}<br>{{ labels.account }} {{ supplier.bank_account }}</td>
   </tr></table>
 </div>
 <table class="meta"><tr>
@@ -24,7 +24,7 @@
   <td>{% if due_date %}<div class="k">{{ labels.due }}</div>{{ due_date }}{% endif %}</td>
 </tr><tr>
   <td colspan="2"><div class="k">{{ labels.buyer }}</div><b>{{ buyer.name }}</b><br>{{ buyer.address }}{% if buyer.tax_id %}<br>{{ tax_id_label }}: {{ buyer.tax_id }}{% endif %}</td>
-  <td><div class="k">{{ labels.account }}</div>{{ supplier.bank_account }}<br>{{ labels.currency.format(currency=currency) }}</td>
+  <td><div class="k">{{ labels.currency.format(currency=currency) }}</div></td>
 </tr></table>
 <table class="lines">
   <thead><tr>
