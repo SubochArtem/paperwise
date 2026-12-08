@@ -1,12 +1,25 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.extraction.public import DocType, Invoice
 from app.modules.validation.domain import Decision, Issue, Rule, Severity, decide, validate
+from app.modules.validation.models import ValidationIssue, ValidationRun
 
-__all__ = ["CheckResult", "Decision", "Issue", "Rule", "Severity", "check_document"]
+__all__ = [
+    "CheckResult",
+    "Decision",
+    "Issue",
+    "Rule",
+    "RuleCount",
+    "Severity",
+    "check_document",
+    "rule_counts",
+]
 
 # Need the counterparty registry and other documents; a standalone check cannot know them.
 _CONTEXT_RULES = frozenset(
@@ -42,3 +55,23 @@ def check_document(
         if issue.rule not in _CONTEXT_RULES
     ]
     return CheckResult(issues=issues, decision=decide(issues))
+
+
+@dataclass(frozen=True)
+class RuleCount:
+    rule_code: str
+    count: int
+
+
+async def rule_counts(session: AsyncSession, since: datetime, limit: int) -> list[RuleCount]:
+    """Most frequent issues of validation runs since `since`, most frequent first."""
+    count = func.count(ValidationIssue.id)
+    rows = await session.execute(
+        select(ValidationIssue.rule_code, count)
+        .join(ValidationRun, ValidationRun.id == ValidationIssue.run_id)
+        .where(ValidationRun.created_at >= since)
+        .group_by(ValidationIssue.rule_code)
+        .order_by(count.desc(), ValidationIssue.rule_code)
+        .limit(limit)
+    )
+    return [RuleCount(rule_code=r[0], count=r[1]) for r in rows]

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from fastapi.routing import APIRoute
 
 from app.infrastructure.s3 import open_s3_storage
+from app.modules.analytics.router import router as analytics_router
 from app.modules.counterparties.router import router as counterparties_router
 from app.modules.documents.notifications import STATUS_CHANNEL
 from app.modules.documents.ports import FileStorage
@@ -68,6 +69,7 @@ def create_app(
     protected.include_router(export_router)
     protected.include_router(notifications_router)
     protected.include_router(evals_router)
+    protected.include_router(analytics_router)
     api.include_router(protected)
     app.include_router(api)
     return app

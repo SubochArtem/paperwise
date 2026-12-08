@@ -1,0 +1,142 @@
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+from typing import Annotated
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from fastapi import APIRouter, HTTPException, Query, status
+from pydantic import BaseModel
+from sqlalchemy import Date, cast, func, select
+
+from app.modules.analytics.domain import Outcome, stp_rate
+from app.modules.analytics.models import DocumentMetric
+from app.modules.validation import public as validation
+from app.shared.db import SessionDep
+
+router = APIRouter(tags=["analytics"])
+
+TOP_ISSUES = 10
+
+
+class Totals(BaseModel):
+    finished: int
+    approved: int
+    auto_approved: int
+    rejected: int
+    stp_rate: float | None
+    avg_corrections: float | None
+    cost_total: Decimal
+    cost_avg: Decimal | None
+    median_seconds_auto: float | None
+    median_seconds_reviewed: float | None
+
+
+class DayVolume(BaseModel):
+    date: date
+    auto_approved: int
+    reviewed: int
+    rejected: int
+
+
+class IssueCount(BaseModel):
+    rule_code: str
+    count: int
+
+
+class AnalyticsSummary(BaseModel):
+    days: int
+    totals: Totals
+    daily: list[DayVolume]
+    top_issues: list[IssueCount]
+
+
+@router.get(
+    "/analytics/summary",
+    responses={status.HTTP_422_UNPROCESSABLE_CONTENT: {"description": "Unknown time zone"}},
+)
+async def get_analytics_summary(
+    session: SessionDep,
+    days: Annotated[int, Query(ge=1, le=365)] = 30,
+    tz: str = "UTC",
+) -> AnalyticsSummary:
+    """Documents finished (approved or rejected) in the last `days` local days, today included."""
+    try:
+        zone = ZoneInfo(tz)
+    except ZoneInfoNotFoundError, ValueError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown time zone") from None
+    today = datetime.now(zone).date()
+    first_day = today - timedelta(days=days - 1)
+    since = datetime.combine(first_day, datetime.min.time(), tzinfo=zone).astimezone(UTC)
+
+    in_range = DocumentMetric.finished_at >= since
+    approved = DocumentMetric.outcome == Outcome.APPROVED
+    reviewed = approved & ~DocumentMetric.auto_approved
+    auto = approved & DocumentMetric.auto_approved
+
+    totals_row = (
+        await session.execute(
+            select(
+                func.count(),
+                func.count().filter(approved),
+                func.count().filter(auto),
+                func.avg(DocumentMetric.corrections_count).filter(reviewed),
+                func.coalesce(func.sum(DocumentMetric.cost), 0),
+                func.round(func.avg(DocumentMetric.cost), 6),
+                func.percentile_cont(0.5).within_group(DocumentMetric.processing_ms).filter(auto),
+                func.percentile_cont(0.5)
+                .within_group(DocumentMetric.processing_ms)
+                .filter(reviewed),
+            ).where(in_range)
+        )
+    ).one()
+    finished, approved_count, auto_count = totals_row[0], totals_row[1], totals_row[2]
+
+    local_day = cast(func.timezone(tz, DocumentMetric.finished_at), Date)
+    day_rows = await session.execute(
+        select(
+            local_day,
+            func.count().filter(auto),
+            func.count().filter(reviewed),
+            func.count().filter(~approved),
+        )
+        .where(in_range)
+        .group_by(local_day)
+    )
+    by_day = {row[0]: row for row in day_rows}
+    daily = [
+        DayVolume(
+            date=day,
+            auto_approved=by_day[day][1] if day in by_day else 0,
+            reviewed=by_day[day][2] if day in by_day else 0,
+            rejected=by_day[day][3] if day in by_day else 0,
+        )
+        for day in (first_day + timedelta(days=i) for i in range(days))
+    ]
+
+    return AnalyticsSummary(
+        days=days,
+        totals=Totals(
+            finished=finished,
+            approved=approved_count,
+            auto_approved=auto_count,
+            rejected=finished - approved_count,
+            stp_rate=stp_rate(auto_count, finished),
+            avg_corrections=_float(totals_row[3]),
+            cost_total=totals_row[4],
+            cost_avg=totals_row[5],
+            median_seconds_auto=_seconds(totals_row[6]),
+            median_seconds_reviewed=_seconds(totals_row[7]),
+        ),
+        daily=daily,
+        top_issues=[
+            IssueCount(rule_code=rule.rule_code, count=rule.count)
+            for rule in await validation.rule_counts(session, since, TOP_ISSUES)
+        ],
+    )
+
+
+def _float(value: Decimal | float | None) -> float | None:
+    return float(value) if value is not None else None
+
+
+def _seconds(milliseconds: float | None) -> float | None:
+    return milliseconds / 1000 if milliseconds is not None else None

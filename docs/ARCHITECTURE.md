@@ -134,8 +134,8 @@ Published through the transactional outbox; consumers are idempotent (`processed
 | `DocumentApproved` (by `system`/user) | review | export, documents, counterparties, notifications, analytics |
 | `DocumentRejected` (`rejected_by`, `reason`) | review | documents, notifications, analytics |
 | `ExportRequested` (`job_id`, internal) | export | export |
-| `ExportCompleted` (all jobs of the document succeeded) | export | documents, analytics |
-| `ExportFailed` (`job_id`, `target_id`, `error`) | export | notifications, analytics |
+| `ExportCompleted` (all jobs of the document succeeded) | export | documents |
+| `ExportFailed` (`job_id`, `target_id`, `error`) | export | notifications |
 
 ## Pipeline
 
@@ -245,7 +245,7 @@ Implementation:
 
 **notifications** — `telegram_links` (user_id pk, chat_id unique, username, language, linked_at); `telegram_link_codes` (code pk, user_id, expires_at)
 
-**analytics** — `document_metrics` (document_id, received_at, approved_at, auto_approved, corrections_count, cost, processing_ms)
+**analytics** — `document_metrics` (document_id pk, outcome `approved`/`rejected`, auto_approved, received_at, finished_at, processing_ms, corrections_count, cost) — one row per finished document, upserted by consumers of `DocumentApproved` / `DocumentRejected`; data from other modules comes through `documents.public`, `extraction.public.get_usage`, `review.public.corrections_count`
 
 **evals** — `eval_runs` (id, dataset, dataset_options jsonb, model, prompt_version, label, status, sample_count, summary jsonb, error, started_at, finished_at); `eval_results` (run_id, sample_id unique per run, file, attributes jsonb, expected/actual doc_type, fields_total, field_accuracy, exact_match, field_errors jsonb, expected_issues, issues, missed_issues, decision, expected_decision, data jsonb, model, tokens, cost, latency_ms, error)
 
@@ -264,7 +264,7 @@ Implementation:
 | counterparties | `GET /api/counterparties` (`q` search, `limit`/`offset`), `POST`, `GET`/`PUT`/`DELETE /api/counterparties/{id}` (`409` on a taken tax ID), `GET /api/counterparties/{id}/documents` (approved documents, newest first, via `review.public` + `documents.public`) |
 | export | `GET /api/exports` (`status`, `document_id`, paging), `POST /api/exports/{id}/retry`, `GET`/`POST /api/export-targets`, `PUT`/`DELETE /api/export-targets/{id}`, `GET /api/export-targets/google-sheets-account`; `GET /api/exports/download` (XLSX/CSV) |
 | notifications | `GET /api/telegram`, `POST /api/telegram/link-code`, `DELETE /api/telegram/link` |
-| analytics | `GET /api/analytics/summary` |
+| analytics | `GET /api/analytics/summary` (`days` 1–365, `tz` IANA name; totals, per-day volume, top validation issues via `validation.public.rule_counts`) |
 | evals | `GET /api/evals/runs` (`limit`/`offset`, newest first), `GET /api/evals/runs/{id}` (with per-sample results) |
 | identity | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` |
 

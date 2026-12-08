@@ -159,10 +159,12 @@ def test_registry_wires_pipeline() -> None:
         "counterparties.learn_from_approval",
         "export.queue_exports",
         "notifications.on_document_approved",
+        "analytics.on_document_approved",
     }
     assert consumers(DocumentRejected) == {
         "documents.on_document_rejected",
         "notifications.on_document_rejected",
+        "analytics.on_document_rejected",
     }
     assert consumers(ExportRequested) == {"export.run_export"}
     assert consumers(ExportCompleted) == {"documents.on_export_completed"}
