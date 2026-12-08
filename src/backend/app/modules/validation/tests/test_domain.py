@@ -299,11 +299,10 @@ def test_counterparty_tax_id_mismatch() -> None:
     assert decide(issues) == Decision.REVIEW
 
 
-def test_fuzzy_counterparty_match_is_a_warning() -> None:
+def test_fuzzy_counterparty_match_goes_to_review() -> None:
     match = CounterpartyMatch(uuid7(), "Romashko", None, MatchMethod.FUZZY_NAME, 0.9)
 
     issues = check(make_invoice(), counterparty=match)
 
     assert rules(issues) == [(Rule.COUNTERPARTY_FUZZY_MATCH, "supplier.name")]
-    assert issues[0].severity == Severity.WARNING
-    assert decide(issues) == Decision.AUTO
+    assert decide(issues) == Decision.REVIEW

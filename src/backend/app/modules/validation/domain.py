@@ -331,10 +331,11 @@ def check_counterparty(supplier: Party, match: CounterpartyMatch | None) -> list
             )
         ]
     if match.method == MatchMethod.FUZZY_NAME:
+        # A similar name may be another company; once a person confirms it, it becomes an alias.
         return [
             Issue(
                 Rule.COUNTERPARTY_FUZZY_MATCH,
-                Severity.WARNING,
+                Severity.ERROR,
                 f"Supplier {supplier.name} was matched to {match.name} by a similar name",
                 "supplier.name",
                 {"name": supplier.name or "", "matched": match.name, "score": str(match.score)},

@@ -43,7 +43,9 @@ async def add(
 
 
 async def registry(session: AsyncSession) -> list[tuple[str, str | None, list[str]]]:
-    rows = await session.scalars(select(Counterparty).order_by(Counterparty.name, Counterparty.tax_id))
+    rows = await session.scalars(
+        select(Counterparty).order_by(Counterparty.name, Counterparty.tax_id)
+    )
     return [(c.name, c.tax_id, c.aliases) for c in rows]
 
 
