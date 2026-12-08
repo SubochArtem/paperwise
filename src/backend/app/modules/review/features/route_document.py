@@ -23,6 +23,7 @@ async def route_document(session: AsyncSession, event: ValidationCompleted) -> N
             document_id=event.document_id,
             extraction_id=event.extraction_id,
             validation_run_id=event.validation_run_id,
+            counterparty_id=event.counterparty_id,
             status=ReviewStatus.PENDING,
         )
         session.add(task)

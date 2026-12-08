@@ -2,7 +2,17 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid7
 
-from sqlalchemy import DateTime, Index, String, func, text
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Identity,
+    Index,
+    String,
+    Text,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -26,9 +36,26 @@ class ReviewTask(Base):
     document_id: Mapped[UUID] = mapped_column(index=True)
     extraction_id: Mapped[UUID]
     validation_run_id: Mapped[UUID]
+    # Registry entry matched during validation; the reviewer may confirm or replace it.
+    counterparty_id: Mapped[UUID | None]
     status: Mapped[str] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_by: Mapped[str | None] = mapped_column(String(100))
+    rejection_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class FieldCorrection(Base):
+    __tablename__ = "field_corrections"
+    __table_args__ = {"schema": "review"}  # noqa: RUF012
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    task_id: Mapped[UUID] = mapped_column(
+        ForeignKey("review.review_tasks.id", ondelete="CASCADE"), index=True
+    )
+    field_path: Mapped[str] = mapped_column(String(200))
+    old_value: Mapped[str | None] = mapped_column(Text)
+    new_value: Mapped[str | None] = mapped_column(Text)
 
 
 class ApprovedDocument(Base):
