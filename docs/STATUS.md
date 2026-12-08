@@ -4,7 +4,7 @@
 
 - Milestone: **M6 — Export & channels**
 - Branch: none
-- Next step: Google Sheets target.
+- Next step: Telegram bot (intake + notifications).
 
 ## Milestones
 
@@ -50,7 +50,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Export module: targets CRUD, jobs, webhook delivery (HMAC), retry, `EXPORTED` status
 - [x] Frontend: export targets settings, export jobs list with retry
 - [x] XLSX/CSV download of approved invoices
-- [ ] Google Sheets target
+- [x] Google Sheets target
 - [ ] Telegram bot: intake + notifications
 - [ ] Mailbox polling (IMAP)
 
@@ -123,6 +123,8 @@ Each milestone ends with a user review checkpoint.
 - Export UI (`src/frontend/src/export/`): targets live on `/settings` (inline create/edit forms, enable/disable resends the target without `secret` so it is kept; blank secret on edit = keep, "remove" checkbox = null; delete `409` → "disable instead"). `/exports` (nav "Exports"): jobs table, `?status=` single filter + `?page=`, file link per job, retry for failed jobs; polls every 3 s while the page shows pending jobs (non-last jobs finish without a document status event); status SSE also refreshes `/api/exports` lists. `Pagination` moved to `components/` with top-level `pagination.*` keys.
 - Download (details in ARCHITECTURE "Export"): `GET /api/exports/download`, on demand, not a target; openpyxl (+ `types-openpyxl`). New public queries: `review.public.approved_documents_between`, `counterparties.public.get_names`; `ApprovedInvoice.auto_approved`. Column headers are English only. UI: panel on `/exports` with inclusive local date range → `approved_from`/`approved_before` + browser `tz`; fetched as a blob (`apiFetch` reads bodies as text), `422` → "narrow the range".
 
+- Google Sheets (details in ARCHITECTURE "Export"): target kind `google_sheets` (config: `spreadsheet_id`, `invoices_sheet`, optional `lines_sheet`); service account via `google-auth[requests]` (token refresh in a thread) + Sheets REST over httpx2; `GOOGLE_SERVICE_ACCOUNT_FILE` unset → sheets jobs fail with a clear error. Target config `kind` is now required in the API (discriminated union). `GET /api/export-targets/google-sheets-account` shows the email to share with. With `cryptography` installed PyJWT's key types got stricter (`key=""` for `alg=none` in tests).
+
 ## Known issues / environment
 
 - arq 0.28 pins redis-py <6 and calls deprecated `close()` (warning filtered in pytest).
@@ -152,7 +154,7 @@ Each milestone ends with a user review checkpoint.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
 - Local DB: documents validated before routing existed were re-routed by resetting `processed_at` of their `ValidationCompleted` outbox rows.
 - Local DB has test counterparties (Бумажный двор, Канцелярский мир, Цветочная лавка) from the end-to-end check; the new rules apply only to documents validated after this feature.
-- Google Sheets dev setup is ready: service account key at `~/.config/paperwise/google-sa.json` (`GOOGLE_SERVICE_ACCOUNT_FILE` in `.env`), test spreadsheet id `1O39q-pTf5B1V_PpIRw96kodz6MA17-XzON5QgX5qWyc` shared with the account as Editor (read/write checked). The service account cannot create spreadsheets (403): users create them and share. `.env.example` gets the variable with the Sheets feature.
+- Google Sheets dev: key at `~/.config/paperwise/google-sa.json` (`GOOGLE_SERVICE_ACCOUNT_FILE` in `.env`), test spreadsheet `1O39q-pTf5B1V_PpIRw96kodz6MA17-XzON5QgX5qWyc`; local target "Dev sheet" writes to its sheets `Счета` / `Позиции` (checked end to end). The service account cannot create spreadsheets (403): users create them and share.
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
 - New consumers: register in `app/worker.py` `build_registry()`.
 - Manual test files: `~/paperwise-test-files/` (outside the repo; README lists expected results, `make_samples.py` regenerates). `07-invoice-ru-wrong-totals.pdf` is the case M4 validation must flag.
