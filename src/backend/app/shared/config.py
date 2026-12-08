@@ -3,8 +3,12 @@ from functools import lru_cache
 from typing import Annotated, Literal, cast
 
 from fastapi import Depends, Request
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Local development only, like the other committed dev defaults; production must override it.
+DEV_AUTH_SECRET_KEY = "paperwise-local-auth-secret-do-not-use-in-production"
+MIN_AUTH_SECRET_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -36,6 +40,21 @@ class Settings(BaseSettings):
     # Currency code -> largest gross total that may be approved without review, as JSON:
     # {"RUB": 500000, "USD": 5000}. Empty means no limit; other currencies then go to review.
     auto_approve_max_amount: dict[str, Decimal] = {}
+    # HS256 key for session tokens; unset outside production falls back to DEV_AUTH_SECRET_KEY.
+    auth_secret_key: SecretStr | None = None
+    auth_token_ttl_minutes: int = 12 * 60
+
+    @model_validator(mode="after")
+    def _require_auth_secret_in_production(self) -> Settings:
+        key = self.auth_secret_key.get_secret_value() if self.auth_secret_key else ""
+        if self.app_env == "production" and len(key) < MIN_AUTH_SECRET_LENGTH:
+            raise ValueError(f"AUTH_SECRET_KEY must be at least {MIN_AUTH_SECRET_LENGTH} chars")
+        return self
+
+    @property
+    def auth_secret(self) -> str:
+        key = self.auth_secret_key.get_secret_value() if self.auth_secret_key else ""
+        return key or DEV_AUTH_SECRET_KEY
 
 
 @lru_cache

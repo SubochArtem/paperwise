@@ -26,6 +26,98 @@
         }
       }
     },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Login",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong email or password"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Logout",
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Get Me",
+        "operationId": "get_me",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUser"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/documents": {
       "post": {
         "tags": [
@@ -53,6 +145,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not authenticated"
           },
           "200": {
             "description": "The same file was uploaded before; the existing document is returned",
@@ -136,6 +231,9 @@
               }
             }
           },
+          "401": {
+            "description": "Not authenticated"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -178,6 +276,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not authenticated"
           },
           "404": {
             "description": "Document not found"
@@ -233,6 +334,9 @@
               "image/jpeg": {}
             }
           },
+          "401": {
+            "description": "Not authenticated"
+          },
           "404": {
             "description": "Document not found"
           },
@@ -279,6 +383,9 @@
               }
             }
           },
+          "401": {
+            "description": "Not authenticated"
+          },
           "404": {
             "description": "Document has no extraction"
           },
@@ -317,6 +424,9 @@
         "responses": {
           "202": {
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
           },
           "404": {
             "description": "Document not found"
@@ -366,6 +476,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not authenticated"
           },
           "404": {
             "description": "Document has not been validated"
@@ -435,6 +548,9 @@
               }
             }
           },
+          "401": {
+            "description": "Not authenticated"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -477,6 +593,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not authenticated"
           },
           "404": {
             "description": "Review not found"
@@ -533,6 +652,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not authenticated"
           },
           "404": {
             "description": "Review not found"
@@ -592,6 +714,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not authenticated"
           },
           "404": {
             "description": "Review not found"
@@ -672,6 +797,9 @@
               }
             }
           },
+          "401": {
+            "description": "Not authenticated"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -710,6 +838,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not authenticated"
           },
           "409": {
             "description": "Tax ID is already registered"
@@ -756,6 +887,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Not authenticated"
           },
           "404": {
             "description": "Counterparty not found"
@@ -811,6 +945,9 @@
               }
             }
           },
+          "401": {
+            "description": "Not authenticated"
+          },
           "404": {
             "description": "Counterparty not found"
           },
@@ -850,6 +987,9 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
           },
           "404": {
             "description": "Counterparty not found"
@@ -1055,6 +1195,29 @@
           "updated_at"
         ],
         "title": "CounterpartyOut"
+      },
+      "CurrentUser": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "role"
+        ],
+        "title": "CurrentUser"
       },
       "Decision": {
         "type": "string",
@@ -1917,6 +2080,28 @@
         ],
         "title": "IssueOut"
       },
+      "LoginRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 320,
+            "minLength": 1,
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "LoginRequest"
+      },
       "Party": {
         "properties": {
           "name": {
@@ -2342,6 +2527,14 @@
           "gross_total"
         ],
         "title": "ReviewSummary"
+      },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "admin",
+          "reviewer"
+        ],
+        "title": "Role"
       },
       "Rule": {
         "type": "string",

@@ -205,7 +205,7 @@ Implementation:
 - Queue: `GET /api/reviews?status=pending` (oldest first; approved/rejected newest first) returns summaries (filename, supplier, number, total — approved values once approved). `GET /api/reviews/{id}` adds the extracted and approved invoice, corrections and the matched `counterparty_id`; issues come from `GET /api/documents/{id}/issues`.
 - Approve (`POST /api/reviews/{id}/approve`, body: full `invoice` + optional `counterparty_id`): the task row is locked, a completed task gives `409`. Submitted strings are trimmed, blank → null. Corrections = field-level diff between extracted and approved invoice (`supplier.name`, `lines[0].quantity`, ...; equal amounts like `1.0` / `1.00` are not corrections); a changed counterparty is recorded as `counterparty_id`. Omitted `counterparty_id` keeps the one matched during validation (stored on the task at routing). Writes `approved_documents` + `field_corrections`, publishes `DocumentApproved`. Approved data is not validated again.
 - Reject (`POST /api/reviews/{id}/reject`, required `reason` ≤ 500 chars) → `DocumentRejected`; documents moves the document to `REJECTED` with the reason in its history. Rejected documents are excluded from validation's duplicate and anomaly history.
-- The reviewer is `current_reviewer()` in `review/dependencies.py` (`"anonymous"` until identity exists).
+- The reviewer is `current_reviewer()` in `review/dependencies.py`: the logged-in user's id (from `identity.public.current_user`).
 
 ## Data model
 
@@ -225,7 +225,7 @@ Implementation:
 
 **evals** — `eval_runs` (id, dataset, model, prompt_version, started_at, summary jsonb); `eval_results` (run_id, sample_id, field_accuracy, exact_match, issues jsonb, cost)
 
-**identity** — `users` (id, email, password_hash, role)
+**identity** — `users` (id, email unique normalized, password_hash, role, is_active, created_at)
 
 **shared** — `outbox` (id, event_type, payload jsonb, created_at, processed_at, attempts, last_error); `processed_events` (consumer, event_id)
 
@@ -271,6 +271,12 @@ Implementation:
 - Dataset: synthetic invoices (templates + Faker + scan noise), public datasets (FATURA, SROIE, CORD), a few anonymized real documents; target 100–200 samples with ground truth.
 - Metrics: field accuracy, document exact match, STP rate, errors missed by validation, cost and latency per document.
 - Results are stored in the DB and compared across models and prompt versions.
+
+## Identity
+
+- Session: HS256 JWT (`sub` = user id, `exp`) in an httpOnly cookie `paperwise_session`, `Path=/api`, `SameSite=Lax` (CSRF protection for the same-origin SPA), `Secure` in production. Stateless; the user row is loaded on every request, so a deactivated user loses access immediately.
+- Every API route except health, login and logout requires a user (`main.py` wraps module routers with `Depends(identity.public.current_user)`; checked by `tests/test_auth.py`).
+- Users are created with a CLI (`python -m app.modules.identity.cli`); roles `admin` / `reviewer` are not enforced yet.
 
 ## Security
 

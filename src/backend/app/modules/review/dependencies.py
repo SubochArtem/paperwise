@@ -2,12 +2,11 @@ from typing import Annotated
 
 from fastapi import Depends
 
-# Placeholder until identity adds login; then this becomes the current user's id.
-ANONYMOUS_REVIEWER = "anonymous"
+from app.modules.identity.public import CurrentUserDep
 
 
-async def current_reviewer() -> str:
-    return ANONYMOUS_REVIEWER
+async def current_reviewer(user: CurrentUserDep) -> str:
+    return str(user.id)
 
 
 ReviewerDep = Annotated[str, Depends(current_reviewer)]

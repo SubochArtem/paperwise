@@ -9,6 +9,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.identity.public import CurrentUser, Role, current_user
 from app.modules.review.events import DocumentApproved, DocumentRejected
 from app.modules.review.features.route_document import route_document
 from app.modules.review.models import ApprovedDocument, ReviewTask
@@ -19,6 +20,7 @@ from app.shared.db import get_session
 from app.shared.events import Event
 from app.shared.outbox import OutboxMessage
 
+REVIEWER = CurrentUser(id=uuid7(), email="reviewer@example.com", role=Role.REVIEWER)
 INVOICE: dict[str, Any] = {
     "number": "INV-42",
     "issue_date": "2026-11-30",
@@ -38,6 +40,7 @@ async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
         yield session
 
     app.dependency_overrides[get_session] = test_session
+    app.dependency_overrides[current_user] = lambda: REVIEWER
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
 
@@ -142,18 +145,21 @@ async def test_approve_unchanged(client: AsyncClient, session: AsyncSession) -> 
 
     body = await approve(client, task.id, invoice=INVOICE)
 
-    assert (body["status"], body["completed_by"]) == ("approved", "anonymous")
+    assert (body["status"], body["completed_by"]) == ("approved", str(REVIEWER.id))
     assert body["completed_at"] is not None
     assert body["corrections"] == []
     assert body["approved"]["gross_total"] == "240.00"
     approved = await get_approved_document(session, task.document_id)
     assert approved is not None
-    assert (approved.counterparty_id, approved.approved_by) == (task.counterparty_id, "anonymous")
+    assert (approved.counterparty_id, approved.approved_by) == (
+        task.counterparty_id,
+        str(REVIEWER.id),
+    )
     [event] = await published(session, DocumentApproved)
     assert (event.document_id, event.extraction_id, event.approved_by) == (
         task.document_id,
         task.extraction_id,
-        "anonymous",
+        str(REVIEWER.id),
     )
 
 
@@ -204,7 +210,7 @@ async def test_reject(client: AsyncClient, session: AsyncSession) -> None:
     assert (event.document_id, event.review_task_id, event.rejected_by, event.reason) == (
         task.document_id,
         task.id,
-        "anonymous",
+        str(REVIEWER.id),
         "Spam",
     )
     assert await session.get(ApprovedDocument, task.document_id) is None

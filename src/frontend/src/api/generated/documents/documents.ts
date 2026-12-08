@@ -65,6 +65,11 @@ export type uploadDocumentResponse201 = {
   status: 201
 }
 
+export type uploadDocumentResponse401 = {
+  data: void
+  status: 401
+}
+
 export type uploadDocumentResponse413 = {
   data: void
   status: 413
@@ -83,7 +88,7 @@ export type uploadDocumentResponse422 = {
 export type uploadDocumentResponseSuccess = (uploadDocumentResponse200 | uploadDocumentResponse201) & {
   headers: Headers;
 };
-export type uploadDocumentResponseError = (uploadDocumentResponse413 | uploadDocumentResponse415 | uploadDocumentResponse422) & {
+export type uploadDocumentResponseError = (uploadDocumentResponse401 | uploadDocumentResponse413 | uploadDocumentResponse415 | uploadDocumentResponse422) & {
   headers: Headers;
 };
 
@@ -167,6 +172,11 @@ export const useUploadDocument = <TError = void,
   status: 200
 }
 
+export type listDocumentsResponse401 = {
+  data: void
+  status: 401
+}
+
 export type listDocumentsResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -175,7 +185,7 @@ export type listDocumentsResponse422 = {
 export type listDocumentsResponseSuccess = (listDocumentsResponse200) & {
   headers: Headers;
 };
-export type listDocumentsResponseError = (listDocumentsResponse422) & {
+export type listDocumentsResponseError = (listDocumentsResponse401 | listDocumentsResponse422) & {
   headers: Headers;
 };
 
@@ -229,7 +239,7 @@ export const getListDocumentsQueryKey = (params?: ListDocumentsParams,) => {
     }
 
 
-export const getListDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof listDocuments>>, TError = HTTPValidationError>(params?: ListDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof listDocuments>>, TError = void | HTTPValidationError>(params?: ListDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -248,11 +258,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof listDocuments>>>
-export type ListDocumentsQueryError = HTTPValidationError
+export type ListDocumentsQueryError = void | HTTPValidationError
 
 
 /** @summary List Documents */
-export function useListDocuments<TData = Awaited<ReturnType<typeof listDocuments>>, TError = HTTPValidationError>(
+export function useListDocuments<TData = Awaited<ReturnType<typeof listDocuments>>, TError = void | HTTPValidationError>(
  params: undefined |  ListDocumentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listDocuments>>,
@@ -263,7 +273,7 @@ export function useListDocuments<TData = Awaited<ReturnType<typeof listDocuments
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary List Documents */
-export function useListDocuments<TData = Awaited<ReturnType<typeof listDocuments>>, TError = HTTPValidationError>(
+export function useListDocuments<TData = Awaited<ReturnType<typeof listDocuments>>, TError = void | HTTPValidationError>(
  params?: ListDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listDocuments>>,
@@ -274,12 +284,12 @@ export function useListDocuments<TData = Awaited<ReturnType<typeof listDocuments
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary List Documents */
-export function useListDocuments<TData = Awaited<ReturnType<typeof listDocuments>>, TError = HTTPValidationError>(
+export function useListDocuments<TData = Awaited<ReturnType<typeof listDocuments>>, TError = void | HTTPValidationError>(
  params?: ListDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary List Documents */
-export function useListDocuments<TData = Awaited<ReturnType<typeof listDocuments>>, TError = HTTPValidationError>(
+export function useListDocuments<TData = Awaited<ReturnType<typeof listDocuments>>, TError = void | HTTPValidationError>(
  params?: ListDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -301,6 +311,11 @@ export type getDocumentResponse200 = {
   status: 200
 }
 
+export type getDocumentResponse401 = {
+  data: void
+  status: 401
+}
+
 export type getDocumentResponse404 = {
   data: void
   status: 404
@@ -314,7 +329,7 @@ export type getDocumentResponse422 = {
 export type getDocumentResponseSuccess = (getDocumentResponse200) & {
   headers: Headers;
 };
-export type getDocumentResponseError = (getDocumentResponse404 | getDocumentResponse422) & {
+export type getDocumentResponseError = (getDocumentResponse401 | getDocumentResponse404 | getDocumentResponse422) & {
   headers: Headers;
 };
 
@@ -435,6 +450,11 @@ export type getDocumentFileResponse200ImageJpeg = {
   status: 200
 }
 
+export type getDocumentFileResponse401 = {
+  data: void
+  status: 401
+}
+
 export type getDocumentFileResponse404 = {
   data: void
   status: 404
@@ -448,7 +468,7 @@ export type getDocumentFileResponse422 = {
 export type getDocumentFileResponseSuccess = (getDocumentFileResponse200ApplicationPdf | getDocumentFileResponse200ImagePng | getDocumentFileResponse200ImageJpeg) & {
   headers: Headers;
 };
-export type getDocumentFileResponseError = (getDocumentFileResponse404 | getDocumentFileResponse422) & {
+export type getDocumentFileResponseError = (getDocumentFileResponse401 | getDocumentFileResponse404 | getDocumentFileResponse422) & {
   headers: Headers;
 };
 

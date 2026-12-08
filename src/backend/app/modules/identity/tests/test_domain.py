@@ -1,0 +1,41 @@
+from datetime import UTC, datetime, timedelta
+from uuid import uuid7
+
+import jwt
+
+from app.modules.identity.domain import TokenSettings, issue_token, normalize_email, read_token
+
+SETTINGS = TokenSettings(secret="s" * 32, ttl=timedelta(hours=1))
+
+
+def test_token_round_trip() -> None:
+    user_id = uuid7()
+    assert read_token(issue_token(user_id, SETTINGS), SETTINGS) == user_id
+
+
+def test_expired_token_is_rejected() -> None:
+    token = issue_token(uuid7(), SETTINGS, now=datetime.now(UTC) - timedelta(hours=2))
+    assert read_token(token, SETTINGS) is None
+
+
+def test_token_signed_with_another_secret_is_rejected() -> None:
+    other = TokenSettings(secret="o" * 32, ttl=SETTINGS.ttl)
+    assert read_token(issue_token(uuid7(), other), SETTINGS) is None
+
+
+def test_malformed_tokens_are_rejected() -> None:
+    assert read_token("not-a-token", SETTINGS) is None
+    no_exp = jwt.encode({"sub": str(uuid7())}, SETTINGS.secret, algorithm="HS256")
+    assert read_token(no_exp, SETTINGS) is None
+    bad_sub = jwt.encode(
+        {"sub": "42", "exp": datetime.now(UTC) + timedelta(hours=1)},
+        SETTINGS.secret,
+        algorithm="HS256",
+    )
+    assert read_token(bad_sub, SETTINGS) is None
+    unsigned = jwt.encode({"sub": str(uuid7())}, key=None, algorithm="none")
+    assert read_token(unsigned, SETTINGS) is None
+
+
+def test_normalize_email() -> None:
+    assert normalize_email("  Anna@Example.COM ") == "anna@example.com"

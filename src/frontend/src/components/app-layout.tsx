@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { UserMenu } from '@/auth/user-menu'
 import { ApiStatus } from '@/components/api-status'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { navItems } from '@/components/nav'
@@ -26,6 +27,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="flex flex-col gap-3 p-4">
+          <UserMenu />
           <ApiStatus />
           <div className="flex items-center gap-1">
             <ThemeToggle />

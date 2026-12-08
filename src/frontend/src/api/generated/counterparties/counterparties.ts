@@ -78,6 +78,11 @@ export type listCounterpartiesResponse200 = {
   status: 200
 }
 
+export type listCounterpartiesResponse401 = {
+  data: void
+  status: 401
+}
+
 export type listCounterpartiesResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -86,7 +91,7 @@ export type listCounterpartiesResponse422 = {
 export type listCounterpartiesResponseSuccess = (listCounterpartiesResponse200) & {
   headers: Headers;
 };
-export type listCounterpartiesResponseError = (listCounterpartiesResponse422) & {
+export type listCounterpartiesResponseError = (listCounterpartiesResponse401 | listCounterpartiesResponse422) & {
   headers: Headers;
 };
 
@@ -132,7 +137,7 @@ export const getListCounterpartiesQueryKey = (params?: ListCounterpartiesParams,
     }
 
 
-export const getListCounterpartiesQueryOptions = <TData = Awaited<ReturnType<typeof listCounterparties>>, TError = HTTPValidationError>(params?: ListCounterpartiesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCounterparties>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListCounterpartiesQueryOptions = <TData = Awaited<ReturnType<typeof listCounterparties>>, TError = void | HTTPValidationError>(params?: ListCounterpartiesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCounterparties>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -151,11 +156,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListCounterpartiesQueryResult = NonNullable<Awaited<ReturnType<typeof listCounterparties>>>
-export type ListCounterpartiesQueryError = HTTPValidationError
+export type ListCounterpartiesQueryError = void | HTTPValidationError
 
 
 /** @summary List Counterparties */
-export function useListCounterparties<TData = Awaited<ReturnType<typeof listCounterparties>>, TError = HTTPValidationError>(
+export function useListCounterparties<TData = Awaited<ReturnType<typeof listCounterparties>>, TError = void | HTTPValidationError>(
  params: undefined |  ListCounterpartiesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCounterparties>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listCounterparties>>,
@@ -166,7 +171,7 @@ export function useListCounterparties<TData = Awaited<ReturnType<typeof listCoun
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary List Counterparties */
-export function useListCounterparties<TData = Awaited<ReturnType<typeof listCounterparties>>, TError = HTTPValidationError>(
+export function useListCounterparties<TData = Awaited<ReturnType<typeof listCounterparties>>, TError = void | HTTPValidationError>(
  params?: ListCounterpartiesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCounterparties>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listCounterparties>>,
@@ -177,12 +182,12 @@ export function useListCounterparties<TData = Awaited<ReturnType<typeof listCoun
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary List Counterparties */
-export function useListCounterparties<TData = Awaited<ReturnType<typeof listCounterparties>>, TError = HTTPValidationError>(
+export function useListCounterparties<TData = Awaited<ReturnType<typeof listCounterparties>>, TError = void | HTTPValidationError>(
  params?: ListCounterpartiesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCounterparties>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary List Counterparties */
-export function useListCounterparties<TData = Awaited<ReturnType<typeof listCounterparties>>, TError = HTTPValidationError>(
+export function useListCounterparties<TData = Awaited<ReturnType<typeof listCounterparties>>, TError = void | HTTPValidationError>(
  params?: ListCounterpartiesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCounterparties>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -204,6 +209,11 @@ export type createCounterpartyResponse201 = {
   status: 201
 }
 
+export type createCounterpartyResponse401 = {
+  data: void
+  status: 401
+}
+
 export type createCounterpartyResponse409 = {
   data: void
   status: 409
@@ -217,7 +227,7 @@ export type createCounterpartyResponse422 = {
 export type createCounterpartyResponseSuccess = (createCounterpartyResponse201) & {
   headers: Headers;
 };
-export type createCounterpartyResponseError = (createCounterpartyResponse409 | createCounterpartyResponse422) & {
+export type createCounterpartyResponseError = (createCounterpartyResponse401 | createCounterpartyResponse409 | createCounterpartyResponse422) & {
   headers: Headers;
 };
 
@@ -299,6 +309,11 @@ export const useCreateCounterparty = <TError = void | HTTPValidationError,
   status: 200
 }
 
+export type getCounterpartyResponse401 = {
+  data: void
+  status: 401
+}
+
 export type getCounterpartyResponse404 = {
   data: void
   status: 404
@@ -312,7 +327,7 @@ export type getCounterpartyResponse422 = {
 export type getCounterpartyResponseSuccess = (getCounterpartyResponse200) & {
   headers: Headers;
 };
-export type getCounterpartyResponseError = (getCounterpartyResponse404 | getCounterpartyResponse422) & {
+export type getCounterpartyResponseError = (getCounterpartyResponse401 | getCounterpartyResponse404 | getCounterpartyResponse422) & {
   headers: Headers;
 };
 
@@ -423,6 +438,11 @@ export type updateCounterpartyResponse200 = {
   status: 200
 }
 
+export type updateCounterpartyResponse401 = {
+  data: void
+  status: 401
+}
+
 export type updateCounterpartyResponse404 = {
   data: void
   status: 404
@@ -441,7 +461,7 @@ export type updateCounterpartyResponse422 = {
 export type updateCounterpartyResponseSuccess = (updateCounterpartyResponse200) & {
   headers: Headers;
 };
-export type updateCounterpartyResponseError = (updateCounterpartyResponse404 | updateCounterpartyResponse409 | updateCounterpartyResponse422) & {
+export type updateCounterpartyResponseError = (updateCounterpartyResponse401 | updateCounterpartyResponse404 | updateCounterpartyResponse409 | updateCounterpartyResponse422) & {
   headers: Headers;
 };
 
@@ -524,6 +544,11 @@ export const useUpdateCounterparty = <TError = void | HTTPValidationError,
   status: 204
 }
 
+export type deleteCounterpartyResponse401 = {
+  data: void
+  status: 401
+}
+
 export type deleteCounterpartyResponse404 = {
   data: void
   status: 404
@@ -537,7 +562,7 @@ export type deleteCounterpartyResponse422 = {
 export type deleteCounterpartyResponseSuccess = (deleteCounterpartyResponse204) & {
   headers: Headers;
 };
-export type deleteCounterpartyResponseError = (deleteCounterpartyResponse404 | deleteCounterpartyResponse422) & {
+export type deleteCounterpartyResponseError = (deleteCounterpartyResponse401 | deleteCounterpartyResponse404 | deleteCounterpartyResponse422) & {
   headers: Headers;
 };
 

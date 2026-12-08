@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from fastapi.routing import APIRoute
 
 from app.infrastructure.s3 import open_s3_storage
@@ -10,6 +10,8 @@ from app.modules.documents.notifications import STATUS_CHANNEL
 from app.modules.documents.ports import FileStorage
 from app.modules.documents.router import router as documents_router
 from app.modules.extraction.router import router as extraction_router
+from app.modules.identity.public import current_user
+from app.modules.identity.router import router as identity_router
 from app.modules.review.router import router as review_router
 from app.modules.validation.router import router as validation_router
 from app.shared import health
@@ -50,11 +52,17 @@ def create_app(
 
     api = APIRouter(prefix="/api")
     api.include_router(health.router)
-    api.include_router(documents_router)
-    api.include_router(extraction_router)
-    api.include_router(validation_router)
-    api.include_router(review_router)
-    api.include_router(counterparties_router)
+    api.include_router(identity_router)
+    protected = APIRouter(
+        dependencies=[Depends(current_user)],
+        responses={401: {"description": "Not authenticated"}},
+    )
+    protected.include_router(documents_router)
+    protected.include_router(extraction_router)
+    protected.include_router(validation_router)
+    protected.include_router(review_router)
+    protected.include_router(counterparties_router)
+    api.include_router(protected)
     app.include_router(api)
     return app
 

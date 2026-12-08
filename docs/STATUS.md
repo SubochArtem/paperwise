@@ -4,7 +4,7 @@
 
 - Milestone: **M5 — Review & identity**
 - Branch: none
-- Next step: M5 — auth (identity module: users, login/logout/me, JWT in httpOnly cookie), then replace `review.dependencies.current_reviewer`.
+- Next step: M5 — frontend Review screen (PDF + form + issues), then Counterparties screen.
 
 ## Milestones
 
@@ -42,8 +42,8 @@ Each milestone ends with a user review checkpoint.
 
 ### M5 — Review & identity
 - [x] Review queue, approve with corrections, reject; `GET /api/documents/{id}/extraction`
-- [ ] Auth: login/logout/me, JWT in httpOnly cookie
-- [ ] Frontend: Review screen (PDF + form + issues), Counterparties, Login
+- [x] Auth: login/logout/me, JWT in httpOnly cookie; frontend Login page, route guard, sign out
+- [ ] Frontend: Review screen (PDF + form + issues), Counterparties
 
 ### M6 — Export & channels
 - [ ] Export to Google Sheets, XLSX/CSV download, webhook
@@ -106,6 +106,11 @@ Each milestone ends with a user review checkpoint.
 - Counterparties (user decisions): unknown supplier, tax ID mismatch and fuzzy name match are all errors → review; the registry learns aliases and missing tax IDs only from approvals. Matching: tax ID, then `difflib` similarity ≥ 0.85 over normalized names (legal forms, punctuation, word order ignored), whole registry scanned in Python. `ValidationCompleted.counterparty_id` → `validation_runs` / `approved_documents`. `review.public.get_approved_document()` exists.
 - Ruff `RUF001` (confusable Cyrillic letters) is ignored project-wide: Cyrillic strings are real data.
 - Review (details in ARCHITECTURE "Review"): approve takes the full invoice, corrections are a field diff; the matched counterparty is stored on the task and kept unless the reviewer sends `counterparty_id`; approved data is not revalidated; reviewer is `"anonymous"` until auth. `assigned_to` dropped from the plan (not needed for MVP).
+- Auth: stateless HS256 JWT (PyJWT) in the httpOnly cookie `paperwise_session` (`Path=/api`, `SameSite=Lax`, `Secure` in production), TTL `AUTH_TOKEN_TTL_MINUTES` (12 h), no refresh; logout only deletes the cookie. Passwords: argon2id (argon2-cffi), hashed in a thread; unknown emails still cost one verify. Every request loads the user, so deactivating (`is_active`) ends sessions at once.
+- `main.py` puts all module routers except identity under `Depends(identity.public.current_user)`; public: `/api/health`, `/api/auth/login`, `/api/auth/logout`. `tests/test_auth.py` calls every OpenAPI operation (+ the SSE stream) without a cookie and expects 401. Module slice tests use bare apps and are not authenticated; review tests override `current_user`.
+- `AUTH_SECRET_KEY`: unset outside production falls back to a committed dev key; production refuses to start without ≥ 32 chars.
+- Users: no sign-up or user API; `uv run python -m app.modules.identity.cli create-user EMAIL [--role admin|reviewer]` / `set-password EMAIL` (password from prompt or stdin). Roles are stored and returned by `/me` but not enforced yet. Reviewer id = user id string.
+- Frontend auth: `src/auth/`; root `beforeLoad` loads `['auth','me']` (null on 401) and redirects guests to `/login?redirect=...` (same-origin paths only); any 401 while logged in clears the cache and redirects (`endExpiredSession`, wired in `createQueryClient`). The SSE stream opens only inside the authenticated shell.
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
@@ -123,6 +128,7 @@ Each milestone ends with a user review checkpoint.
 
 - Frontend tests: `EventSource` is faked globally in `src/test/setup.ts` (`FakeEventSource.latest().emit(...)`); `stubApi()` / `makeDocument()` in `src/test/api.ts`. `DocumentStatusChanged` TS type in `documents/status-stream.ts` mirrors the backend model by hand.
 - Document details page (status history, file preview) is not built yet; it comes with the Review screen in M5.
+- Create a local user before opening the UI: `uv run python -m app.modules.identity.cli create-user you@example.com --role admin` (from `src/backend`). Frontend tests: `stubApi` / `stubHealth` answer `/api/auth/me` with `testUser`; use `meResponse(null)` for a guest.
 - Review screen API is ready: `/api/reviews*` (orval client in `src/api/generated/review/`), plus `/api/documents/{id}/issues`, `/file`, `/extraction`.
 - Production run command (M8) must include `--timeout-graceful-shutdown`.
 - Every documents consumer for a pipeline event calls `change_status()`.
