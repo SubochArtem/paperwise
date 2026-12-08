@@ -19,7 +19,10 @@ export const testUser: CurrentUser = {
   role: 'reviewer',
 }
 
-// Every stub answers /api/auth/me with testUser unless the handler handles it first.
+export const telegramDisabled = { enabled: false, bot_username: null, link: null }
+
+// Every stub answers /api/auth/me with testUser (and /api/telegram with a disabled bot) unless
+// the handler handles it first.
 export function meResponse(user: CurrentUser | null = testUser): Response {
   return user
     ? Response.json(user)
@@ -31,13 +34,18 @@ export function stubApi(handler: Handler) {
   const fetchMock = vi.fn((input: string, init: RequestInit = {}) => {
     const url = new URL(input, 'http://localhost')
     if (url.pathname === '/api/health') return Promise.resolve(Response.json({ status: 'ok' }))
-    const response =
-      handler(url, init) ?? (url.pathname === '/api/auth/me' ? meResponse() : undefined)
+    const response = handler(url, init) ?? defaultResponse(url)
     if (!response) throw new Error(`Unexpected request: ${init.method ?? 'GET'} ${input}`)
     return Promise.resolve(response)
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
+}
+
+function defaultResponse(url: URL): Response | undefined {
+  if (url.pathname === '/api/auth/me') return meResponse()
+  if (url.pathname === '/api/telegram') return Response.json(telegramDisabled)
+  return undefined
 }
 
 export function makeDocument(overrides: Partial<DocumentSummary> = {}): DocumentSummary {

@@ -1,0 +1,92 @@
+import { act, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { TelegramStatus } from '@/api/generated/model'
+import { stubApi } from '@/test/api'
+import { renderApp } from '@/test/render'
+
+const LINK_URL = 'https://t.me/paperwise_bot?start=abc123'
+
+function status(link: TelegramStatus['link'] = null): TelegramStatus {
+  return { enabled: true, bot_username: 'paperwise_bot', link }
+}
+
+const linked = status({ username: 'alice', linked_at: '2026-12-08T10:00:00Z' })
+
+function stubTelegram(initial: TelegramStatus) {
+  let current = initial
+  const calls: string[] = []
+  stubApi((url, init) => {
+    const method = init.method ?? 'GET'
+    if (url.pathname === '/api/export-targets') return Response.json([])
+    if (url.pathname === '/api/export-targets/google-sheets-account') {
+      return Response.json({ email: null })
+    }
+    if (!url.pathname.startsWith('/api/telegram')) return undefined
+    calls.push(`${method} ${url.pathname}`)
+    if (method === 'POST') {
+      return Response.json({ url: LINK_URL, expires_at: '2026-12-08T10:15:00Z' }, { status: 201 })
+    }
+    if (method === 'DELETE') {
+      current = status()
+      return new Response(null, { status: 204 })
+    }
+    return Response.json(current)
+  })
+  return {
+    calls,
+    set(next: TelegramStatus) {
+      current = next
+    },
+  }
+}
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe('Telegram settings', () => {
+  it('explains that the bot is not configured', async () => {
+    stubTelegram({ enabled: false, bot_username: null, link: null })
+    renderApp('/settings')
+
+    expect(await screen.findByText(/bot is not configured on the server/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Connect Telegram' })).not.toBeInTheDocument()
+  })
+
+  it('connects through a one-time link and waits for the bot', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const api = stubTelegram(status())
+    renderApp('/settings')
+
+    expect(
+      await screen.findByText('Your account is not connected to @paperwise_bot.'),
+    ).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Connect Telegram' }))
+
+    const open = await screen.findByRole('link', { name: 'Open Telegram' })
+    expect(open).toHaveAttribute('href', LINK_URL)
+    expect(screen.getByRole('status')).toHaveTextContent('Waiting for confirmation…')
+
+    api.set(linked)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000)
+    })
+
+    expect(await screen.findByText('@alice')).toBeInTheDocument()
+    expect(screen.getByText('Connected')).toBeInTheDocument()
+    expect(api.calls).toContain('POST /api/telegram/link-code')
+  })
+
+  it('disconnects after confirmation', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const api = stubTelegram(linked)
+    renderApp('/settings')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
+
+    expect(await screen.findByRole('button', { name: 'Connect Telegram' })).toBeInTheDocument()
+    expect(api.calls).toContain('DELETE /api/telegram/link')
+  })
+})

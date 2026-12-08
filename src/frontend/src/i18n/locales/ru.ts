@@ -282,6 +282,27 @@ export const ru: Translation = {
       manual: 'после проверки',
     },
   },
+  telegram: {
+    title: 'Telegram',
+    description:
+      'Отправляйте счета боту файлами или фото. Бот сообщает, когда документ нужно проверить или его не удалось обработать, и присылает итог по отправленным вами документам.',
+    loading: 'Загрузка…',
+    loadError: 'Не удалось загрузить настройки Telegram.',
+    notConfigured:
+      'Telegram-бот не настроен на сервере (TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_USERNAME).',
+    notConnected: 'Ваш аккаунт не подключён к @{{bot}}.',
+    connect: 'Подключить Telegram',
+    openLink:
+      'Откройте ссылку в Telegram и нажмите «Старт» в чате с @{{bot}}. Ссылка одноразовая и действует до {{time}}.',
+    openTelegram: 'Открыть Telegram',
+    waiting: 'Ждём подтверждения…',
+    connected: 'Подключён',
+    since: 'С {{date}}',
+    disconnect: 'Отключить',
+    disconnecting: 'Отключаем…',
+    confirmDisconnect: 'Отключить Telegram? Бот перестанет принимать документы из этого чата.',
+    failed: 'Что-то пошло не так. Попробуйте ещё раз.',
+  },
   export: {
     loading: 'Загрузка…',
     targets: {
