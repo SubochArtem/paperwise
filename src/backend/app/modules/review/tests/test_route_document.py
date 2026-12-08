@@ -10,6 +10,7 @@ from app.modules.review.domain import SYSTEM_APPROVER, ReviewStatus
 from app.modules.review.events import DocumentApproved, ReviewRequired
 from app.modules.review.features.route_document import route_document
 from app.modules.review.models import ApprovedDocument, ReviewTask
+from app.modules.review.public import get_approved_document
 from app.modules.validation.events import ValidationCompleted
 from app.shared.events import Event
 from app.shared.outbox import OutboxMessage
@@ -39,6 +40,7 @@ async def validated(
         extraction_id=extraction_id,
         validation_run_id=uuid7(),
         decision=decision,
+        counterparty_id=uuid7(),
     )
 
 
@@ -64,6 +66,7 @@ async def test_auto_decision_approves_as_system(session: AsyncSession) -> None:
     assert approved is not None
     assert approved.extraction_id == event.extraction_id
     assert approved.approved_by == SYSTEM_APPROVER
+    assert approved.counterparty_id == event.counterparty_id
     assert approved.data["number"] == "INV-42"
     assert approved.data["gross_total"] == "240.00"
     [message] = await published(session, DocumentApproved)
@@ -109,3 +112,18 @@ async def test_auto_without_invoice_fails(session: AsyncSession) -> None:
 
     with pytest.raises(LookupError):
         await route_document(session, event)
+
+
+async def test_get_approved_document(session: AsyncSession) -> None:
+    event = await validated(session, "auto")
+    assert await get_approved_document(session, event.document_id) is None
+
+    await route_document(session, event)
+
+    approved = await get_approved_document(session, event.document_id)
+    assert approved is not None
+    assert approved.invoice.number == "INV-42"
+    assert (approved.counterparty_id, approved.approved_by) == (
+        event.counterparty_id,
+        SYSTEM_APPROVER,
+    )

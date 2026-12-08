@@ -39,6 +39,7 @@ async def route_document(session: AsyncSession, event: ValidationCompleted) -> N
             document_id=event.document_id,
             extraction_id=event.extraction_id,
             data=result.invoice.model_dump(mode="json"),
+            counterparty_id=event.counterparty_id,
             approved_by=SYSTEM_APPROVER,
         )
     )

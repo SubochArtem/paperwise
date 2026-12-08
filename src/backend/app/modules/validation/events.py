@@ -11,3 +11,5 @@ class ValidationCompleted(Event):
     extraction_id: UUID
     validation_run_id: UUID
     decision: Literal["auto", "review"]
+    # Registry entry matched to the supplier; None if unknown.
+    counterparty_id: UUID | None = None

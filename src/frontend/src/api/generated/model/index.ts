@@ -6,6 +6,9 @@
  */
 
 export * from './bodyUploadDocument';
+export * from './counterpartyIn';
+export * from './counterpartyList';
+export * from './counterpartyOut';
 export * from './decision';
 export * from './documentDetails';
 export * from './documentList';
@@ -17,6 +20,7 @@ export * from './healthResponse';
 export * from './hTTPValidationError';
 export * from './issueOut';
 export * from './issueOutParams';
+export * from './listCounterpartiesParams';
 export * from './listDocumentsParams';
 export * from './rule';
 export * from './severity';
