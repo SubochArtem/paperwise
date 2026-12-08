@@ -30,6 +30,16 @@ export const en = {
     system: 'System',
   },
   language: { label: 'Language' },
+  login: {
+    subtitle: 'Sign in to continue',
+    email: 'Email',
+    password: 'Password',
+    submit: 'Sign in',
+    submitting: 'Signing in…',
+    wrongCredentials: 'Wrong email or password',
+    failed: 'Could not sign in. Try again later.',
+    logout: 'Sign out',
+  },
   inbox: {
     recent: 'Recent documents',
     viewAll: 'View all',

@@ -32,6 +32,16 @@ export const ru: Translation = {
     system: 'Системная',
   },
   language: { label: 'Язык' },
+  login: {
+    subtitle: 'Войдите, чтобы продолжить',
+    email: 'Email',
+    password: 'Пароль',
+    submit: 'Войти',
+    submitting: 'Вход…',
+    wrongCredentials: 'Неверный email или пароль',
+    failed: 'Не удалось войти. Попробуйте позже.',
+    logout: 'Выйти',
+  },
   inbox: {
     recent: 'Последние документы',
     viewAll: 'Все документы',
