@@ -3,8 +3,8 @@
 ## Current
 
 - Milestone: **M6 — Export & channels**
-- Branch: none
-- Next step: M6 — export (Google Sheets, XLSX/CSV, webhook).
+- Branch: `feat/export-webhook` (waiting for user review: new module + events)
+- Next step: frontend for export (targets settings, export jobs list with retry), then XLSX/CSV download, then Google Sheets target.
 
 ## Milestones
 
@@ -47,7 +47,10 @@ Each milestone ends with a user review checkpoint.
 - [x] Frontend: Counterparties (registry, create/edit/delete, approved documents history)
 
 ### M6 — Export & channels
-- [ ] Export to Google Sheets, XLSX/CSV download, webhook
+- [x] Export module: targets CRUD, jobs, webhook delivery (HMAC), retry, `EXPORTED` status
+- [ ] Frontend: export targets settings, export jobs list with retry
+- [ ] XLSX/CSV download
+- [ ] Google Sheets target
 - [ ] Telegram bot: intake + notifications
 - [ ] Mailbox polling (IMAP)
 
@@ -116,6 +119,7 @@ Each milestone ends with a user review checkpoint.
 
 - Counterparties UI (`src/frontend/src/counterparties/`): `/counterparties` (search `?q=` + `?page=`), `/counterparties/new`, `/counterparties/$id` (form: name, tax ID, aliases one per line; delete via `window.confirm`; history of approved documents with auto/after-review mark, file opens in a new tab). History = `review.approved_documents` by `counterparty_id` (`review.public.approved_documents_for_counterparty`); counterparties now also reads `documents.public`. The review screen's counterparty name opens its page in a new tab. No live updates on these pages (refetch on mount/focus).
 - Review UI (`src/frontend/src/review/`): `/review` queue (tabs pending/approved/rejected in `?status=`, pending is the default), `/review/$reviewId` workspace: PDF in an iframe (`#view=FitH&navpanes=0`) or `<img>`, issues, counterparty picker, editable invoice. Form state is strings; blank → null on submit; amounts are sent as typed strings, the backend parses them; 422 `loc` paths highlight fields. Issue paths on a group (`supplier`, `lines[0]`) highlight its first field; an edited field drops its validation highlight. After approve/reject the next pending review opens, else the queue. Counterparty: untouched → `counterparty_id` omitted (keeps the match), unlink → `null`. Completed reviews are read-only with corrections. Issue texts are translated per rule from `params` (backend message as fallback). Status SSE also refreshes `/api/reviews` lists.
+- Export (details in ARCHITECTURE "Export"): one job per (document, enabled target); `EXPORTED` only when all jobs of the document succeeded; no targets → stays `APPROVED`; new targets do not backfill. Internal event `ExportRequested` per job; runs of one document are serialized by locking its jobs. Webhook HMAC over `<timestamp>.<body>`, delivery id = job id; at-least-once. Targets with jobs can only be disabled. Secrets are stored in `config` jsonb in plain text, write-only in the API. Webhook adapter uses httpx2 (now an explicit dependency).
 
 ## Known issues / environment
 
@@ -126,6 +130,8 @@ Each milestone ends with a user review checkpoint.
 - Counterparty matching loads the whole registry per validation; switch to `pg_trgm` if it grows past a few thousand entries.
 - Duplicate / anomaly checks still key on the extracted supplier (`supplier_key`), not on the matched counterparty.
 - Duplicate check is not race-safe: two copies validated at the same moment do not see each other. Acceptable for MVP.
+- Webhook URLs are not restricted (SSRF to internal hosts is possible); fine while all users are trusted staff, restrict or allowlist before exposing target settings more widely. Roles are not enforced yet.
+- Export target secrets are stored unencrypted in the DB.
 - The LLM call runs inside the consumer's DB transaction (holds a connection for its duration, ~2 s). Fine for MVP; revisit if concurrency grows.
 
 ## Notes for next session
