@@ -4,7 +4,7 @@
 
 - Milestone: **M5 — Review & identity**
 - Branch: none
-- Next step: M5 — frontend Review screen (PDF + form + issues), then Counterparties screen.
+- Next step: M5 — frontend Counterparties screen (last M5 feature → user review checkpoint).
 
 ## Milestones
 
@@ -43,7 +43,8 @@ Each milestone ends with a user review checkpoint.
 ### M5 — Review & identity
 - [x] Review queue, approve with corrections, reject; `GET /api/documents/{id}/extraction`
 - [x] Auth: login/logout/me, JWT in httpOnly cookie; frontend Login page, route guard, sign out
-- [ ] Frontend: Review screen (PDF + form + issues), Counterparties
+- [x] Frontend: Review queue + Review screen (PDF + form + issues)
+- [ ] Frontend: Counterparties
 
 ### M6 — Export & channels
 - [ ] Export to Google Sheets, XLSX/CSV download, webhook
@@ -113,6 +114,8 @@ Each milestone ends with a user review checkpoint.
 - Frontend auth: `src/auth/`; root `beforeLoad` loads `['auth','me']` (null on 401) and redirects guests to `/login?redirect=...` (same-origin paths only); any 401 while logged in clears the cache and redirects (`endExpiredSession`, wired in `createQueryClient`). The SSE stream opens only inside the authenticated shell.
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
+- Review UI (`src/frontend/src/review/`): `/review` queue (tabs pending/approved/rejected in `?status=`, pending is the default), `/review/$reviewId` workspace: PDF in an iframe (`#view=FitH&navpanes=0`) or `<img>`, issues, counterparty picker, editable invoice. Form state is strings; blank → null on submit; amounts are sent as typed strings, the backend parses them; 422 `loc` paths highlight fields. Issue paths on a group (`supplier`, `lines[0]`) highlight its first field; an edited field drops its validation highlight. After approve/reject the next pending review opens, else the queue. Counterparty: untouched → `counterparty_id` omitted (keeps the match), unlink → `null`. Completed reviews are read-only with corrections. Issue texts are translated per rule from `params` (backend message as fallback). Status SSE also refreshes `/api/reviews` lists.
+
 ## Known issues / environment
 
 - arq 0.28 pins redis-py <6 and calls deprecated `close()` (warning filtered in pytest).
@@ -127,7 +130,7 @@ Each milestone ends with a user review checkpoint.
 ## Notes for next session
 
 - Frontend tests: `EventSource` is faked globally in `src/test/setup.ts` (`FakeEventSource.latest().emit(...)`); `stubApi()` / `makeDocument()` in `src/test/api.ts`. `DocumentStatusChanged` TS type in `documents/status-stream.ts` mirrors the backend model by hand.
-- Document details page (status history, file preview) is not built yet; it comes with the Review screen in M5.
+- Document details page (status history) is not built; the Review screen covers the file preview. Documents table does not link to reviews yet.
 - Create a local user before opening the UI: `uv run python -m app.modules.identity.cli create-user you@example.com --role admin` (from `src/backend`). Frontend tests: `stubApi` / `stubHealth` answer `/api/auth/me` with `testUser`; use `meResponse(null)` for a guest.
 - Review screen API is ready: `/api/reviews*` (orval client in `src/api/generated/review/`), plus `/api/documents/{id}/issues`, `/file`, `/extraction`.
 - Production run command (M8) must include `--timeout-graceful-shutdown`.
@@ -139,7 +142,6 @@ Each milestone ends with a user review checkpoint.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
 - Local DB: documents validated before routing existed were re-routed by resetting `processed_at` of their `ValidationCompleted` outbox rows.
 - Local DB has test counterparties (Бумажный двор, Канцелярский мир, Цветочная лавка) from the end-to-end check; the new rules apply only to documents validated after this feature.
-- Validation issue rule codes are not translated in the frontend yet (comes with the Review screen).
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
 - New consumers: register in `app/worker.py` `build_registry()`.
 - Manual test files: `~/paperwise-test-files/` (outside the repo; README lists expected results, `make_samples.py` regenerates). `07-invoice-ru-wrong-totals.pdf` is the case M4 validation must flag.
