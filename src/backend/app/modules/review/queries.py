@@ -1,0 +1,98 @@
+from collections.abc import Sequence
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.documents import public as documents
+from app.modules.extraction import public as extraction
+from app.modules.extraction.public import Invoice
+from app.modules.review.domain import ReviewStatus
+from app.modules.review.models import ApprovedDocument, FieldCorrection, ReviewTask
+from app.modules.review.schemas import CorrectionOut, ReviewDetail, ReviewSummary
+
+
+async def review_summaries(
+    session: AsyncSession, tasks: Sequence[ReviewTask]
+) -> list[ReviewSummary]:
+    return [
+        ReviewSummary.model_validate(detail.model_dump())
+        for detail in await _details(session, tasks, with_corrections=False)
+    ]
+
+
+async def review_detail(session: AsyncSession, task: ReviewTask) -> ReviewDetail:
+    [detail] = await _details(session, [task], with_corrections=True)
+    return detail
+
+
+async def _details(
+    session: AsyncSession, tasks: Sequence[ReviewTask], *, with_corrections: bool
+) -> list[ReviewDetail]:
+    docs = await documents.get_documents(session, {t.document_id for t in tasks})
+    extractions = await extraction.get_extractions(session, {t.extraction_id for t in tasks})
+    approved_ids = {t.document_id for t in tasks if t.status == ReviewStatus.APPROVED}
+    approved = (
+        {
+            a.document_id: Invoice.model_validate(a.data)
+            for a in await session.scalars(
+                select(ApprovedDocument).where(ApprovedDocument.document_id.in_(approved_ids))
+            )
+        }
+        if approved_ids
+        else {}
+    )
+    corrections: dict[UUID, list[CorrectionOut]] = {}
+    if with_corrections:
+        rows = await session.scalars(
+            select(FieldCorrection)
+            .where(FieldCorrection.task_id.in_([t.id for t in tasks]))
+            .order_by(FieldCorrection.id)
+        )
+        for row in rows:
+            corrections.setdefault(row.task_id, []).append(
+                CorrectionOut(
+                    field_path=row.field_path, old_value=row.old_value, new_value=row.new_value
+                )
+            )
+
+    details = []
+    for task in tasks:
+        document = docs.get(task.document_id)
+        result = extractions.get(task.extraction_id)
+        extracted = result.invoice if result else None
+        final = approved.get(task.document_id)
+        shown = final or extracted
+        details.append(
+            ReviewDetail(
+                id=task.id,
+                document_id=task.document_id,
+                status=ReviewStatus(task.status),
+                created_at=task.created_at,
+                completed_at=task.completed_at,
+                completed_by=task.completed_by,
+                filename=document.filename if document else None,
+                supplier_name=shown.supplier.name if shown else None,
+                invoice_number=shown.number if shown else None,
+                currency=shown.currency if shown else None,
+                gross_total=shown.gross_total if shown else None,
+                extraction_id=task.extraction_id,
+                validation_run_id=task.validation_run_id,
+                counterparty_id=task.counterparty_id,
+                mime_type=document.mime_type if document else None,
+                document_status=document.status if document else None,
+                doc_type=result.doc_type if result else None,
+                extracted=extracted,
+                approved=final,
+                corrections=corrections.get(task.id, []),
+                rejection_reason=task.rejection_reason,
+            )
+        )
+    return details
+
+
+async def lock_task(session: AsyncSession, task_id: UUID) -> ReviewTask | None:
+    task: ReviewTask | None = await session.scalar(
+        select(ReviewTask).where(ReviewTask.id == task_id).with_for_update()
+    )
+    return task

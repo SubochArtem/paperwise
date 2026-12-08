@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -8,7 +9,14 @@ from app.modules.documents.domain import DocumentSource, DocumentStatus
 from app.modules.documents.features.change_status import change_status
 from app.modules.documents.models import Document
 
-__all__ = ["DocumentInfo", "DocumentSource", "DocumentStatus", "get_document", "start_rerun"]
+__all__ = [
+    "DocumentInfo",
+    "DocumentSource",
+    "DocumentStatus",
+    "get_document",
+    "get_documents",
+    "start_rerun",
+]
 
 
 @dataclass(frozen=True)
@@ -23,8 +31,17 @@ class DocumentInfo:
 
 async def get_document(session: AsyncSession, document_id: UUID) -> DocumentInfo | None:
     document = await session.get(Document, document_id)
-    if document is None:
-        return None
+    return _info(document) if document is not None else None
+
+
+async def get_documents(session: AsyncSession, ids: Collection[UUID]) -> dict[UUID, DocumentInfo]:
+    if not ids:
+        return {}
+    documents = await session.scalars(select(Document).where(Document.id.in_(ids)))
+    return {document.id: _info(document) for document in documents}
+
+
+def _info(document: Document) -> DocumentInfo:
     return DocumentInfo(
         id=document.id,
         filename=document.filename,

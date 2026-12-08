@@ -10,6 +10,7 @@ from app.modules.documents.notifications import STATUS_CHANNEL
 from app.modules.documents.ports import FileStorage
 from app.modules.documents.router import router as documents_router
 from app.modules.extraction.router import router as extraction_router
+from app.modules.review.router import router as review_router
 from app.modules.validation.router import router as validation_router
 from app.shared import health
 from app.shared.config import Settings, get_settings
@@ -52,6 +53,7 @@ def create_app(
     api.include_router(documents_router)
     api.include_router(extraction_router)
     api.include_router(validation_router)
+    api.include_router(review_router)
     api.include_router(counterparties_router)
     app.include_router(api)
     return app
