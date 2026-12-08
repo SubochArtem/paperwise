@@ -24,6 +24,23 @@ def test_text_pdf_is_sent_as_text() -> None:
     assert content.parts == (TextPart(f"--- Page 1 of 1 ---\n{INVOICE_TEXT}"),)
 
 
+def test_text_keeps_content_stream_order() -> None:
+    pdf = pymupdf.open()
+    page = pdf.new_page(width=A4[0], height=A4[1])
+    page.insert_text((50, 72), "Supplier Acme LLC")
+    page.insert_text((400, 72), "Street 5, Town")
+    page.insert_text((400, 84), "Tax ID: 123")
+    page.insert_text((50, 200), "Total payable: 1 250,50 EUR, due within thirty days")
+    data = pdf.tobytes()
+    pdf.close()
+
+    (part,) = load(data).parts
+
+    assert isinstance(part, TextPart)
+    assert part.text.index("Acme LLC") < part.text.index("Street 5") < part.text.index("Tax ID")
+    assert [line for line in part.text.splitlines() if "Acme" in line] == ["Supplier Acme LLC"]
+
+
 def test_scanned_pdf_is_rendered_to_jpeg() -> None:
     content = load(make_pdf(None))
 

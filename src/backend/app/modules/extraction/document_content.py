@@ -58,7 +58,7 @@ def load_document_content(
         for index in range(page_count):
             page = pdf[index]
             heading = page_heading(index + 1, page_count)
-            text = page.get_text(sort=True)
+            text = page.get_text(sort=False)
             mode = page_mode(text)
             modes.append(mode)
             if mode is PageMode.TEXT:
