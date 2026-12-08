@@ -1699,6 +1699,114 @@
           }
         }
       }
+    },
+    "/api/evals/runs": {
+      "get": {
+        "tags": [
+          "evals"
+        ],
+        "summary": "List Eval Runs",
+        "operationId": "list_eval_runs",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalRunList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/evals/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "evals"
+        ],
+        "summary": "Get Eval Run",
+        "operationId": "get_eval_run",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalRunDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "404": {
+            "description": "Eval run not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2261,6 +2369,439 @@
         ],
         "title": "DownloadFormat"
       },
+      "EvalResultOut": {
+        "properties": {
+          "sample_id": {
+            "type": "string",
+            "title": "Sample Id"
+          },
+          "file": {
+            "type": "string",
+            "title": "File"
+          },
+          "attributes": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Attributes"
+          },
+          "expected_doc_type": {
+            "type": "string",
+            "title": "Expected Doc Type"
+          },
+          "doc_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Type"
+          },
+          "input_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Input Mode"
+          },
+          "fields_total": {
+            "type": "integer",
+            "title": "Fields Total"
+          },
+          "field_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Accuracy"
+          },
+          "exact_match": {
+            "type": "boolean",
+            "title": "Exact Match"
+          },
+          "field_errors": {
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            },
+            "type": "array",
+            "title": "Field Errors"
+          },
+          "expected_issues": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Expected Issues"
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Issues"
+          },
+          "missed_issues": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missed Issues"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "expected_decision": {
+            "type": "string",
+            "title": "Expected Decision"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "tokens_in": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens In"
+          },
+          "tokens_cached": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Cached"
+          },
+          "tokens_out": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Out"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample_id",
+          "file",
+          "attributes",
+          "expected_doc_type",
+          "doc_type",
+          "input_mode",
+          "fields_total",
+          "field_accuracy",
+          "exact_match",
+          "field_errors",
+          "expected_issues",
+          "issues",
+          "missed_issues",
+          "decision",
+          "expected_decision",
+          "model",
+          "tokens_in",
+          "tokens_cached",
+          "tokens_out",
+          "cost",
+          "latency_ms",
+          "error"
+        ],
+        "title": "EvalResultOut"
+      },
+      "EvalRunDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "dataset": {
+            "type": "string",
+            "title": "Dataset"
+          },
+          "dataset_options": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Dataset Options"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          },
+          "sample_count": {
+            "type": "integer",
+            "title": "Sample Count"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/EvalResultOut"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "dataset",
+          "dataset_options",
+          "model",
+          "prompt_version",
+          "label",
+          "status",
+          "sample_count",
+          "summary",
+          "error",
+          "started_at",
+          "finished_at",
+          "results"
+        ],
+        "title": "EvalRunDetail"
+      },
+      "EvalRunList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EvalRunOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "EvalRunList"
+      },
+      "EvalRunOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "dataset": {
+            "type": "string",
+            "title": "Dataset"
+          },
+          "dataset_options": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Dataset Options"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          },
+          "sample_count": {
+            "type": "integer",
+            "title": "Sample Count"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "dataset",
+          "dataset_options",
+          "model",
+          "prompt_version",
+          "label",
+          "status",
+          "sample_count",
+          "summary",
+          "error",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "EvalRunOut"
+      },
       "ExportJobList": {
         "properties": {
           "items": {
@@ -2625,6 +3166,43 @@
         ],
         "title": "ExtractionOut"
       },
+      "FieldError": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "actual": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "expected",
+          "actual"
+        ],
+        "title": "FieldError"
+      },
       "GoogleSheetsAccount": {
         "properties": {
           "email": {
@@ -2720,6 +3298,41 @@
           "lines_sheet"
         ],
         "title": "GoogleSheetsConfigOut"
+      },
+      "GroupMetrics": {
+        "properties": {
+          "samples": {
+            "type": "integer",
+            "title": "Samples"
+          },
+          "field_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Accuracy"
+          },
+          "exact_match_rate": {
+            "type": "number",
+            "title": "Exact Match Rate"
+          },
+          "stp_rate": {
+            "type": "number",
+            "title": "Stp Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "samples",
+          "field_accuracy",
+          "exact_match_rate",
+          "stp_rate"
+        ],
+        "title": "GroupMetrics"
       },
       "HTTPValidationError": {
         "properties": {
@@ -3691,6 +4304,164 @@
           "counterparty_fuzzy_match"
         ],
         "title": "Rule"
+      },
+      "RunStatus": {
+        "type": "string",
+        "enum": [
+          "running",
+          "completed",
+          "failed"
+        ],
+        "title": "RunStatus"
+      },
+      "RunSummary": {
+        "properties": {
+          "samples": {
+            "type": "integer",
+            "title": "Samples"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "doc_type_accuracy": {
+            "type": "number",
+            "title": "Doc Type Accuracy"
+          },
+          "field_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Accuracy"
+          },
+          "exact_match_rate": {
+            "type": "number",
+            "title": "Exact Match Rate"
+          },
+          "stp_rate": {
+            "type": "number",
+            "title": "Stp Rate"
+          },
+          "expected_stp_rate": {
+            "type": "number",
+            "title": "Expected Stp Rate"
+          },
+          "unsafe_auto": {
+            "type": "integer",
+            "title": "Unsafe Auto"
+          },
+          "expected_issues": {
+            "type": "integer",
+            "title": "Expected Issues"
+          },
+          "detected_issues": {
+            "type": "integer",
+            "title": "Detected Issues"
+          },
+          "issue_recall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue Recall"
+          },
+          "missed_issues": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Missed Issues"
+          },
+          "field_errors": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Field Errors"
+          },
+          "total_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cost"
+          },
+          "cost_per_document": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Document"
+          },
+          "latency_ms_mean": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms Mean"
+          },
+          "latency_ms_p95": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms P95"
+          },
+          "by_variant": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/GroupMetrics"
+            },
+            "type": "object",
+            "title": "By Variant"
+          }
+        },
+        "type": "object",
+        "required": [
+          "samples",
+          "failed",
+          "doc_type_accuracy",
+          "field_accuracy",
+          "exact_match_rate",
+          "stp_rate",
+          "expected_stp_rate",
+          "unsafe_auto",
+          "expected_issues",
+          "detected_issues",
+          "issue_recall",
+          "missed_issues",
+          "field_errors",
+          "total_cost",
+          "cost_per_document",
+          "latency_ms_mean",
+          "latency_ms_p95",
+          "by_variant"
+        ],
+        "title": "RunSummary"
       },
       "Severity": {
         "type": "string",
