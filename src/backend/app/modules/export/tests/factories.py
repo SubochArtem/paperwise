@@ -31,6 +31,26 @@ async def add_target(
     return target
 
 
+SPREADSHEET_ID = "1O39q-pTf5B1V_PpIRw96kodz6MA17-Xz0000000000"
+
+
+async def add_sheets_target(
+    session: AsyncSession, *, lines_sheet: str | None = None, name: str = "Sheets"
+) -> ExportTarget:
+    target = ExportTarget(
+        name=name,
+        kind=TargetKind.GOOGLE_SHEETS,
+        config={
+            "spreadsheet_id": SPREADSHEET_ID,
+            "invoices_sheet": "Invoices",
+            "lines_sheet": lines_sheet,
+        },
+    )
+    session.add(target)
+    await session.flush()
+    return target
+
+
 async def add_job(
     session: AsyncSession,
     document_id: UUID,

@@ -1,9 +1,10 @@
 from decimal import Decimal
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Literal, cast
 
 from fastapi import Depends, Request
-from pydantic import SecretStr, model_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Local development only, like the other committed dev defaults; production must override it.
@@ -43,6 +44,13 @@ class Settings(BaseSettings):
     # HS256 key for session tokens; unset outside production falls back to DEV_AUTH_SECRET_KEY.
     auth_secret_key: SecretStr | None = None
     auth_token_ttl_minutes: int = 12 * 60
+    # Service account key (JSON) for the Google Sheets export target; unset disables it.
+    google_service_account_file: Path | None = None
+
+    @field_validator("google_service_account_file", mode="before")
+    @classmethod
+    def _blank_path_is_unset(cls, value: object) -> object:
+        return None if value == "" else value
 
     @model_validator(mode="after")
     def _require_auth_secret_in_production(self) -> Settings:

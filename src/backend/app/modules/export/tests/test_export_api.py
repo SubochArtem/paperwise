@@ -1,4 +1,6 @@
+import json
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 from uuid import uuid7
 
@@ -13,6 +15,7 @@ from app.modules.export.events import ExportRequested
 from app.modules.export.models import ExportTarget
 from app.modules.export.router import router
 from app.modules.export.tests.factories import add_approved_document, add_job, add_target
+from app.shared.config import Settings
 from app.shared.db import get_session
 from app.shared.outbox import OutboxMessage
 
@@ -21,6 +24,7 @@ from app.shared.outbox import OutboxMessage
 async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
     app = FastAPI()
     app.include_router(router, prefix="/api")
+    app.state.settings = Settings(app_env="test")
 
     async def test_session() -> AsyncIterator[AsyncSession]:
         yield session
@@ -77,7 +81,11 @@ async def test_update_keeps_secret_unless_sent(client: AsyncClient, session: Asy
 
     kept = await client.put(
         url,
-        json={"name": "ERP 2", "enabled": False, "config": {"url": "https://new.example.com/"}},
+        json={
+            "name": "ERP 2",
+            "enabled": False,
+            "config": {"kind": "webhook", "url": "https://new.example.com/"},
+        },
     )
     assert kept.status_code == 200
     assert kept.json()["name"] == "ERP 2"
@@ -89,7 +97,11 @@ async def test_update_keeps_secret_unless_sent(client: AsyncClient, session: Asy
     }
 
     cleared = await client.put(
-        url, json={"name": "ERP 2", "config": {"url": "https://new.example.com/", "secret": ""}}
+        url,
+        json={
+            "name": "ERP 2",
+            "config": {"kind": "webhook", "url": "https://new.example.com/", "secret": ""},
+        },
     )
     assert cleared.json()["config"]["has_secret"] is False
     stored = await session.get_one(ExportTarget, created["id"])
@@ -176,3 +188,70 @@ async def test_retry_requires_failed_job(
 
 async def test_retry_unknown_job(client: AsyncClient) -> None:
     assert (await client.post(f"/api/exports/{uuid7()}/retry")).status_code == 404
+
+
+SPREADSHEET_ID = "1O39q-pTf5B1V_PpIRw96kodz6MA17-XzON5QgX5qWyc"
+
+
+async def test_create_google_sheets_target_from_link(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    config = {
+        "kind": "google_sheets",
+        "spreadsheet_id": f"https://docs.google.com/spreadsheets/d/{SPREADSHEET_ID}/edit#gid=0",
+        "lines_sheet": " Строки ",
+    }
+
+    created = await create(client, name="Бухгалтерия", config=config)
+
+    assert created["config"] == {
+        "kind": "google_sheets",
+        "spreadsheet_id": SPREADSHEET_ID,
+        "invoices_sheet": "Invoices",
+        "lines_sheet": "Строки",
+    }
+    stored = await session.get_one(ExportTarget, created["id"])
+    assert (stored.kind, stored.config["spreadsheet_id"]) == ("google_sheets", SPREADSHEET_ID)
+
+    updated = await client.put(
+        f"/api/export-targets/{created['id']}",
+        json={"name": "Бухгалтерия", "config": {"kind": "webhook", "url": "https://x.example"}},
+    )
+    assert updated.json()["config"] == {
+        "kind": "webhook",
+        "url": "https://x.example/",
+        "has_secret": False,
+    }
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"kind": "google_sheets", "spreadsheet_id": "not an id"},
+        {"kind": "google_sheets", "spreadsheet_id": SPREADSHEET_ID, "invoices_sheet": " "},
+        {
+            "kind": "google_sheets",
+            "spreadsheet_id": SPREADSHEET_ID,
+            "invoices_sheet": "Data",
+            "lines_sheet": "Data",
+        },
+    ],
+)
+async def test_create_rejects_bad_sheets_config(
+    client: AsyncClient, config: dict[str, Any]
+) -> None:
+    response = await client.post("/api/export-targets", json={"name": "S", "config": config})
+    assert response.status_code == 422
+
+
+async def test_google_sheets_account(client: AsyncClient, tmp_path: Path) -> None:
+    url = "/api/export-targets/google-sheets-account"
+    assert (await client.get(url)).json() == {"email": None}
+
+    app: Any = client._transport.app  # type: ignore[attr-defined]
+    key_file = tmp_path / "key.json"
+    app.state.settings = Settings(app_env="test", google_service_account_file=key_file)
+    assert (await client.get(url)).json() == {"email": None}
+
+    key_file.write_text(json.dumps({"client_email": "pw@project.iam.gserviceaccount.com"}))
+    assert (await client.get(url)).json() == {"email": "pw@project.iam.gserviceaccount.com"}

@@ -33,7 +33,7 @@ def test_malformed_tokens_are_rejected() -> None:
         algorithm="HS256",
     )
     assert read_token(bad_sub, SETTINGS) is None
-    unsigned = jwt.encode({"sub": str(uuid7())}, key=None, algorithm="none")
+    unsigned = jwt.encode({"sub": str(uuid7())}, key="", algorithm="none")
     assert read_token(unsigned, SETTINGS) is None
 
 
