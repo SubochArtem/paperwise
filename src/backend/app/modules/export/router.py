@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.modules.export.features import (
     create_export_target,
     delete_export_target,
+    download_approved,
     list_export_targets,
     list_exports,
     retry_export,
@@ -14,5 +15,6 @@ router.include_router(list_export_targets.router)
 router.include_router(create_export_target.router)
 router.include_router(update_export_target.router)
 router.include_router(delete_export_target.router)
+router.include_router(download_approved.router)
 router.include_router(list_exports.router)
 router.include_router(retry_export.router)

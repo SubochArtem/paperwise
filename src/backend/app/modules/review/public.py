@@ -7,11 +7,12 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.extraction.public import Invoice
-from app.modules.review.domain import ReviewStatus
+from app.modules.review.domain import SYSTEM_APPROVER, ReviewStatus
 from app.modules.review.models import ApprovedDocument, ReviewTask
 
 __all__ = [
     "ApprovedInvoice",
+    "approved_documents_between",
     "approved_documents_for_counterparty",
     "get_approved_document",
     "rejected_documents",
@@ -25,6 +26,10 @@ class ApprovedInvoice:
     counterparty_id: UUID | None
     approved_by: str
     approved_at: datetime
+
+    @property
+    def auto_approved(self) -> bool:
+        return self.approved_by == SYSTEM_APPROVER
 
 
 async def get_approved_document(session: AsyncSession, document_id: UUID) -> ApprovedInvoice | None:
@@ -44,6 +49,24 @@ async def approved_documents_for_counterparty(
         .offset(offset)
     )
     return [_approved_invoice(row) for row in rows], total or 0
+
+
+async def approved_documents_between(
+    session: AsyncSession,
+    approved_from: datetime | None,
+    approved_before: datetime | None,
+    limit: int,
+) -> list[ApprovedInvoice]:
+    """Oldest first; `approved_from` is inclusive, `approved_before` exclusive."""
+    query = select(ApprovedDocument)
+    if approved_from is not None:
+        query = query.where(ApprovedDocument.approved_at >= approved_from)
+    if approved_before is not None:
+        query = query.where(ApprovedDocument.approved_at < approved_before)
+    rows = await session.scalars(
+        query.order_by(ApprovedDocument.approved_at, ApprovedDocument.document_id).limit(limit)
+    )
+    return [_approved_invoice(row) for row in rows]
 
 
 def _approved_invoice(approved: ApprovedDocument) -> ApprovedInvoice:
