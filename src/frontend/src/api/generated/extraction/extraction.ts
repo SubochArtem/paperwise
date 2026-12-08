@@ -55,6 +55,11 @@ export type getDocumentExtractionResponse200 = {
   status: 200
 }
 
+export type getDocumentExtractionResponse401 = {
+  data: void
+  status: 401
+}
+
 export type getDocumentExtractionResponse404 = {
   data: void
   status: 404
@@ -68,7 +73,7 @@ export type getDocumentExtractionResponse422 = {
 export type getDocumentExtractionResponseSuccess = (getDocumentExtractionResponse200) & {
   headers: Headers;
 };
-export type getDocumentExtractionResponseError = (getDocumentExtractionResponse404 | getDocumentExtractionResponse422) & {
+export type getDocumentExtractionResponseError = (getDocumentExtractionResponse401 | getDocumentExtractionResponse404 | getDocumentExtractionResponse422) & {
   headers: Headers;
 };
 
@@ -179,6 +184,11 @@ export type rerunExtractionResponse202 = {
   status: 202
 }
 
+export type rerunExtractionResponse401 = {
+  data: void
+  status: 401
+}
+
 export type rerunExtractionResponse404 = {
   data: void
   status: 404
@@ -197,7 +207,7 @@ export type rerunExtractionResponse422 = {
 export type rerunExtractionResponseSuccess = (rerunExtractionResponse202) & {
   headers: Headers;
 };
-export type rerunExtractionResponseError = (rerunExtractionResponse404 | rerunExtractionResponse409 | rerunExtractionResponse422) & {
+export type rerunExtractionResponseError = (rerunExtractionResponse401 | rerunExtractionResponse404 | rerunExtractionResponse409 | rerunExtractionResponse422) & {
   headers: Headers;
 };
 

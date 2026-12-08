@@ -79,6 +79,11 @@ export type listReviewsResponse200 = {
   status: 200
 }
 
+export type listReviewsResponse401 = {
+  data: void
+  status: 401
+}
+
 export type listReviewsResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -87,7 +92,7 @@ export type listReviewsResponse422 = {
 export type listReviewsResponseSuccess = (listReviewsResponse200) & {
   headers: Headers;
 };
-export type listReviewsResponseError = (listReviewsResponse422) & {
+export type listReviewsResponseError = (listReviewsResponse401 | listReviewsResponse422) & {
   headers: Headers;
 };
 
@@ -133,7 +138,7 @@ export const getListReviewsQueryKey = (params?: ListReviewsParams,) => {
     }
 
 
-export const getListReviewsQueryOptions = <TData = Awaited<ReturnType<typeof listReviews>>, TError = HTTPValidationError>(params?: ListReviewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListReviewsQueryOptions = <TData = Awaited<ReturnType<typeof listReviews>>, TError = void | HTTPValidationError>(params?: ListReviewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -152,11 +157,11 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListReviewsQueryResult = NonNullable<Awaited<ReturnType<typeof listReviews>>>
-export type ListReviewsQueryError = HTTPValidationError
+export type ListReviewsQueryError = void | HTTPValidationError
 
 
 /** @summary List Reviews */
-export function useListReviews<TData = Awaited<ReturnType<typeof listReviews>>, TError = HTTPValidationError>(
+export function useListReviews<TData = Awaited<ReturnType<typeof listReviews>>, TError = void | HTTPValidationError>(
  params: undefined |  ListReviewsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviews>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listReviews>>,
@@ -167,7 +172,7 @@ export function useListReviews<TData = Awaited<ReturnType<typeof listReviews>>, 
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary List Reviews */
-export function useListReviews<TData = Awaited<ReturnType<typeof listReviews>>, TError = HTTPValidationError>(
+export function useListReviews<TData = Awaited<ReturnType<typeof listReviews>>, TError = void | HTTPValidationError>(
  params?: ListReviewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviews>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listReviews>>,
@@ -178,12 +183,12 @@ export function useListReviews<TData = Awaited<ReturnType<typeof listReviews>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary List Reviews */
-export function useListReviews<TData = Awaited<ReturnType<typeof listReviews>>, TError = HTTPValidationError>(
+export function useListReviews<TData = Awaited<ReturnType<typeof listReviews>>, TError = void | HTTPValidationError>(
  params?: ListReviewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /** @summary List Reviews */
-export function useListReviews<TData = Awaited<ReturnType<typeof listReviews>>, TError = HTTPValidationError>(
+export function useListReviews<TData = Awaited<ReturnType<typeof listReviews>>, TError = void | HTTPValidationError>(
  params?: ListReviewsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listReviews>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
@@ -205,6 +210,11 @@ export type getReviewResponse200 = {
   status: 200
 }
 
+export type getReviewResponse401 = {
+  data: void
+  status: 401
+}
+
 export type getReviewResponse404 = {
   data: void
   status: 404
@@ -218,7 +228,7 @@ export type getReviewResponse422 = {
 export type getReviewResponseSuccess = (getReviewResponse200) & {
   headers: Headers;
 };
-export type getReviewResponseError = (getReviewResponse404 | getReviewResponse422) & {
+export type getReviewResponseError = (getReviewResponse401 | getReviewResponse404 | getReviewResponse422) & {
   headers: Headers;
 };
 
@@ -329,6 +339,11 @@ export type approveReviewResponse200 = {
   status: 200
 }
 
+export type approveReviewResponse401 = {
+  data: void
+  status: 401
+}
+
 export type approveReviewResponse404 = {
   data: void
   status: 404
@@ -347,7 +362,7 @@ export type approveReviewResponse422 = {
 export type approveReviewResponseSuccess = (approveReviewResponse200) & {
   headers: Headers;
 };
-export type approveReviewResponseError = (approveReviewResponse404 | approveReviewResponse409 | approveReviewResponse422) & {
+export type approveReviewResponseError = (approveReviewResponse401 | approveReviewResponse404 | approveReviewResponse409 | approveReviewResponse422) & {
   headers: Headers;
 };
 
@@ -430,6 +445,11 @@ export const useApproveReview = <TError = void | HTTPValidationError,
   status: 200
 }
 
+export type rejectReviewResponse401 = {
+  data: void
+  status: 401
+}
+
 export type rejectReviewResponse404 = {
   data: void
   status: 404
@@ -448,7 +468,7 @@ export type rejectReviewResponse422 = {
 export type rejectReviewResponseSuccess = (rejectReviewResponse200) & {
   headers: Headers;
 };
-export type rejectReviewResponseError = (rejectReviewResponse404 | rejectReviewResponse409 | rejectReviewResponse422) & {
+export type rejectReviewResponseError = (rejectReviewResponse401 | rejectReviewResponse404 | rejectReviewResponse409 | rejectReviewResponse422) & {
   headers: Headers;
 };
 

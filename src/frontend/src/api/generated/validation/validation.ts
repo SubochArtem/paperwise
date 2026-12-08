@@ -51,6 +51,11 @@ export type getIssuesResponse200 = {
   status: 200
 }
 
+export type getIssuesResponse401 = {
+  data: void
+  status: 401
+}
+
 export type getIssuesResponse404 = {
   data: void
   status: 404
@@ -64,7 +69,7 @@ export type getIssuesResponse422 = {
 export type getIssuesResponseSuccess = (getIssuesResponse200) & {
   headers: Headers;
 };
-export type getIssuesResponseError = (getIssuesResponse404 | getIssuesResponse422) & {
+export type getIssuesResponseError = (getIssuesResponse401 | getIssuesResponse404 | getIssuesResponse422) & {
   headers: Headers;
 };
 
