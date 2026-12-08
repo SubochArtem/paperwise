@@ -3,7 +3,7 @@
 ## Current
 
 - Milestone: **M4 — Validation & counterparties**
-- Branch: `feat/counterparties-registry` (done, waiting for the M4 checkpoint review before merge)
+- Branch: none
 - Next step: M5 — review queue: approve with corrections, reject (`DocumentRejected`), `GET /api/documents/{id}/extraction`.
 
 ## Milestones
