@@ -13,6 +13,7 @@ BASE_TREE = {
     "app/main.py": "",
     "app/worker.py": "",
     "app/bot.py": "",
+    "app/eval.py": "",
     "app/db_models.py": "",
     "app/shared/__init__.py": "",
     "app/shared/db.py": "",

@@ -5,15 +5,22 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.extraction.extractor import ExtractionAttempt, extract_file
 from app.modules.extraction.models import Extraction
+from app.modules.extraction.ports import LLMProvider
+from app.modules.extraction.prompt import PROMPT_VERSION
 from app.modules.extraction.schemas import DocType, Invoice, InvoiceLine, Party
 
 __all__ = [
+    "PROMPT_VERSION",
     "DocType",
+    "ExtractionAttempt",
     "ExtractionResult",
     "Invoice",
     "InvoiceLine",
+    "LLMProvider",
     "Party",
+    "extract_file",
     "get_extraction",
     "get_extractions",
 ]

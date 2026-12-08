@@ -247,7 +247,7 @@ Implementation:
 
 **analytics** — `document_metrics` (document_id, received_at, approved_at, auto_approved, corrections_count, cost, processing_ms)
 
-**evals** — `eval_runs` (id, dataset, model, prompt_version, started_at, summary jsonb); `eval_results` (run_id, sample_id, field_accuracy, exact_match, issues jsonb, cost)
+**evals** — `eval_runs` (id, dataset, dataset_options jsonb, model, prompt_version, label, status, sample_count, summary jsonb, error, started_at, finished_at); `eval_results` (run_id, sample_id unique per run, file, attributes jsonb, expected/actual doc_type, fields_total, field_accuracy, exact_match, field_errors jsonb, expected_issues, issues, missed_issues, decision, expected_decision, data jsonb, model, tokens, cost, latency_ms, error)
 
 **identity** — `users` (id, email unique normalized, password_hash, role, is_active, created_at)
 
@@ -265,7 +265,7 @@ Implementation:
 | export | `GET /api/exports` (`status`, `document_id`, paging), `POST /api/exports/{id}/retry`, `GET`/`POST /api/export-targets`, `PUT`/`DELETE /api/export-targets/{id}`, `GET /api/export-targets/google-sheets-account`; `GET /api/exports/download` (XLSX/CSV) |
 | notifications | `GET /api/telegram`, `POST /api/telegram/link-code`, `DELETE /api/telegram/link` |
 | analytics | `GET /api/analytics/summary` |
-| evals | `GET /api/evals/runs`, `GET /api/evals/runs/{id}` |
+| evals | `GET /api/evals/runs` (`limit`/`offset`, newest first), `GET /api/evals/runs/{id}` (with per-sample results) |
 | identity | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` |
 
 ## Frontend
@@ -299,8 +299,11 @@ Implementation:
 - Ground truth is what a perfect reader extracts, in the backend `Invoice` shape (amounts as strings): line fields whose column the template does not print are null; `vat_total` is null for VAT-exempt invoices.
 - Defects (default 25% of invoices, one each): `wrong_gross_total`, `wrong_line_net`, `invalid_tax_id` (INN/UNP profiles only), `due_before_issue`; `expected_issues` lists the validation rules that must fire (others, such as `unknown_counterparty`, may also appear). Non-invoices expect `not_invoice`.
 - Dataset: synthetic invoices (templates + Faker + scan noise), public datasets (FATURA, SROIE, CORD), a few anonymized real documents; target 100–200 samples with ground truth.
-- Metrics: field accuracy, document exact match, STP rate, errors missed by validation, cost and latency per document.
-- Results are stored in the DB and compared across models and prompt versions.
+- Runner: backend entrypoint `python -m app.eval run <dataset dir>` (the backend owns prompts, parsing and rules, so evals measure the production code). Per sample: `extraction.public.extract_file()` (same function the pipeline uses, no documents or outbox involved) → `validation.public.check_document()` → score → one committed `eval_results` row; LLM calls run concurrently (`--concurrency`, default 4), retryable LLM errors are retried 3 times, then the sample counts as failed. The run gets a `summary` at the end; an aborted run stays `failed` with its partial results.
+- `check_document()` runs the rules that need no stored data: counterparty, duplicate and anomaly rules are skipped (the supplier is treated as known), no amount limits. "Today" is the dataset's `reference_date`. The expected decision is the same check applied to the ground truth.
+- Scoring (`evals/domain.py`): fields are flattened to paths (`supplier.name`, `lines[0].net_amount`), lines compared by position; a field counts when it is non-null on either side; amounts compare by value, text after NFKC, quote, whitespace and case normalization. Invoice data of documents classified as `other` is ignored.
+- Metrics: doc type accuracy, field accuracy (micro over the run), exact match rate, STP rate and its ceiling (`expected_stp_rate`), unsafe auto-approvals (auto with wrong data), expected issue recall and missed rules, wrong fields by path, cost and latency (mean, p95), and a breakdown by variant.
+- Results are stored in the `evals` schema (`python -m app.eval list` or `GET /api/evals/runs`) and compared across models (`--model`) and prompt versions.
 
 ## Identity
 

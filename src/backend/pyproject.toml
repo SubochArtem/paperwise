@@ -70,13 +70,13 @@ exclude_type_checking_imports = false
 name = "Shared kernel does not depend on modules, adapters or entrypoints"
 type = "forbidden"
 source_modules = ["app.shared"]
-forbidden_modules = ["app.modules", "app.infrastructure", "app.main", "app.worker", "app.bot", "app.db_models"]
+forbidden_modules = ["app.modules", "app.infrastructure", "app.main", "app.worker", "app.bot", "app.eval", "app.db_models"]
 
 [[tool.importlinter.contracts]]
 name = "Modules and adapters do not depend on entrypoints"
 type = "forbidden"
 source_modules = ["app.modules", "app.infrastructure"]
-forbidden_modules = ["app.main", "app.worker", "app.bot", "app.db_models"]
+forbidden_modules = ["app.main", "app.worker", "app.bot", "app.eval", "app.db_models"]
 
 [[tool.importlinter.contracts]]
 name = "Adapters do not depend on modules"
