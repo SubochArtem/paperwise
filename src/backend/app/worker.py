@@ -10,8 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.infrastructure.deepseek import open_deepseek_provider
 from app.infrastructure.s3 import open_s3_storage
+from app.infrastructure.webhook import open_webhook_client
 from app.modules.counterparties.features.learn_from_approval import learn_from_approval
 from app.modules.documents.events import DocumentReceived
+from app.modules.documents.features.track_export import on_export_completed
 from app.modules.documents.features.track_extraction import (
     on_extraction_completed,
     on_extraction_failed,
@@ -22,6 +24,10 @@ from app.modules.documents.features.track_review import (
     on_document_rejected,
     on_review_required,
 )
+from app.modules.export.events import ExportCompleted, ExportRequested
+from app.modules.export.features.queue_exports import queue_exports
+from app.modules.export.features.run_export import RunExport
+from app.modules.export.ports import WebhookClient
 from app.modules.extraction.events import ExtractionCompleted, ExtractionFailed, ExtractionStarted
 from app.modules.extraction.features.extract_document import ExtractDocument
 from app.modules.extraction.features.start_extraction import start_extraction
@@ -42,8 +48,11 @@ HANDLE_EVENT_MAX_TRIES = 8
 MAX_RETRY_DELAY = timedelta(minutes=5)
 
 
-def build_registry(llm: LLMProvider, storage: FileStorage, settings: Settings) -> EventRegistry:
+def build_registry(
+    llm: LLMProvider, storage: FileStorage, webhook: WebhookClient, settings: Settings
+) -> EventRegistry:
     extract_document = ExtractDocument(llm, storage, settings)
+    run_export = RunExport(webhook)
     return EventRegistry(
         [
             Consumer("extraction.start_extraction", DocumentReceived, start_extraction),
@@ -68,6 +77,11 @@ def build_registry(llm: LLMProvider, storage: FileStorage, settings: Settings) -
             Consumer("documents.on_document_approved", DocumentApproved, on_document_approved),
             Consumer("documents.on_document_rejected", DocumentRejected, on_document_rejected),
             Consumer("counterparties.learn_from_approval", DocumentApproved, learn_from_approval),
+            Consumer("export.queue_exports", DocumentApproved, queue_exports),
+            Consumer(
+                "export.run_export", ExportRequested, run_export, on_give_up=run_export.give_up
+            ),
+            Consumer("documents.on_export_completed", ExportCompleted, on_export_completed),
         ]
     )
 
@@ -83,10 +97,11 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["resources"] = stack
     llm = await stack.enter_async_context(open_deepseek_provider(settings))
     storage = await stack.enter_async_context(open_s3_storage(settings))
+    webhook = await stack.enter_async_context(open_webhook_client())
     engine = create_engine(settings.database_url)
     stack.push_async_callback(engine.dispose)
     ctx["session_factory"] = create_session_factory(engine)
-    ctx["registry"] = build_registry(llm, storage, settings)
+    ctx["registry"] = build_registry(llm, storage, webhook, settings)
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:

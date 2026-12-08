@@ -133,7 +133,9 @@ Published through the transactional outbox; consumers are idempotent (`processed
 | `ReviewRequired` | review | documents, notifications |
 | `DocumentApproved` (by `system`/user) | review | export, documents, counterparties, analytics |
 | `DocumentRejected` (`rejected_by`, `reason`) | review | documents, analytics |
-| `ExportCompleted` / `ExportFailed` | export | documents, notifications, analytics |
+| `ExportRequested` (`job_id`, internal) | export | export |
+| `ExportCompleted` (all jobs of the document succeeded) | export | documents, notifications, analytics |
+| `ExportFailed` (`job_id`, `target_id`, `error`) | export | notifications, analytics |
 
 ## Pipeline
 
@@ -146,7 +148,8 @@ POST /api/documents
   validation:  counterparties.public.match(...) → rules → decision → ValidationCompleted
   review:      auto   → approved_documents + DocumentApproved
                review → review_task + ReviewRequired → human → DocumentApproved
-  export:      Sheets / webhook → ExportCompleted
+  export:      DocumentApproved → one job per enabled target → ExportRequested per job
+               → deliver (webhook / Sheets) → ExportCompleted once all jobs succeeded
 ```
 
 `documents` updates the status on each event and pushes changes to the frontend via SSE.
@@ -207,6 +210,16 @@ Implementation:
 - Reject (`POST /api/reviews/{id}/reject`, required `reason` ≤ 500 chars) → `DocumentRejected`; documents moves the document to `REJECTED` with the reason in its history. Rejected documents are excluded from validation's duplicate and anomaly history.
 - The reviewer is `current_reviewer()` in `review/dependencies.py`: the logged-in user's id (from `identity.public.current_user`).
 
+## Export
+
+- Targets (`export_targets`): `name`, `kind`, `enabled`, kind-specific `config` (jsonb). CRUD at `/api/export-targets`; secrets in `config` are write-only (the API returns `has_secret`; omitted on update = keep, null/blank = remove). A target with jobs cannot be deleted (`409`), only disabled.
+- `export.queue_exports` (on `DocumentApproved`) creates one `export_jobs` row per enabled target (unique `(document_id, target_id)`) and publishes `ExportRequested` per job. No enabled targets → the document stays `APPROVED`; targets added later do not pick up earlier documents.
+- `export.run_export` (on `ExportRequested`) locks all jobs of the document (serializes their runs, so exactly one run sees the last success), skips non-pending jobs, delivers, and publishes `ExportCompleted` when every job of the document has succeeded; `documents` then moves it to `EXPORTED`.
+- Outcomes: 2xx → succeeded; 408/425/429/5xx and connection errors → raised, retried by the outbox; other statuses (incl. redirects, not followed) → failed + `ExportFailed`. After the last retry the give-up handler marks the job failed. The last response status and body (truncated) are stored.
+- `attempts` counts delivery rounds (first + manual retries), not transient retries. `POST /api/exports/{id}/retry` (failed jobs only, else `409`) sets the job back to pending and publishes `ExportRequested`. `GET /api/exports` lists jobs (`status` repeatable, `document_id`, paging, newest first).
+- Delivery is at-least-once (the request may succeed and the commit fail): receivers dedupe by `X-Paperwise-Delivery` (the job id, stable across retries).
+- Webhook: `POST` JSON `{event: "document.approved", delivery_id, document {id, filename, source}, approved_by, approved_at, counterparty_id, invoice}` (amounts as strings). Headers `X-Paperwise-Event`, `X-Paperwise-Delivery`, `X-Paperwise-Timestamp` (unix seconds) and, if a secret is set, `X-Paperwise-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<body>">`. Adapter: `infrastructure/webhook.py` (httpx2, 15 s timeout, response body read up to 64 KB) behind `export.ports.WebhookClient`.
+
 ## Data model
 
 **documents** — `documents` (id, file_key, file_hash unique, filename, mime_type, size_bytes, page_count, source, source_ref, doc_type, status, created_at, updated_at); `status_history` (document_id, from_status, to_status, reason, at)
@@ -219,7 +232,7 @@ Implementation:
 
 **counterparties** — `counterparties` (id, name, tax_id, tax_id_key unique, aliases text[], name_keys text[], created_at, updated_at)
 
-**export** — `export_targets` (id, kind, config jsonb, enabled); `export_jobs` (id, document_id, target_id, status, attempts, response, error)
+**export** — `export_targets` (id, name, kind, config jsonb, enabled, created_at, updated_at); `export_jobs` (id, document_id, target_id, status, attempts, response_status, response, error, created_at, completed_at)
 
 **analytics** — `document_metrics` (document_id, received_at, approved_at, auto_approved, corrections_count, cost, processing_ms)
 
@@ -238,7 +251,7 @@ Implementation:
 | validation | `GET /api/documents/{id}/issues` |
 | review | `GET /api/reviews`, `GET /api/reviews/{id}`, `POST /api/reviews/{id}/approve`, `POST /api/reviews/{id}/reject` |
 | counterparties | `GET /api/counterparties` (`q` search, `limit`/`offset`), `POST`, `GET`/`PUT`/`DELETE /api/counterparties/{id}` (`409` on a taken tax ID), `GET /api/counterparties/{id}/documents` (approved documents, newest first, via `review.public` + `documents.public`) |
-| export | `GET /api/exports/xlsx`, `POST /api/exports/{id}/retry`, `/api/export-targets` |
+| export | `GET /api/exports` (`status`, `document_id`, paging), `POST /api/exports/{id}/retry`, `GET`/`POST /api/export-targets`, `PUT`/`DELETE /api/export-targets/{id}`; planned: `GET /api/exports/xlsx` |
 | analytics | `GET /api/analytics/summary` |
 | evals | `GET /api/evals/runs`, `GET /api/evals/runs/{id}` |
 | identity | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` |

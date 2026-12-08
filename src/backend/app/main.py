@@ -9,6 +9,7 @@ from app.modules.counterparties.router import router as counterparties_router
 from app.modules.documents.notifications import STATUS_CHANNEL
 from app.modules.documents.ports import FileStorage
 from app.modules.documents.router import router as documents_router
+from app.modules.export.router import router as export_router
 from app.modules.extraction.router import router as extraction_router
 from app.modules.identity.public import current_user
 from app.modules.identity.router import router as identity_router
@@ -62,6 +63,7 @@ def create_app(
     protected.include_router(validation_router)
     protected.include_router(review_router)
     protected.include_router(counterparties_router)
+    protected.include_router(export_router)
     api.include_router(protected)
     app.include_router(api)
     return app

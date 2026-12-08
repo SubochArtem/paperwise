@@ -9,6 +9,8 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.modules.documents.events import DocumentReceived
+from app.modules.export.events import ExportCompleted, ExportRequested
+from app.modules.export.tests.fakes import FakeWebhookClient
 from app.modules.extraction.events import ExtractionCompleted, ExtractionFailed, ExtractionStarted
 from app.modules.extraction.tests.fakes import FakeLLMProvider, InMemoryFileStorage
 from app.modules.review.events import DocumentApproved, ReviewRequired
@@ -127,7 +129,9 @@ async def test_failing_consumer_is_retried_then_gives_up(
 
 
 def test_registry_wires_pipeline() -> None:
-    registry = build_registry(FakeLLMProvider(), InMemoryFileStorage(), Settings(app_env="test"))
+    registry = build_registry(
+        FakeLLMProvider(), InMemoryFileStorage(), FakeWebhookClient(), Settings(app_env="test")
+    )
 
     def consumers(event: type[Event]) -> set[str]:
         return {c.name for c in registry.consumers_for(event.event_type)}
@@ -147,10 +151,16 @@ def test_registry_wires_pipeline() -> None:
     assert consumers(DocumentApproved) == {
         "documents.on_document_approved",
         "counterparties.learn_from_approval",
+        "export.queue_exports",
     }
+    assert consumers(ExportRequested) == {"export.run_export"}
+    assert consumers(ExportCompleted) == {"documents.on_export_completed"}
+    assert registry.get("export.run_export").on_give_up is not None
 
 
 def test_extraction_gives_up_with_a_failure() -> None:
-    registry = build_registry(FakeLLMProvider(), InMemoryFileStorage(), Settings(app_env="test"))
+    registry = build_registry(
+        FakeLLMProvider(), InMemoryFileStorage(), FakeWebhookClient(), Settings(app_env="test")
+    )
 
     assert registry.get("extraction.extract_document").on_give_up is not None

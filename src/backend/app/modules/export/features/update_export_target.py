@@ -1,0 +1,26 @@
+from uuid import UUID
+
+from fastapi import APIRouter, status
+
+from app.modules.export.queries import get_target_or_404
+from app.modules.export.schemas import ExportTargetIn, ExportTargetOut
+from app.shared.db import SessionDep
+
+router = APIRouter(tags=["export"])
+
+
+@router.put(
+    "/export-targets/{target_id:uuid}",
+    responses={status.HTTP_404_NOT_FOUND: {"description": "Export target not found"}},
+)
+async def update_export_target(
+    target_id: UUID, body: ExportTargetIn, session: SessionDep
+) -> ExportTargetOut:
+    target = await get_target_or_404(session, target_id)
+    target.name = body.name
+    target.enabled = body.enabled
+    target.kind = body.config.kind
+    target.config = body.config.to_stored(target.config)
+    await session.commit()
+    await session.refresh(target)
+    return ExportTargetOut.from_model(target)
