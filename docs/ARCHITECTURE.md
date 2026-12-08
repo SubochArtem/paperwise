@@ -219,6 +219,7 @@ Implementation:
 - `attempts` counts delivery rounds (first + manual retries), not transient retries. `POST /api/exports/{id}/retry` (failed jobs only, else `409`) sets the job back to pending and publishes `ExportRequested`. `GET /api/exports` lists jobs (`status` repeatable, `document_id`, paging, newest first).
 - Delivery is at-least-once (the request may succeed and the commit fail): receivers dedupe by `X-Paperwise-Delivery` (the job id, stable across retries).
 - Webhook: `POST` JSON `{event: "document.approved", delivery_id, document {id, filename, source}, approved_by, approved_at, counterparty_id, invoice}` (amounts as strings). Headers `X-Paperwise-Event`, `X-Paperwise-Delivery`, `X-Paperwise-Timestamp` (unix seconds) and, if a secret is set, `X-Paperwise-Signature: sha256=<hex HMAC-SHA256 of "<timestamp>.<body>">`. Adapter: `infrastructure/webhook.py` (httpx2, 15 s timeout, response body read up to 64 KB) behind `export.ports.WebhookClient`.
+- Download (`GET /api/exports/download`): approved invoices on demand, independent of targets and jobs. `approved_from` (inclusive) / `approved_before` (exclusive) are aware datetimes, `tz` (IANA) sets the zone of approval timestamps in the file. XLSX (openpyxl, write-only) has sheets `Invoices` (one row per document) and `Lines`; CSV (`format=csv`, UTF-8 with BOM, comma) holds one of them (`rows=invoices|lines`). Amounts are numbers in XLSX and plain decimal strings in CSV. Extracted text is never a formula: XLSX cells are forced to strings, CSV cells starting with `= + - @` get a `'` prefix. More than 5000 documents → `422`. Built in `export/tables.py` (pure).
 
 ## Data model
 
@@ -251,7 +252,7 @@ Implementation:
 | validation | `GET /api/documents/{id}/issues` |
 | review | `GET /api/reviews`, `GET /api/reviews/{id}`, `POST /api/reviews/{id}/approve`, `POST /api/reviews/{id}/reject` |
 | counterparties | `GET /api/counterparties` (`q` search, `limit`/`offset`), `POST`, `GET`/`PUT`/`DELETE /api/counterparties/{id}` (`409` on a taken tax ID), `GET /api/counterparties/{id}/documents` (approved documents, newest first, via `review.public` + `documents.public`) |
-| export | `GET /api/exports` (`status`, `document_id`, paging), `POST /api/exports/{id}/retry`, `GET`/`POST /api/export-targets`, `PUT`/`DELETE /api/export-targets/{id}`; planned: `GET /api/exports/xlsx` |
+| export | `GET /api/exports` (`status`, `document_id`, paging), `POST /api/exports/{id}/retry`, `GET`/`POST /api/export-targets`, `PUT`/`DELETE /api/export-targets/{id}`; `GET /api/exports/download` (XLSX/CSV) |
 | analytics | `GET /api/analytics/summary` |
 | evals | `GET /api/evals/runs`, `GET /api/evals/runs/{id}` |
 | identity | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` |
