@@ -8,6 +8,8 @@
 export * from './approveRequest';
 export * from './bodyUploadDocument';
 export * from './correctionOut';
+export * from './counterpartyDocument';
+export * from './counterpartyDocumentList';
 export * from './counterpartyIn';
 export * from './counterpartyList';
 export * from './counterpartyOut';
@@ -30,6 +32,7 @@ export * from './invoiceOutput';
 export * from './issueOut';
 export * from './issueOutParams';
 export * from './listCounterpartiesParams';
+export * from './listCounterpartyDocumentsParams';
 export * from './listDocumentsParams';
 export * from './listReviewsParams';
 export * from './loginRequest';
