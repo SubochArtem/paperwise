@@ -10,6 +10,7 @@ import type { ExportJobOut, JobStatus } from '@/api/generated/model'
 import { Pagination } from '@/components/pagination'
 import { Button } from '@/components/ui/button'
 import { formatDateTime } from '@/documents/format'
+import { DownloadPanel } from '@/export/download-panel'
 import { JobStatusBadge } from '@/export/job-status-badge'
 import { hasPendingJobs, jobStatuses } from '@/export/jobs'
 
@@ -45,6 +46,7 @@ export function ExportsPage({ status, page, onFilter, onPage }: Props) {
         <h1 className="text-2xl font-semibold">{t('nav.exports')}</h1>
         <p className="text-muted-foreground">{t('pages.exports')}</p>
       </header>
+      <DownloadPanel />
       <div role="group" aria-label={t('export.jobs.filterLabel')} className="flex gap-2">
         {filters.map((value) => (
           <Button

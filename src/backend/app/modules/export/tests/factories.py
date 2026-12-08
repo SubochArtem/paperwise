@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -49,6 +50,8 @@ async def add_approved_document(
     filename: str = "invoice.pdf",
     invoice: dict[str, Any] = INVOICE,
     counterparty_id: UUID | None = None,
+    approved_by: str = "system",
+    approved_at: datetime | None = None,
 ) -> UUID:
     document_id = uuid7()
     await session.execute(
@@ -67,14 +70,29 @@ async def add_approved_document(
     await session.execute(
         text(
             "INSERT INTO review.approved_documents"
-            " (document_id, extraction_id, data, counterparty_id, approved_by)"
-            " VALUES (:id, :extraction_id, CAST(:data AS jsonb), :counterparty_id, 'system')"
+            " (document_id, extraction_id, data, counterparty_id, approved_by, approved_at)"
+            " VALUES (:id, :extraction_id, CAST(:data AS jsonb), :counterparty_id, :approved_by,"
+            " COALESCE(CAST(:approved_at AS timestamptz), now()))"
         ),
         {
             "id": document_id,
             "extraction_id": uuid7(),
             "data": json.dumps(invoice),
             "counterparty_id": counterparty_id,
+            "approved_by": approved_by,
+            "approved_at": approved_at,
         },
     )
     return document_id
+
+
+async def add_counterparty(session: AsyncSession, name: str) -> UUID:
+    counterparty_id = uuid7()
+    await session.execute(
+        text(
+            "INSERT INTO counterparties.counterparties (id, name, aliases, name_keys)"
+            " VALUES (:id, :name, '{}', '{}')"
+        ),
+        {"id": counterparty_id, "name": name},
+    )
+    return counterparty_id

@@ -179,3 +179,63 @@ describe('Exports page', () => {
     expect(within(table).getByText('Pending')).toBeInTheDocument()
   })
 })
+
+describe('Approved invoices download', () => {
+  function stubJobs(download: (url: URL) => Response) {
+    return stubApi((url) => {
+      if (url.pathname === '/api/exports') return Response.json({ items: [], total: 0 })
+      if (url.pathname === '/api/exports/download') return download(url)
+      return undefined
+    })
+  }
+
+  it('downloads the chosen file for a date range', async () => {
+    // jsdom has no object URLs.
+    Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    const requested: URL[] = []
+    stubJobs((url) => {
+      requested.push(url)
+      return new Response('a,b', {
+        headers: { 'content-disposition': 'attachment; filename="paperwise-x-lines.csv"' },
+      })
+    })
+    renderApp('/exports')
+
+    await userEvent.type(await screen.findByLabelText('Approved from'), '2026-11-01')
+    await userEvent.type(screen.getByLabelText('Approved to'), '2026-11-30')
+    await userEvent.click(screen.getByRole('button', { name: 'CSV: lines' }))
+
+    await waitFor(() => {
+      expect(click).toHaveBeenCalled()
+    })
+    const anchor = click.mock.contexts[0] as HTMLAnchorElement
+    expect(anchor.download).toBe('paperwise-x-lines.csv')
+    expect(requested[0]?.searchParams.get('format')).toBe('csv')
+    expect(requested[0]?.searchParams.get('rows')).toBe('lines')
+    expect(requested[0]?.searchParams.get('approved_before')).toBe(
+      new Date(2026, 11, 1).toISOString(),
+    )
+  })
+
+  it('asks to narrow the range when the file would be too large', async () => {
+    stubJobs(() => Response.json({ detail: 'More than 5000 documents' }, { status: 422 }))
+    renderApp('/exports')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Excel (XLSX)' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Narrow the date range')
+  })
+
+  it('rejects a reversed date range without a request', async () => {
+    const fetchMock = stubJobs(() => new Response('x'))
+    renderApp('/exports')
+
+    await userEvent.type(await screen.findByLabelText('Approved from'), '2026-11-30')
+    await userEvent.type(screen.getByLabelText('Approved to'), '2026-11-01')
+    await userEvent.click(screen.getByRole('button', { name: 'Excel (XLSX)' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('start date is after the end date')
+    expect(fetchMock.mock.calls.some(([input]) => input.includes('/download'))).toBe(false)
+  })
+})
