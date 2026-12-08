@@ -4,7 +4,7 @@
 
 - Milestone: **M6 — Export & channels**
 - Branch: none
-- Next step: Telegram bot (intake + notifications).
+- Next step: Mailbox polling (IMAP) — last feature of M6 (checkpoint).
 
 ## Milestones
 
@@ -51,7 +51,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Frontend: export targets settings, export jobs list with retry
 - [x] XLSX/CSV download of approved invoices
 - [x] Google Sheets target
-- [ ] Telegram bot: intake + notifications
+- [x] Telegram bot: chat linking, intake, notifications; document page
 - [ ] Mailbox polling (IMAP)
 
 ### M7 — Evals & analytics
@@ -125,6 +125,9 @@ Each milestone ends with a user review checkpoint.
 
 - Google Sheets (details in ARCHITECTURE "Export"): target kind `google_sheets` (config: `spreadsheet_id`, `invoices_sheet`, optional `lines_sheet`); service account via `google-auth[requests]` (token refresh in a thread) + Sheets REST over httpx2; `GOOGLE_SERVICE_ACCOUNT_FILE` unset → sheets jobs fail with a clear error. Target config `kind` is now required in the API (discriminated union). `GET /api/export-targets/google-sheets-account` shows the email to share with. With `cryptography` installed PyJWT's key types got stricter (`key=""` for `alg=none` in tests).
 
+- Telegram (details in ARCHITECTURE "Telegram"; user decisions): chats are linked to Paperwise users by a one-time deep link from `/settings`; review required / extraction failed / export failed go to all linked users, approved / rejected only to the sender of a Telegram document (as a reply). New module `notifications` (schema `notifications`), new process `python -m app.bot` (aiogram 3, long polling); messages are sent by the worker through `TelegramSender`. `TELEGRAM_BOT_USERNAME` may include `@`.
+- Document page `/documents/$id` (user decision: duplicates link here): file preview, history, review link (`GET /api/documents/{id}/review`), export jobs. The documents table and upload results link to it.
+
 ## Known issues / environment
 
 - arq 0.28 pins redis-py <6 and calls deprecated `close()` (warning filtered in pytest).
@@ -137,6 +140,8 @@ Each milestone ends with a user review checkpoint.
 - Webhook URLs are not restricted (SSRF to internal hosts is possible); fine while all users are trusted staff, restrict or allowlist before exposing target settings more widely. Roles are not enforced yet.
 - Export target secrets are stored unencrypted in the DB.
 - `review.approved_documents.approved_at` has no index; add one if downloads by range get slow.
+- A failed Telegram send retries the whole event, so a broadcast may reach some chats twice.
+- Links in Telegram use `paperwise.localhost`, a different origin from `localhost`: log in there once.
 - The LLM call runs inside the consumer's DB transaction (holds a connection for its duration, ~2 s). Fine for MVP; revisit if concurrency grows.
 
 ## Notes for next session
@@ -157,6 +162,7 @@ Each milestone ends with a user review checkpoint.
 - Google Sheets dev: key at `~/.config/paperwise/google-sa.json` (`GOOGLE_SERVICE_ACCOUNT_FILE` in `.env`), test spreadsheet `1O39q-pTf5B1V_PpIRw96kodz6MA17-XzON5QgX5qWyc`; local target "Dev sheet" writes to its sheets `Счета` / `Позиции` (checked end to end). The service account cannot create spreadsheets (403): users create them and share.
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
 - New consumers: register in `app/worker.py` `build_registry()`.
+- Local Telegram bot `@paperw1se_bot` (token in `.env`); run `uv run python -m app.bot` next to API and worker. Bot texts live in `notifications/messages.py` (en/ru by Telegram client language).
 - Manual test files: `~/paperwise-test-files/` (outside the repo; README lists expected results, `make_samples.py` regenerates). `07-invoice-ru-wrong-totals.pdf` is the case M4 validation must flag.
 - Extraction slice tests insert documents with raw SQL (extraction may not import documents models or test factories).
 - `FakeLLMProvider` and `InMemoryFileStorage` in `extraction/tests/fakes.py`. Adapter tests use `httpx2.MockTransport` (openai SDK 3.x is built on `httpx2`). Smoke-tested against the real API (text + image, ~1 s per call).
