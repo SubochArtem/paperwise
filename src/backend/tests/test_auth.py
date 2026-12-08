@@ -1,0 +1,38 @@
+import re
+from uuid import uuid7
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app.main import create_app
+from app.shared.config import Settings
+
+PUBLIC = {("GET", "/api/health"), ("POST", "/api/auth/login"), ("POST", "/api/auth/logout")}
+# Excluded from OpenAPI, so not discovered from the schema.
+HIDDEN = {("GET", "/api/documents/stream")}
+
+
+async def test_every_api_route_except_public_ones_requires_a_session() -> None:
+    app = create_app(Settings(app_env="test"))
+    operations = {
+        (method.upper(), path) for path, item in app.openapi()["paths"].items() for method in item
+    } | HIDDEN
+    assert operations >= PUBLIC
+
+    unauthorized = set()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        for method, path in operations - PUBLIC:
+            url = re.sub(r"\{[^}]+\}", str(uuid7()), path)
+            response = await client.request(method, url)
+            if response.status_code == 401:
+                unauthorized.add((method, path))
+
+    assert unauthorized == operations - PUBLIC
+
+
+def test_production_requires_auth_secret() -> None:
+    with pytest.raises(ValueError, match="AUTH_SECRET_KEY"):
+        Settings(app_env="production")
+    with pytest.raises(ValueError, match="AUTH_SECRET_KEY"):
+        Settings(app_env="production", auth_secret_key="short")
+    assert Settings(app_env="production", auth_secret_key="k" * 32).auth_secret == "k" * 32
