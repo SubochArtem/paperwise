@@ -5,6 +5,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 
 from app.infrastructure.s3 import open_s3_storage
+from app.modules.counterparties.router import router as counterparties_router
 from app.modules.documents.notifications import STATUS_CHANNEL
 from app.modules.documents.ports import FileStorage
 from app.modules.documents.router import router as documents_router
@@ -51,6 +52,7 @@ def create_app(
     api.include_router(documents_router)
     api.include_router(extraction_router)
     api.include_router(validation_router)
+    api.include_router(counterparties_router)
     app.include_router(api)
     return app
 
