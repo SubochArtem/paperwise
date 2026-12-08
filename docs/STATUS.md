@@ -4,7 +4,7 @@
 
 - Milestone: **M7 — Evals & analytics**
 - Branch: none
-- Next step: Eval CLI + results stored in DB.
+- Next step: fix the extraction issues found by the baseline eval (see notes), then analytics projection + dashboard.
 
 ## Milestones
 
@@ -56,7 +56,7 @@ Each milestone ends with a user review checkpoint.
 
 ### M7 — Evals & analytics
 - [x] Synthetic invoice generator (Jinja2, WeasyPrint, Faker, Augraphy)
-- [ ] Eval CLI + results stored in DB
+- [x] Eval CLI + results stored in DB (`python -m app.eval`, `evals` module, `GET /api/evals/runs*`)
 - [ ] Analytics projection + dashboard
 - [ ] Frontend: Dashboard, Evals screens
 
@@ -129,6 +129,7 @@ Each milestone ends with a user review checkpoint.
 - Telegram (details in ARCHITECTURE "Telegram"; user decisions): chats are linked to Paperwise users by a one-time deep link from `/settings`; review required / extraction failed / export failed go to all linked users, approved / rejected only to the sender of a Telegram document (as a reply). New module `notifications` (schema `notifications`), new process `python -m app.bot` (aiogram 3, long polling); messages are sent by the worker through `TelegramSender`. `TELEGRAM_BOT_USERNAME` may include `@`.
 - IMAP intake deferred until after MVP (user decision); planned design is in the M8 item.
 - Evals live in a separate uv project `src/evals` (Augraphy pulls opencv, scikit-learn, numba: ~800 MB). Generator details in ARCHITECTURE "Evals"; ground truth = printed values only.
+- Eval runner lives in the backend (`python -m app.eval`), not in `src/evals`: it must use the production prompt, parsing and rules; `src/evals` only generates datasets. Details in ARCHITECTURE "Evals". New public functions: `extraction.public.extract_file()` (also used by `ExtractDocument`), `validation.public.check_document()` (no registry/history rules).
 - Document page `/documents/$id` (user decision: duplicates link here): file preview, history, review link (`GET /api/documents/{id}/review`), export jobs. The documents table and upload results link to it.
 
 ## Known issues / environment
@@ -148,6 +149,11 @@ Each milestone ends with a user review checkpoint.
 - The LLM call runs inside the consumer's DB transaction (holds a connection for its duration, ~2 s). Fine for MVP; revisit if concurrency grows.
 
 ## Notes for next session
+
+- Baseline eval (synthetic, 100 samples, `deepseek-flash`, `invoice-v1`, run `01a25562-f4ce-70a9-b0d2-1f3a0ad86678`): fields 97.1%, exact match 40%, STP 69% (ceiling 73%), 42 unsafe auto-approvals, issue recall 33/34, $0.0005 and ~2.8 s per document. Main errors, to fix next:
+  - `get_text(sort=True)` interleaves right-aligned header blocks in the `modern` template (supplier name merged with the address: "АО г.«Сергеев,Ирбит, ...", sample 00008); text PDFs score lower than scans because of it. Try `sort=False` or block-based text.
+  - Supplier bank account is attributed to the buyer in the `modern` template (~40 samples): the account is printed in the buyer row; check the template layout vs a real prompt problem.
+  - `classic` template: the model fills per-line `vat_rate` (and for one-line invoices `vat_amount`/`gross_amount`) although the line table has no such columns; decide whether ground truth or the prompt is wrong.
 
 - Frontend tests: `EventSource` is faked globally in `src/test/setup.ts` (`FakeEventSource.latest().emit(...)`); `stubApi()` / `makeDocument()` in `src/test/api.ts`. `DocumentStatusChanged` TS type in `documents/status-stream.ts` mirrors the backend model by hand.
 - Document details page (status history) is not built; the Review screen covers the file preview. Documents table does not link to reviews yet.
