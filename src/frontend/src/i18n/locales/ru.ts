@@ -54,7 +54,7 @@ export const ru: Translation = {
     viewAll: 'Все документы',
   },
   upload: {
-    hint: 'Перетащите сюда файлы PDF, PNG или JPEG',
+    hint: 'Перетащите сюда файлы PDF, PNG или JPEG или вставьте их через Ctrl+V',
     choose: 'Выбрать файлы',
     results: 'Загрузки',
     openOriginal: 'Открыть оригинал',

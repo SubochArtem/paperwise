@@ -283,7 +283,7 @@ Implementation:
 
 ### Screens
 
-1. Inbox — drag-and-drop upload, live feed of statuses.
+1. Inbox — drag-and-drop, file picker or Ctrl+V paste (anywhere on the page; only clipboard files, text is ignored), live feed of statuses.
 2. Documents — filterable table; a row opens the document page (`/documents/$id`: file preview, status history, link to the review, export jobs, download). Duplicates (upload, Telegram) link to the original's page.
 3. Review — PDF on the left, fields and line items on the right, validation issues highlighted, approve/reject, keyboard shortcuts.
 4. Counterparties — registry and document history.

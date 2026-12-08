@@ -61,4 +61,22 @@ describe('upload dropzone', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
     expect(screen.queryByText('again.pdf')).not.toBeInTheDocument()
   })
+  it('uploads files pasted with Ctrl+V and ignores pasted text', async () => {
+    const names: string[] = []
+    stubApi((url, init) => {
+      if (url.pathname !== '/api/documents') return undefined
+      if (init.method !== 'POST') return documentList([])
+      names.push(((init.body as FormData).get('file') as File).name)
+      return Response.json({ ...makeDocument(), duplicate: false }, { status: 201 })
+    })
+    renderApp()
+    await screen.findByText('No documents yet.')
+
+    fireEvent.paste(document, { clipboardData: { files: [], getData: () => 'text' } })
+    const screenshot = new File(['png'], 'image.png', { type: 'image/png' })
+    fireEvent.paste(document, { clipboardData: { files: [screenshot] } })
+
+    expect(await screen.findByText('Uploaded')).toBeInTheDocument()
+    expect(names).toEqual(['image.png'])
+  })
 })
