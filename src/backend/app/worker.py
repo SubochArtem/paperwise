@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.infrastructure.deepseek import open_deepseek_provider
 from app.infrastructure.s3 import open_s3_storage
+from app.modules.counterparties.features.learn_from_approval import learn_from_approval
 from app.modules.documents.events import DocumentReceived
 from app.modules.documents.features.track_extraction import (
     on_extraction_completed,
@@ -61,6 +62,7 @@ def build_registry(llm: LLMProvider, storage: FileStorage, settings: Settings) -
             Consumer("review.route_document", ValidationCompleted, route_document),
             Consumer("documents.on_review_required", ReviewRequired, on_review_required),
             Consumer("documents.on_document_approved", DocumentApproved, on_document_approved),
+            Consumer("counterparties.learn_from_approval", DocumentApproved, learn_from_approval),
         ]
     )
 

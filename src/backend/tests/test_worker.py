@@ -144,7 +144,10 @@ def test_registry_wires_pipeline() -> None:
     assert consumers(ExtractionFailed) == {"documents.on_extraction_failed"}
     assert consumers(ValidationCompleted) == {"review.route_document"}
     assert consumers(ReviewRequired) == {"documents.on_review_required"}
-    assert consumers(DocumentApproved) == {"documents.on_document_approved"}
+    assert consumers(DocumentApproved) == {
+        "documents.on_document_approved",
+        "counterparties.learn_from_approval",
+    }
 
 
 def test_extraction_gives_up_with_a_failure() -> None:
