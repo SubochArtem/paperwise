@@ -2,9 +2,9 @@
 
 ## Current
 
-- Milestone: **M6 — Export & channels**
+- Milestone: **M7 — Evals & analytics**
 - Branch: none
-- Next step: Mailbox polling (IMAP) — last feature of M6 (checkpoint).
+- Next step: Synthetic invoice generator.
 
 ## Milestones
 
@@ -46,13 +46,13 @@ Each milestone ends with a user review checkpoint.
 - [x] Frontend: Review queue + Review screen (PDF + form + issues)
 - [x] Frontend: Counterparties (registry, create/edit/delete, approved documents history)
 
-### M6 — Export & channels
+### M6 — Export & channels ✅
 - [x] Export module: targets CRUD, jobs, webhook delivery (HMAC), retry, `EXPORTED` status
 - [x] Frontend: export targets settings, export jobs list with retry
 - [x] XLSX/CSV download of approved invoices
 - [x] Google Sheets target
 - [x] Telegram bot: chat linking, intake, notifications; document page
-- [ ] Mailbox polling (IMAP)
+- Mailbox polling (IMAP) deferred to M8 (user decision)
 
 ### M7 — Evals & analytics
 - [ ] Synthetic invoice generator (Jinja2, WeasyPrint, Faker, Augraphy)
@@ -65,6 +65,7 @@ Each milestone ends with a user review checkpoint.
 - [ ] CD to Azure VM on merge to `main` (Docker Compose + Caddy)
 - [ ] Supplier memory (few-shot from approved documents)
 - [ ] More document types (act, UPD, waybill), contract analysis
+- [ ] Mailbox polling (IMAP): mailboxes managed in the UI (stored in DB), mailbox opened read-only, last processed UID tracked in DB, history not imported on first start
 
 ## Decisions
 
@@ -126,6 +127,7 @@ Each milestone ends with a user review checkpoint.
 - Google Sheets (details in ARCHITECTURE "Export"): target kind `google_sheets` (config: `spreadsheet_id`, `invoices_sheet`, optional `lines_sheet`); service account via `google-auth[requests]` (token refresh in a thread) + Sheets REST over httpx2; `GOOGLE_SERVICE_ACCOUNT_FILE` unset → sheets jobs fail with a clear error. Target config `kind` is now required in the API (discriminated union). `GET /api/export-targets/google-sheets-account` shows the email to share with. With `cryptography` installed PyJWT's key types got stricter (`key=""` for `alg=none` in tests).
 
 - Telegram (details in ARCHITECTURE "Telegram"; user decisions): chats are linked to Paperwise users by a one-time deep link from `/settings`; review required / extraction failed / export failed go to all linked users, approved / rejected only to the sender of a Telegram document (as a reply). New module `notifications` (schema `notifications`), new process `python -m app.bot` (aiogram 3, long polling); messages are sent by the worker through `TelegramSender`. `TELEGRAM_BOT_USERNAME` may include `@`.
+- IMAP intake deferred until after MVP (user decision); planned design is in the M8 item.
 - Document page `/documents/$id` (user decision: duplicates link here): file preview, history, review link (`GET /api/documents/{id}/review`), export jobs. The documents table and upload results link to it.
 
 ## Known issues / environment
