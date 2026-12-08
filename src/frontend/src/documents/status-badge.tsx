@@ -18,11 +18,12 @@ const variants: Record<DocumentStatus, BadgeVariant> = {
 
 const inProgress = new Set<DocumentStatus>(['received', 'extracting', 'validating'])
 
-export function StatusBadge({ status }: { status: DocumentStatus }) {
+// `live` = the document's current status; past statuses in a history are not in progress.
+export function StatusBadge({ status, live = true }: { status: DocumentStatus; live?: boolean }) {
   const { t } = useTranslation()
   return (
     <Badge variant={variants[status]}>
-      {inProgress.has(status) && <LoaderCircle className="animate-spin" aria-hidden />}
+      {live && inProgress.has(status) && <LoaderCircle className="animate-spin" aria-hidden />}
       {t(`documents.status.${status}`)}
     </Badge>
   )

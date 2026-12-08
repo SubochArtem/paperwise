@@ -45,8 +45,14 @@ async def test_broadcast_goes_to_active_linked_users(
 
     url = f"https://paperwise.example.com/review/{task_id}"
     assert sender.sent == [
-        SentMessage(1, f"📝 <b>a&amp;b.pdf</b> needs review.\n{url}", None),
-        SentMessage(2, f"📝 <b>a&amp;b.pdf</b> нужно проверить.\n{url}", None),
+        SentMessage(
+            1, f'📝 <b>a&amp;b.pdf</b> needs review.\n<a href="{url}">Open review</a>', None
+        ),
+        SentMessage(
+            2,
+            f'📝 <b>a&amp;b.pdf</b> нужно проверить.\n<a href="{url}">Открыть проверку</a>',
+            None,
+        ),
     ]
 
 
@@ -64,6 +70,9 @@ async def test_telegram_sender_gets_a_reply_to_their_message(
 
     assert [(m.chat_id, m.reply_to_message_id) for m in sender.sent] == [(1, None), (2, 42)]
     assert "Could not process <b>invoice.pdf</b>: Not readable" in sender.sent[0].text
+    assert (
+        f'<a href="https://paperwise.example.com/documents/{document_id}">' in sender.sent[0].text
+    )
 
 
 async def test_export_failure_links_to_failed_exports(
@@ -79,7 +88,7 @@ async def test_export_failure_links_to_failed_exports(
 
     assert sender.sent[0].text == (
         "⚠️ Export of <b>invoice.pdf</b> failed: HTTP 500\n"
-        "https://paperwise.example.com/exports?status=failed"
+        '<a href="https://paperwise.example.com/exports?status=failed">Open failed exports</a>'
     )
 
 
@@ -101,10 +110,13 @@ async def test_outcomes_go_only_to_the_telegram_sender(
     )
     await notify.on_document_approved(session, approved(uploaded, "system"))
 
+    link = (
+        f'\n<a href="https://paperwise.example.com/documents/{from_telegram}">Открыть документ</a>'
+    )
     assert sender.sent == [
-        SentMessage(2, "✅ <b>invoice.pdf</b> одобрен автоматически.", 7),
-        SentMessage(2, "✅ <b>invoice.pdf</b> одобрен после проверки.", 7),
-        SentMessage(2, "❌ <b>invoice.pdf</b> отклонён: Дубль", 7),
+        SentMessage(2, "✅ <b>invoice.pdf</b> одобрен автоматически." + link, 7),
+        SentMessage(2, "✅ <b>invoice.pdf</b> одобрен после проверки." + link, 7),
+        SentMessage(2, "❌ <b>invoice.pdf</b> отклонён: Дубль" + link, 7),
     ]
 
 

@@ -57,6 +57,7 @@ export const ru: Translation = {
     hint: 'Перетащите сюда файлы PDF, PNG или JPEG',
     choose: 'Выбрать файлы',
     results: 'Загрузки',
+    openOriginal: 'Открыть оригинал',
     clear: 'Очистить',
     state: {
       uploading: 'Загрузка…',
@@ -96,6 +97,25 @@ export const ru: Translation = {
       previous: 'Назад',
       next: 'Вперёд',
     },
+  },
+  document: {
+    back: 'Все документы',
+    loading: 'Загрузка…',
+    loadError: 'Не удалось загрузить документ.',
+    notFound: 'Документ не найден.',
+    fields: {
+      source: 'Источник',
+      received: 'Получен',
+      size: 'Размер',
+      pages: 'Страниц',
+      type: 'Тип',
+    },
+    download: 'Скачать',
+    openReview: 'Открыть проверку',
+    viewReview: 'Посмотреть проверку',
+    history: 'История статусов',
+    exports: 'Экспорт',
+    allExports: 'Все выгрузки',
   },
   review: {
     loading: 'Загрузка…',

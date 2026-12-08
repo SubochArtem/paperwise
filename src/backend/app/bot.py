@@ -80,6 +80,7 @@ def build_router(
                 downloaded.read(),
                 filename=filename,
                 message_id=message.message_id,
+                app_base_url=settings.app_base_url,
             )
         await message.reply(reply)
 

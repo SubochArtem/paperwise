@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.documents import public as documents
 from app.modules.notifications import domain
-from app.modules.notifications.messages import render, texts
+from app.modules.notifications.messages import render, texts, with_link
 from app.modules.notifications.models import TelegramLink
 
 logger = structlog.get_logger(__name__)
@@ -17,6 +17,7 @@ async def receive_from_telegram(
     *,
     filename: str | None,
     message_id: int,
+    app_base_url: str,
 ) -> str:
     """Takes in a file sent to the bot and returns the reply for the chat."""
     t = texts(link.language)
@@ -36,6 +37,7 @@ async def receive_from_telegram(
         return t.unsupported
 
     document = result.document
+    url = domain.document_url(app_base_url, document.id)
     logger.info(
         "telegram_document_received",
         document_id=str(document.id),
@@ -44,5 +46,6 @@ async def receive_from_telegram(
     )
     if result.duplicate:
         status = documents.DocumentStatus(document.status)
-        return render(t.duplicate, filename=document.filename, status=t.statuses[status])
-    return render(t.received, filename=document.filename)
+        reply = render(t.duplicate, filename=document.filename, status=t.statuses[status])
+        return with_link(reply, url, t.open_original)
+    return with_link(render(t.received, filename=document.filename), url, t.open_document)

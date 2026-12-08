@@ -2,6 +2,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Literal
+from uuid import UUID
 
 type Language = Literal["en", "ru"]
 
@@ -48,3 +49,15 @@ def parse_source_ref(ref: str | None) -> TelegramOrigin | None:
 def shorten(text: str, limit: int = MAX_REASON_LENGTH) -> str:
     text = " ".join(text.split())
     return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def document_url(base_url: str, document_id: UUID) -> str:
+    return f"{base_url.rstrip('/')}/documents/{document_id}"
+
+
+def review_url(base_url: str, review_task_id: UUID) -> str:
+    return f"{base_url.rstrip('/')}/review/{review_task_id}"
+
+
+def failed_exports_url(base_url: str) -> str:
+    return f"{base_url.rstrip('/')}/exports?status=failed"

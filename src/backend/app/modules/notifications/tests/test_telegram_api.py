@@ -17,7 +17,7 @@ from app.shared.config import Settings
 from app.shared.db import get_session
 
 ENABLED = Settings(
-    app_env="test", telegram_bot_token=SecretStr("123:abc"), telegram_bot_username="paperwise_bot"
+    app_env="test", telegram_bot_token=SecretStr("123:abc"), telegram_bot_username="@paperwise_bot"
 )
 
 

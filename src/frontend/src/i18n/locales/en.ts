@@ -55,6 +55,7 @@ export const en = {
     hint: 'Drop PDF, PNG or JPEG files here',
     choose: 'Choose files',
     results: 'Uploads',
+    openOriginal: 'Open the original',
     clear: 'Clear',
     state: {
       uploading: 'Uploading…',
@@ -94,6 +95,25 @@ export const en = {
       previous: 'Previous',
       next: 'Next',
     },
+  },
+  document: {
+    back: 'All documents',
+    loading: 'Loading…',
+    loadError: 'Could not load the document.',
+    notFound: 'Document not found.',
+    fields: {
+      source: 'Source',
+      received: 'Received',
+      size: 'Size',
+      pages: 'Pages',
+      type: 'Type',
+    },
+    download: 'Download',
+    openReview: 'Open review',
+    viewReview: 'View review',
+    history: 'Status history',
+    exports: 'Exports',
+    allExports: 'All exports',
   },
   review: {
     loading: 'Loading…',

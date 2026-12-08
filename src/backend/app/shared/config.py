@@ -48,9 +48,10 @@ class Settings(BaseSettings):
     google_service_account_file: Path | None = None
     # Telegram bot (intake and notifications); both unset disable it.
     telegram_bot_token: SecretStr | None = None
-    telegram_bot_username: str | None = None  # without "@"
-    # Public URL of the web app, used in links sent outside it (Telegram messages).
-    app_base_url: str = "http://localhost:5173"
+    telegram_bot_username: str | None = None
+    # Public URL of the web app, used in links sent outside it (Telegram messages). Telegram drops
+    # links to "localhost", but keeps "*.localhost", which browsers resolve to this machine.
+    app_base_url: str = "http://paperwise.localhost:5173"
 
     @field_validator(
         "google_service_account_file",
@@ -61,6 +62,11 @@ class Settings(BaseSettings):
     @classmethod
     def _blank_is_unset(cls, value: object) -> object:
         return None if value == "" else value
+
+    @field_validator("telegram_bot_username")
+    @classmethod
+    def _strip_at_sign(cls, value: str | None) -> str | None:
+        return value.strip().removeprefix("@") or None if value is not None else None
 
     @model_validator(mode="after")
     def _require_auth_secret_in_production(self) -> Settings:

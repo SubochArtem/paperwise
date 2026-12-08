@@ -1,5 +1,5 @@
+import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { getGetDocumentFileUrl } from '@/api/generated/documents/documents'
 import type { DocumentSummary } from '@/api/generated/model'
 import { formatDateTime, formatFileSize } from '@/documents/format'
 import { RerunButton } from '@/documents/rerun-button'
@@ -23,15 +23,14 @@ export function DocumentsTable({ documents }: { documents: DocumentSummary[] }) 
           {documents.map((doc) => (
             <tr key={doc.id} className="border-t">
               <td className="max-w-80 truncate px-3 py-2">
-                <a
-                  href={getGetDocumentFileUrl(doc.id)}
-                  target="_blank"
-                  rel="noreferrer"
+                <Link
+                  to="/documents/$documentId"
+                  params={{ documentId: doc.id }}
                   className="hover:underline"
                   title={doc.filename}
                 >
                   {doc.filename}
-                </a>
+                </Link>
               </td>
               <td className="px-3 py-2">
                 <span className="inline-flex items-center gap-2 whitespace-nowrap">

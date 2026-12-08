@@ -23,6 +23,10 @@ class Texts:
     approved_auto: str
     approved_reviewed: str
     rejected: str
+    open_document: str
+    open_original: str
+    open_review: str
+    open_exports: str
     statuses: dict[DocumentStatus, str]
 
 
@@ -47,12 +51,16 @@ EN = Texts(
     unsupported="Only PDF, PNG and JPEG files are supported.",
     empty="The file is empty.",
     download_failed="Could not download the file from Telegram. Please send it again.",
-    review_required="📝 <b>{filename}</b> needs review.\n{url}",
-    extraction_failed="⚠️ Could not process <b>{filename}</b>: {reason}\n{url}",
-    export_failed="⚠️ Export of <b>{filename}</b> failed: {reason}\n{url}",
+    review_required="📝 <b>{filename}</b> needs review.",
+    extraction_failed="⚠️ Could not process <b>{filename}</b>: {reason}",
+    export_failed="⚠️ Export of <b>{filename}</b> failed: {reason}",
     approved_auto="✅ <b>{filename}</b> was approved automatically.",
     approved_reviewed="✅ <b>{filename}</b> was approved after review.",
     rejected="❌ <b>{filename}</b> was rejected: {reason}",
+    open_document="Open document",
+    open_original="Open the original",
+    open_review="Open review",
+    open_exports="Open failed exports",
     statuses={
         _S.RECEIVED: "received",
         _S.EXTRACTING: "extracting data",
@@ -84,12 +92,16 @@ RU = Texts(
     unsupported="Поддерживаются только файлы PDF, PNG и JPEG.",
     empty="Файл пустой.",
     download_failed="Не удалось скачать файл из Telegram. Пришлите его ещё раз.",
-    review_required="📝 <b>{filename}</b> нужно проверить.\n{url}",
-    extraction_failed="⚠️ Не удалось обработать <b>{filename}</b>: {reason}\n{url}",
-    export_failed="⚠️ Экспорт <b>{filename}</b> не удался: {reason}\n{url}",
+    review_required="📝 <b>{filename}</b> нужно проверить.",
+    extraction_failed="⚠️ Не удалось обработать <b>{filename}</b>: {reason}",
+    export_failed="⚠️ Экспорт <b>{filename}</b> не удался: {reason}",
     approved_auto="✅ <b>{filename}</b> одобрен автоматически.",
     approved_reviewed="✅ <b>{filename}</b> одобрен после проверки.",
     rejected="❌ <b>{filename}</b> отклонён: {reason}",
+    open_document="Открыть документ",
+    open_original="Открыть оригинал",
+    open_review="Открыть проверку",
+    open_exports="Открыть ошибки экспорта",
     statuses={
         _S.RECEIVED: "получен",
         _S.EXTRACTING: "извлечение данных",
@@ -118,3 +130,7 @@ def render(template: str, **values: object) -> str:
         for key, value in values.items()
     }
     return template.format(**escaped)
+
+
+def with_link(text: str, url: str, label: str) -> str:
+    return f'{text}\n<a href="{escape(url)}">{escape(label)}</a>'

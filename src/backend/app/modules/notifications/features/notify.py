@@ -10,7 +10,7 @@ from app.modules.export.events import ExportFailed
 from app.modules.extraction.events import ExtractionFailed
 from app.modules.identity import public as identity
 from app.modules.notifications import domain
-from app.modules.notifications.messages import Texts, render, texts
+from app.modules.notifications.messages import Texts, render, texts, with_link
 from app.modules.notifications.models import TelegramLink
 from app.modules.notifications.ports import TelegramSender
 from app.modules.review import public as review
@@ -32,56 +32,66 @@ class Notify:
 
     def __init__(self, sender: TelegramSender | None, app_base_url: str) -> None:
         self._sender = sender
-        self._base_url = app_base_url.rstrip("/")
+        self._base_url = app_base_url
 
     async def on_review_required(self, session: AsyncSession, event: ReviewRequired) -> None:
-        url = f"{self._base_url}/review/{event.review_task_id}"
+        url = domain.review_url(self._base_url, event.review_task_id)
         await self._deliver(
             session,
             event.document_id,
             broadcast=True,
-            render_text=lambda t, name: render(t.review_required, filename=name, url=url),
+            render_text=lambda t, name: with_link(
+                render(t.review_required, filename=name), url, t.open_review
+            ),
         )
 
     async def on_extraction_failed(self, session: AsyncSession, event: ExtractionFailed) -> None:
-        url = f"{self._base_url}/documents"
+        url = domain.document_url(self._base_url, event.document_id)
         await self._deliver(
             session,
             event.document_id,
             broadcast=True,
-            render_text=lambda t, name: render(
-                t.extraction_failed, filename=name, reason=event.reason, url=url
+            render_text=lambda t, name: with_link(
+                render(t.extraction_failed, filename=name, reason=event.reason),
+                url,
+                t.open_document,
             ),
         )
 
     async def on_export_failed(self, session: AsyncSession, event: ExportFailed) -> None:
-        url = f"{self._base_url}/exports?status=failed"
+        url = domain.failed_exports_url(self._base_url)
         await self._deliver(
             session,
             event.document_id,
             broadcast=True,
-            render_text=lambda t, name: render(
-                t.export_failed, filename=name, reason=event.error, url=url
+            render_text=lambda t, name: with_link(
+                render(t.export_failed, filename=name, reason=event.error), url, t.open_exports
             ),
         )
 
     async def on_document_approved(self, session: AsyncSession, event: DocumentApproved) -> None:
         auto = event.approved_by == review.SYSTEM_APPROVER
+        url = domain.document_url(self._base_url, event.document_id)
         await self._deliver(
             session,
             event.document_id,
             broadcast=False,
-            render_text=lambda t, name: render(
-                t.approved_auto if auto else t.approved_reviewed, filename=name
+            render_text=lambda t, name: with_link(
+                render(t.approved_auto if auto else t.approved_reviewed, filename=name),
+                url,
+                t.open_document,
             ),
         )
 
     async def on_document_rejected(self, session: AsyncSession, event: DocumentRejected) -> None:
+        url = domain.document_url(self._base_url, event.document_id)
         await self._deliver(
             session,
             event.document_id,
             broadcast=False,
-            render_text=lambda t, name: render(t.rejected, filename=name, reason=event.reason),
+            render_text=lambda t, name: with_link(
+                render(t.rejected, filename=name, reason=event.reason), url, t.open_document
+            ),
         )
 
     async def _deliver(
