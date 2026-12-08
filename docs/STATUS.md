@@ -2,9 +2,9 @@
 
 ## Current
 
-- Milestone: **M4 — Validation & counterparties**
+- Milestone: **M5 — Review & identity**
 - Branch: none
-- Next step: M5 — review queue: approve with corrections, reject (`DocumentRejected`), `GET /api/documents/{id}/extraction`.
+- Next step: M5 — auth (identity module: users, login/logout/me, JWT in httpOnly cookie), then replace `review.dependencies.current_reviewer`.
 
 ## Milestones
 
@@ -41,7 +41,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Counterparties CRUD + fuzzy match + learn from approvals
 
 ### M5 — Review & identity
-- [ ] Review queue, approve with corrections, reject
+- [x] Review queue, approve with corrections, reject; `GET /api/documents/{id}/extraction`
 - [ ] Auth: login/logout/me, JWT in httpOnly cookie
 - [ ] Frontend: Review screen (PDF + form + issues), Counterparties, Login
 
@@ -97,7 +97,7 @@ Each milestone ends with a user review checkpoint.
 - Rerun: `POST /api/documents/{id}/extraction/rerun` → `202`, `404`, or `409` unless the document is `FAILED`. `documents.public.start_rerun()` (a write through `public.py`, owned by documents) locks the row and moves `FAILED → EXTRACTING` in the request's transaction; this prevents double reruns (checked live: parallel requests → 202 + 409). `documents.public` re-exports `DocumentStatus` / `DocumentSource` via `__all__`.
 - LLM cost: `extraction.domain.llm_cost(usage, TokenPrices)`, USD per million tokens from `LLM_PRICE_INPUT_PER_MTOK`, `LLM_PRICE_CACHED_INPUT_PER_MTOK`, `LLM_PRICE_OUTPUT_PER_MTOK`; cost is null unless all three are set; stored also for calls whose output failed validation.
 - Validation: rules in `validation/domain.py`; severity `error` → decision `review`, `warning` → informational. Tolerances: 1 cent per line, `+0.5 cent × quantity` for quantity × price (rounded unit prices), 1 cent × line count for sums; quantity × price may match the gross amount (prices incl. VAT). Tax ID checksums: INN 10/12, UNP 9 digits; other formats are not checked. Old date (> 730 days) and due-before-issue are warnings. Anomaly: gross > 3× median of the supplier's last 20 totals in the same currency (needs ≥ 3), an error.
-- Validation history (duplicates, anomalies) uses validation's own `validation_runs`, latest run per other document; rejected documents still count until review data exists (M5).
+- Validation history (duplicates, anomalies) uses validation's own `validation_runs`, latest run per other document, minus rejected documents (`review.public.rejected_documents`).
 - `extraction.public`: `get_extraction()` → `ExtractionResult` with the parsed `Invoice`; re-exports `DocType`, `Invoice`, `InvoiceLine`, `Party`.
 - Routing (user decision): the review module exists from M4 with one consumer `review.route_document`; `auto` = approved by the `system` user (`approved_documents` + `DocumentApproved`), `review` = pending `review_tasks` + `ReviewRequired`. documents reacts to those two events, not to `ValidationCompleted`. `field_corrections`, `assigned_to` and `DocumentRejected` come in M5.
 - Auto-approval limit (user decision): per-currency JSON map `AUTO_APPROVE_MAX_AMOUNT`; rules `amount_above_limit`, `no_amount_limit` (currency missing/unlisted while limits are set). Validation consumer is a handler object `ValidateDocument(amount_limits)`.
@@ -105,6 +105,7 @@ Each milestone ends with a user review checkpoint.
 - Tests ignore the local `.env` (`conftest.py` clears `Settings.model_config["env_file"]`).
 - Counterparties (user decisions): unknown supplier, tax ID mismatch and fuzzy name match are all errors → review; the registry learns aliases and missing tax IDs only from approvals. Matching: tax ID, then `difflib` similarity ≥ 0.85 over normalized names (legal forms, punctuation, word order ignored), whole registry scanned in Python. `ValidationCompleted.counterparty_id` → `validation_runs` / `approved_documents`. `review.public.get_approved_document()` exists.
 - Ruff `RUF001` (confusable Cyrillic letters) is ignored project-wide: Cyrillic strings are real data.
+- Review (details in ARCHITECTURE "Review"): approve takes the full invoice, corrections are a field diff; the matched counterparty is stored on the task and kept unless the reviewer sends `counterparty_id`; approved data is not revalidated; reviewer is `"anonymous"` until auth. `assigned_to` dropped from the plan (not needed for MVP).
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
@@ -112,7 +113,7 @@ Each milestone ends with a user review checkpoint.
 - arq 0.28 pins redis-py <6 and calls deprecated `close()` (warning filtered in pytest).
 - Processed outbox rows are never purged yet; add a retention job later.
 - Worker logs every cron tick at INFO; tune if noisy.
-- Until M5 adds manual approval, nothing from a new supplier is auto-approved: register suppliers via `POST /api/counterparties` first.
+- A running worker started before a new consumer was added marks that event processed with no handler: restart the worker after adding consumers (or reset the outbox row's `processed_at`).
 - Counterparty matching loads the whole registry per validation; switch to `pg_trgm` if it grows past a few thousand entries.
 - Duplicate / anomaly checks still key on the extracted supplier (`supplier_key`), not on the matched counterparty.
 - Duplicate check is not race-safe: two copies validated at the same moment do not see each other. Acceptable for MVP.
@@ -122,6 +123,7 @@ Each milestone ends with a user review checkpoint.
 
 - Frontend tests: `EventSource` is faked globally in `src/test/setup.ts` (`FakeEventSource.latest().emit(...)`); `stubApi()` / `makeDocument()` in `src/test/api.ts`. `DocumentStatusChanged` TS type in `documents/status-stream.ts` mirrors the backend model by hand.
 - Document details page (status history, file preview) is not built yet; it comes with the Review screen in M5.
+- Review screen API is ready: `/api/reviews*` (orval client in `src/api/generated/review/`), plus `/api/documents/{id}/issues`, `/file`, `/extraction`.
 - Production run command (M8) must include `--timeout-graceful-shutdown`.
 - Every documents consumer for a pipeline event calls `change_status()`.
 - End-to-end check (API + worker + real DeepSeek): text and scanned synthetic Russian invoices both reached `validating` with correct fields; ~1.5–2 s per call, ~800–1600 input tokens per page.
@@ -130,12 +132,10 @@ Each milestone ends with a user review checkpoint.
 - After any backend API change run `npm run api:generate` in `src/frontend` and commit the result.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
 - Local DB: documents validated before routing existed were re-routed by resetting `processed_at` of their `ValidationCompleted` outbox rows.
-- M5 manual approval must set `approved_documents.counterparty_id` (from the latest validation run or the reviewer's choice); learning relies on it to confirm fuzzy matches.
 - Local DB has test counterparties (Бумажный двор, Канцелярский мир, Цветочная лавка) from the end-to-end check; the new rules apply only to documents validated after this feature.
 - Validation issue rule codes are not translated in the frontend yet (comes with the Review screen).
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
 - New consumers: register in `app/worker.py` `build_registry()`.
 - Manual test files: `~/paperwise-test-files/` (outside the repo; README lists expected results, `make_samples.py` regenerates). `07-invoice-ru-wrong-totals.pdf` is the case M4 validation must flag.
 - Extraction slice tests insert documents with raw SQL (extraction may not import documents models or test factories).
-- `GET /api/documents/{id}/extraction` (architecture API table) is not built yet; add it with the Review screen in M5.
 - `FakeLLMProvider` and `InMemoryFileStorage` in `extraction/tests/fakes.py`. Adapter tests use `httpx2.MockTransport` (openai SDK 3.x is built on `httpx2`). Smoke-tested against the real API (text + image, ~1 s per call).
