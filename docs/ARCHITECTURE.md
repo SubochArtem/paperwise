@@ -129,7 +129,7 @@ Published through the transactional outbox; consumers are idempotent (`processed
 | `ExtractionStarted` | extraction | extraction, documents |
 | `ExtractionCompleted` (`doc_type`, `page_count`) | extraction | validation, documents |
 | `ExtractionFailed` | extraction | documents, notifications |
-| `ValidationCompleted` (decision `auto`/`review`) | validation | review |
+| `ValidationCompleted` (decision `auto`/`review`, `counterparty_id`) | validation | review |
 | `ReviewRequired` | review | documents, notifications |
 | `DocumentApproved` (by `system`/user) | review | export, documents, counterparties, analytics |
 | `DocumentRejected` | review | documents, analytics |
@@ -187,6 +187,13 @@ Implementation:
 - Duplicate and anomaly checks compare against the latest runs of other documents, using the normalized key stored on each run (`supplier_key` = tax ID or normalized name, `number_key`, `currency`, `gross_total`).
 - Auto-approval limit: `AUTO_APPROVE_MAX_AMOUNT` maps a currency to the largest gross total approved without review (JSON, e.g. `{"RUB": 500000}`). Above it → `amount_above_limit`; when limits are set but the currency is missing or not listed → `no_amount_limit`; both are errors. Empty map = no limit.
 
+## Counterparties
+
+- Registry entry: `name`, optional `tax_id` (unique after normalization: spaces, dots and dashes removed, upper case), `aliases`. `name_keys` holds the normalized name and aliases (case, `ё`, punctuation, legal forms such as `ООО` / `LLC` and word order ignored) and is recomputed on every write.
+- `counterparties.public.match(name, tax_id)`: exact tax ID first; otherwise the best name similarity (`difflib` ratio over `name_keys`, threshold 0.85). A name match is `name` (exact key) or `fuzzy_name`; it carries `tax_id_conflict` when the registry has another tax ID for that entry. Matching scans the whole registry in Python: fine up to a few thousand entries, then move to `pg_trgm`.
+- Validation rules (all errors, user decision): `unknown_counterparty` (supplier has a name or tax ID but no match), `counterparty_tax_id_mismatch`, `counterparty_fuzzy_match`. The matched id is stored on the validation run, published in `ValidationCompleted` and kept on `approved_documents`.
+- Learning (`counterparties.learn_from_approval` on `DocumentApproved`, reads `review.public.get_approved_document()`): the entry is found by tax ID, else the one matched during validation (unless its tax ID differs), else by name without a conflict. A new spelling becomes an alias and a missing tax ID is filled in; no entry → a new one is registered (only if the supplier has a name). An advisory lock per supplier key keeps parallel approvals from creating two entries.
+
 ## Routing
 
 - `review.route_document` consumes `ValidationCompleted`. `auto` → `approved_documents` row with the extracted invoice, `approved_by = "system"`, then `DocumentApproved`. `review` → pending `review_tasks` row, then `ReviewRequired`.
@@ -199,11 +206,11 @@ Implementation:
 
 **extraction** — `extractions` (id, document_id, attempt, model, prompt_version, input_mode, data jsonb, raw_response jsonb, tokens_in, tokens_out, cost, latency_ms, error, created_at)
 
-**validation** — `validation_runs` (id, document_id, extraction_id unique, decision, supplier_key, number_key, currency, gross_total, created_at); `validation_issues` (run_id, rule_code, field_path, severity, message, params jsonb)
+**validation** — `validation_runs` (id, document_id, extraction_id unique, decision, counterparty_id, supplier_key, number_key, currency, gross_total, created_at); `validation_issues` (run_id, rule_code, field_path, severity, message, params jsonb)
 
 **review** — `review_tasks` (id, document_id, extraction_id, status, assigned_to, created_at, completed_at); `field_corrections` (task_id, field_path, old_value, new_value); `approved_documents` (document_id, data jsonb, counterparty_id, approved_by, approved_at)
 
-**counterparties** — `counterparties` (id, name, tax_id, aliases text[], created_at)
+**counterparties** — `counterparties` (id, name, tax_id, tax_id_key unique, aliases text[], name_keys text[], created_at, updated_at)
 
 **export** — `export_targets` (id, kind, config jsonb, enabled); `export_jobs` (id, document_id, target_id, status, attempts, response, error)
 
@@ -223,7 +230,7 @@ Implementation:
 | extraction | `GET /api/documents/{id}/extraction`, `POST /api/documents/{id}/extraction/rerun` |
 | validation | `GET /api/documents/{id}/issues` |
 | review | `GET /api/reviews`, `GET /api/reviews/{id}`, `POST /api/reviews/{id}/approve`, `POST /api/reviews/{id}/reject` |
-| counterparties | CRUD `/api/counterparties` |
+| counterparties | `GET /api/counterparties` (`q` search, `limit`/`offset`), `POST`, `GET`/`PUT`/`DELETE /api/counterparties/{id}` (`409` on a taken tax ID) |
 | export | `GET /api/exports/xlsx`, `POST /api/exports/{id}/retry`, `/api/export-targets` |
 | analytics | `GET /api/analytics/summary` |
 | evals | `GET /api/evals/runs`, `GET /api/evals/runs/{id}` |

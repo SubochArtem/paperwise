@@ -3,8 +3,8 @@
 ## Current
 
 - Milestone: **M4 — Validation & counterparties**
-- Branch: none
-- Next step: `feat/counterparties-registry` — counterparties CRUD, fuzzy match by name / tax ID used by validation, learn from approvals (last feature of M4 → checkpoint).
+- Branch: `feat/counterparties-registry` (done, waiting for the M4 checkpoint review before merge)
+- Next step: M5 — review queue: approve with corrections, reject (`DocumentRejected`), `GET /api/documents/{id}/extraction`.
 
 ## Milestones
 
@@ -35,10 +35,10 @@ Each milestone ends with a user review checkpoint.
 - [x] Classification + invoice schema + extraction slice
 - [x] Rerun extraction (API + button in the documents table), give-up → `ExtractionFailed`, LLM cost
 
-### M4 — Validation & counterparties
+### M4 — Validation & counterparties ✅
 - [x] Validation rules (totals, VAT, tax ID checksum, dates, duplicates, amount anomalies), `GET /api/documents/{id}/issues`
 - [x] Routing decision (auto / review), per-currency auto-approval limit; minimal review module
-- [ ] Counterparties CRUD + fuzzy match + learn from approvals
+- [x] Counterparties CRUD + fuzzy match + learn from approvals
 
 ### M5 — Review & identity
 - [ ] Review queue, approve with corrections, reject
@@ -103,6 +103,8 @@ Each milestone ends with a user review checkpoint.
 - Auto-approval limit (user decision): per-currency JSON map `AUTO_APPROVE_MAX_AMOUNT`; rules `amount_above_limit`, `no_amount_limit` (currency missing/unlisted while limits are set). Validation consumer is a handler object `ValidateDocument(amount_limits)`.
 - `approved_documents.approved_by` is a string: `"system"` or, from M5, the user id (no FK across modules).
 - Tests ignore the local `.env` (`conftest.py` clears `Settings.model_config["env_file"]`).
+- Counterparties (user decisions): unknown supplier, tax ID mismatch and fuzzy name match are all errors → review; the registry learns aliases and missing tax IDs only from approvals. Matching: tax ID, then `difflib` similarity ≥ 0.85 over normalized names (legal forms, punctuation, word order ignored), whole registry scanned in Python. `ValidationCompleted.counterparty_id` → `validation_runs` / `approved_documents`. `review.public.get_approved_document()` exists.
+- Ruff `RUF001` (confusable Cyrillic letters) is ignored project-wide: Cyrillic strings are real data.
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
 ## Known issues / environment
@@ -110,6 +112,9 @@ Each milestone ends with a user review checkpoint.
 - arq 0.28 pins redis-py <6 and calls deprecated `close()` (warning filtered in pytest).
 - Processed outbox rows are never purged yet; add a retention job later.
 - Worker logs every cron tick at INFO; tune if noisy.
+- Until M5 adds manual approval, nothing from a new supplier is auto-approved: register suppliers via `POST /api/counterparties` first.
+- Counterparty matching loads the whole registry per validation; switch to `pg_trgm` if it grows past a few thousand entries.
+- Duplicate / anomaly checks still key on the extracted supplier (`supplier_key`), not on the matched counterparty.
 - Duplicate check is not race-safe: two copies validated at the same moment do not see each other. Acceptable for MVP.
 - The LLM call runs inside the consumer's DB transaction (holds a connection for its duration, ~2 s). Fine for MVP; revisit if concurrency grows.
 
@@ -125,6 +130,8 @@ Each milestone ends with a user review checkpoint.
 - After any backend API change run `npm run api:generate` in `src/frontend` and commit the result.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
 - Local DB: documents validated before routing existed were re-routed by resetting `processed_at` of their `ValidationCompleted` outbox rows.
+- M5 manual approval must set `approved_documents.counterparty_id` (from the latest validation run or the reviewer's choice); learning relies on it to confirm fuzzy matches.
+- Local DB has test counterparties (Бумажный двор, Канцелярский мир, Цветочная лавка) from the end-to-end check; the new rules apply only to documents validated after this feature.
 - Validation issue rule codes are not translated in the frontend yet (comes with the Review screen).
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
 - New consumers: register in `app/worker.py` `build_registry()`.
