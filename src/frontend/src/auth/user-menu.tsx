@@ -1,21 +1,23 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useRouter } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { LogOut } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useLogout } from '@/api/generated/identity/identity'
-import { clearSession, useCurrentUser } from '@/auth/session'
+import { clearSession, currentUserKey, useCurrentUser } from '@/auth/session'
 import { Button } from '@/components/ui/button'
 
 export function UserMenu() {
   const { t } = useTranslation()
   const user = useCurrentUser()
   const queryClient = useQueryClient()
-  const router = useRouter()
+  const navigate = useNavigate()
   const logout = useLogout({
     mutation: {
+      // Leave the app first so its queries unmount instead of refetching into a 401.
       onSuccess: async () => {
+        queryClient.setQueryData(currentUserKey, null)
+        await navigate({ to: '/login' })
         clearSession(queryClient)
-        await router.invalidate()
       },
     },
   })
