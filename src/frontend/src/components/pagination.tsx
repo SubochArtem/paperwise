@@ -13,7 +13,7 @@ export function Pagination({ offset, count, total, onPage }: Props) {
   return (
     <nav className="flex items-center justify-end gap-3 text-sm">
       <span className="text-muted-foreground">
-        {t('counterparties.pagination.range', { from: offset + 1, to: offset + count, total })}
+        {t('pagination.range', { from: offset + 1, to: offset + count, total })}
       </span>
       <Button
         size="sm"
@@ -23,7 +23,7 @@ export function Pagination({ offset, count, total, onPage }: Props) {
           onPage(-1)
         }}
       >
-        {t('counterparties.pagination.previous')}
+        {t('pagination.previous')}
       </Button>
       <Button
         size="sm"
@@ -33,7 +33,7 @@ export function Pagination({ offset, count, total, onPage }: Props) {
           onPage(1)
         }}
       >
-        {t('counterparties.pagination.next')}
+        {t('pagination.next')}
       </Button>
     </nav>
   )
