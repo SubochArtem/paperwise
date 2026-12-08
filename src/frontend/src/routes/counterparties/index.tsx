@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useListCounterparties } from '@/api/generated/counterparties/counterparties'
 import { buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Pagination } from '@/counterparties/pagination'
+import { Pagination } from '@/components/pagination'
 import { formatDateTime } from '@/documents/format'
 
 const PAGE_SIZE = 25

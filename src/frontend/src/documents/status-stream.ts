@@ -6,6 +6,7 @@ import {
   type listDocumentsResponse,
 } from '@/api/generated/documents/documents'
 import type { DocumentStatus } from '@/api/generated/model'
+import { getListExportsQueryKey } from '@/api/generated/export/export'
 import { getListReviewsQueryKey } from '@/api/generated/review/review'
 
 export const DOCUMENT_STREAM_URL = '/api/documents/stream'
@@ -23,6 +24,14 @@ export interface DocumentStatusChanged {
 const listKey = getListDocumentsQueryKey()
 // Review tasks appear and complete with document status changes.
 const reviewListKey = getListReviewsQueryKey()
+// Export jobs complete together with the move to `exported`.
+const exportListKey = getListExportsQueryKey()
+
+function invalidateLists(queryClient: QueryClient) {
+  for (const queryKey of [listKey, reviewListKey, exportListKey]) {
+    void queryClient.invalidateQueries({ queryKey })
+  }
+}
 
 function patchLists(queryClient: QueryClient, change: DocumentStatusChanged) {
   queryClient.setQueriesData<listDocumentsResponse>({ queryKey: listKey }, (old) => {
@@ -44,15 +53,13 @@ export function useDocumentStatusStream() {
     const refetchLists = () => {
       clearTimeout(timer)
       timer = setTimeout(() => {
-        void queryClient.invalidateQueries({ queryKey: listKey })
-        void queryClient.invalidateQueries({ queryKey: reviewListKey })
+        invalidateLists(queryClient)
       }, REFETCH_DELAY_MS)
     }
 
     // `ready` arrives on every (re)connect: anything missed while disconnected is reloaded.
     source.addEventListener('ready', () => {
-      void queryClient.invalidateQueries({ queryKey: listKey })
-      void queryClient.invalidateQueries({ queryKey: reviewListKey })
+      invalidateLists(queryClient)
     })
     source.addEventListener('status', (event: MessageEvent<string>) => {
       const change = JSON.parse(event.data) as DocumentStatusChanged

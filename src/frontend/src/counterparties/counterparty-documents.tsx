@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useListCounterpartyDocuments } from '@/api/generated/counterparties/counterparties'
 import { getGetDocumentFileUrl } from '@/api/generated/documents/documents'
-import { Pagination } from '@/counterparties/pagination'
+import { Pagination } from '@/components/pagination'
 import { formatDateTime } from '@/documents/format'
 
 const PAGE_SIZE = 20

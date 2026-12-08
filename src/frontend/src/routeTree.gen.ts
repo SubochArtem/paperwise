@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as EvalsRouteImport } from './routes/evals'
+import { Route as ExportsRouteImport } from './routes/exports'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as CounterpartiesIndexRouteImport } from './routes/counterparties/index'
@@ -39,6 +40,11 @@ const DocumentsRoute = DocumentsRouteImport.update({
 const EvalsRoute = EvalsRouteImport.update({
   id: '/evals',
   path: '/evals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExportsRoute = ExportsRouteImport.update({
+  id: '/exports',
+  path: '/exports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -83,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/documents': typeof DocumentsRoute
   '/evals': typeof EvalsRoute
+  '/exports': typeof ExportsRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/counterparties/$counterpartyId': typeof CounterpartiesCounterpartyIdRoute
@@ -96,6 +103,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/documents': typeof DocumentsRoute
   '/evals': typeof EvalsRoute
+  '/exports': typeof ExportsRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/counterparties/$counterpartyId': typeof CounterpartiesCounterpartyIdRoute
@@ -110,6 +118,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/documents': typeof DocumentsRoute
   '/evals': typeof EvalsRoute
+  '/exports': typeof ExportsRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
   '/counterparties/$counterpartyId': typeof CounterpartiesCounterpartyIdRoute
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/documents'
     | '/evals'
+    | '/exports'
     | '/login'
     | '/settings'
     | '/counterparties/$counterpartyId'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/documents'
     | '/evals'
+    | '/exports'
     | '/login'
     | '/settings'
     | '/counterparties/$counterpartyId'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/documents'
     | '/evals'
+    | '/exports'
     | '/login'
     | '/settings'
     | '/counterparties/$counterpartyId'
@@ -165,6 +177,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   DocumentsRoute: typeof DocumentsRoute
   EvalsRoute: typeof EvalsRoute
+  ExportsRoute: typeof ExportsRoute
   LoginRoute: typeof LoginRoute
   SettingsRoute: typeof SettingsRoute
   CounterpartiesCounterpartyIdRoute: typeof CounterpartiesCounterpartyIdRoute
@@ -202,6 +215,13 @@ declare module '@tanstack/react-router' {
       path: '/evals'
       fullPath: '/evals'
       preLoaderRoute: typeof EvalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/exports': {
+      id: '/exports'
+      path: '/exports'
+      fullPath: '/exports'
+      preLoaderRoute: typeof ExportsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -261,6 +281,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   DocumentsRoute: DocumentsRoute,
   EvalsRoute: EvalsRoute,
+  ExportsRoute: ExportsRoute,
   LoginRoute: LoginRoute,
   SettingsRoute: SettingsRoute,
   CounterpartiesCounterpartyIdRoute: CounterpartiesCounterpartyIdRoute,

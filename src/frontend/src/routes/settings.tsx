@@ -1,6 +1,20 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { PagePlaceholder } from '@/components/page-placeholder'
+import { useTranslation } from 'react-i18next'
+import { ExportTargets } from '@/export/export-targets'
 
 export const Route = createFileRoute('/settings')({
-  component: () => <PagePlaceholder page="settings" />,
+  component: SettingsPage,
 })
+
+function SettingsPage() {
+  const { t } = useTranslation()
+  return (
+    <section className="flex max-w-4xl flex-col gap-8">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold">{t('nav.settings')}</h1>
+        <p className="text-muted-foreground">{t('pages.settings')}</p>
+      </header>
+      <ExportTargets />
+    </section>
+  )
+}
