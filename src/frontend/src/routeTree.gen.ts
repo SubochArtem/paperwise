@@ -15,8 +15,9 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as EvalsRouteImport } from './routes/evals'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as ReviewRouteImport } from './routes/review'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as ReviewIndexRouteImport } from './routes/review/index'
+import { Route as ReviewReviewIdRouteImport } from './routes/review/$reviewId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -48,14 +49,19 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ReviewRoute = ReviewRouteImport.update({
-  id: '/review',
-  path: '/review',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReviewIndexRoute = ReviewIndexRouteImport.update({
+  id: '/review/',
+  path: '/review/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReviewReviewIdRoute = ReviewReviewIdRouteImport.update({
+  id: '/review/$reviewId',
+  path: '/review/$reviewId',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -66,8 +72,9 @@ export interface FileRoutesByFullPath {
   '/documents': typeof DocumentsRoute
   '/evals': typeof EvalsRoute
   '/login': typeof LoginRoute
-  '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
+  '/review/$reviewId': typeof ReviewReviewIdRoute
+  '/review/': typeof ReviewIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -76,8 +83,9 @@ export interface FileRoutesByTo {
   '/documents': typeof DocumentsRoute
   '/evals': typeof EvalsRoute
   '/login': typeof LoginRoute
-  '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
+  '/review/$reviewId': typeof ReviewReviewIdRoute
+  '/review': typeof ReviewIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -87,8 +95,9 @@ export interface FileRoutesById {
   '/documents': typeof DocumentsRoute
   '/evals': typeof EvalsRoute
   '/login': typeof LoginRoute
-  '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
+  '/review/$reviewId': typeof ReviewReviewIdRoute
+  '/review/': typeof ReviewIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -99,8 +108,9 @@ export interface FileRouteTypes {
     | '/documents'
     | '/evals'
     | '/login'
-    | '/review'
     | '/settings'
+    | '/review/$reviewId'
+    | '/review/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -109,8 +119,9 @@ export interface FileRouteTypes {
     | '/documents'
     | '/evals'
     | '/login'
-    | '/review'
     | '/settings'
+    | '/review/$reviewId'
+    | '/review'
   id:
     | '__root__'
     | '/'
@@ -119,8 +130,9 @@ export interface FileRouteTypes {
     | '/documents'
     | '/evals'
     | '/login'
-    | '/review'
     | '/settings'
+    | '/review/$reviewId'
+    | '/review/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -130,8 +142,9 @@ export interface RootRouteChildren {
   DocumentsRoute: typeof DocumentsRoute
   EvalsRoute: typeof EvalsRoute
   LoginRoute: typeof LoginRoute
-  ReviewRoute: typeof ReviewRoute
   SettingsRoute: typeof SettingsRoute
+  ReviewReviewIdRoute: typeof ReviewReviewIdRoute
+  ReviewIndexRoute: typeof ReviewIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -178,18 +191,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/review': {
-      id: '/review'
-      path: '/review'
-      fullPath: '/review'
-      preLoaderRoute: typeof ReviewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/settings': {
       id: '/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/review/': {
+      id: '/review/'
+      path: '/review'
+      fullPath: '/review/'
+      preLoaderRoute: typeof ReviewIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/review/$reviewId': {
+      id: '/review/$reviewId'
+      path: '/review/$reviewId'
+      fullPath: '/review/$reviewId'
+      preLoaderRoute: typeof ReviewReviewIdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -202,8 +222,9 @@ const rootRouteChildren: RootRouteChildren = {
   DocumentsRoute: DocumentsRoute,
   EvalsRoute: EvalsRoute,
   LoginRoute: LoginRoute,
-  ReviewRoute: ReviewRoute,
   SettingsRoute: SettingsRoute,
+  ReviewReviewIdRoute: ReviewReviewIdRoute,
+  ReviewIndexRoute: ReviewIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
