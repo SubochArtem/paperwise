@@ -2,9 +2,9 @@
 
 ## Current
 
-- Milestone: **M5 — Review & identity**
-- Branch: `feat/frontend-counterparties` (waiting for user review — M5 checkpoint)
-- Next step: after merge, M6 — export (Google Sheets, XLSX/CSV, webhook).
+- Milestone: **M6 — Export & channels**
+- Branch: none
+- Next step: M6 — export (Google Sheets, XLSX/CSV, webhook).
 
 ## Milestones
 
@@ -40,7 +40,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Routing decision (auto / review), per-currency auto-approval limit; minimal review module
 - [x] Counterparties CRUD + fuzzy match + learn from approvals
 
-### M5 — Review & identity
+### M5 — Review & identity ✅
 - [x] Review queue, approve with corrections, reject; `GET /api/documents/{id}/extraction`
 - [x] Auth: login/logout/me, JWT in httpOnly cookie; frontend Login page, route guard, sign out
 - [x] Frontend: Review queue + Review screen (PDF + form + issues)
