@@ -132,7 +132,7 @@ Published through the transactional outbox; consumers are idempotent (`processed
 | `ValidationCompleted` (decision `auto`/`review`, `counterparty_id`) | validation | review |
 | `ReviewRequired` | review | documents, notifications |
 | `DocumentApproved` (by `system`/user) | review | export, documents, counterparties, analytics |
-| `DocumentRejected` | review | documents, analytics |
+| `DocumentRejected` (`rejected_by`, `reason`) | review | documents, analytics |
 | `ExportCompleted` / `ExportFailed` | export | documents, notifications, analytics |
 
 ## Pipeline
@@ -200,6 +200,13 @@ Implementation:
 - `documents` moves the document to `NEEDS_REVIEW` on `ReviewRequired` and to `APPROVED` on `DocumentApproved`; it does not consume `ValidationCompleted`.
 - A document is routed once: an event for a document that is already approved or has a pending task is ignored (validation runs again only after a rerun, which is possible only before review). A partial unique index allows one pending task per document.
 
+## Review
+
+- Queue: `GET /api/reviews?status=pending` (oldest first; approved/rejected newest first) returns summaries (filename, supplier, number, total — approved values once approved). `GET /api/reviews/{id}` adds the extracted and approved invoice, corrections and the matched `counterparty_id`; issues come from `GET /api/documents/{id}/issues`.
+- Approve (`POST /api/reviews/{id}/approve`, body: full `invoice` + optional `counterparty_id`): the task row is locked, a completed task gives `409`. Submitted strings are trimmed, blank → null. Corrections = field-level diff between extracted and approved invoice (`supplier.name`, `lines[0].quantity`, ...; equal amounts like `1.0` / `1.00` are not corrections); a changed counterparty is recorded as `counterparty_id`. Omitted `counterparty_id` keeps the one matched during validation (stored on the task at routing). Writes `approved_documents` + `field_corrections`, publishes `DocumentApproved`. Approved data is not validated again.
+- Reject (`POST /api/reviews/{id}/reject`, required `reason` ≤ 500 chars) → `DocumentRejected`; documents moves the document to `REJECTED` with the reason in its history. Rejected documents are excluded from validation's duplicate and anomaly history.
+- The reviewer is `current_reviewer()` in `review/dependencies.py` (`"anonymous"` until identity exists).
+
 ## Data model
 
 **documents** — `documents` (id, file_key, file_hash unique, filename, mime_type, size_bytes, page_count, source, source_ref, doc_type, status, created_at, updated_at); `status_history` (document_id, from_status, to_status, reason, at)
@@ -208,7 +215,7 @@ Implementation:
 
 **validation** — `validation_runs` (id, document_id, extraction_id unique, decision, counterparty_id, supplier_key, number_key, currency, gross_total, created_at); `validation_issues` (run_id, rule_code, field_path, severity, message, params jsonb)
 
-**review** — `review_tasks` (id, document_id, extraction_id, status, assigned_to, created_at, completed_at); `field_corrections` (task_id, field_path, old_value, new_value); `approved_documents` (document_id, data jsonb, counterparty_id, approved_by, approved_at)
+**review** — `review_tasks` (id, document_id, extraction_id, validation_run_id, counterparty_id, status, created_at, completed_at, completed_by, rejection_reason); `field_corrections` (task_id, field_path, old_value, new_value); `approved_documents` (document_id, data jsonb, counterparty_id, approved_by, approved_at)
 
 **counterparties** — `counterparties` (id, name, tax_id, tax_id_key unique, aliases text[], name_keys text[], created_at, updated_at)
 

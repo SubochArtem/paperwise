@@ -13,6 +13,7 @@ from sqlalchemy.orm import aliased
 from app.modules.counterparties import public as counterparties
 from app.modules.extraction import public as extraction
 from app.modules.extraction.events import ExtractionCompleted
+from app.modules.review import public as review
 from app.modules.validation.domain import (
     ANOMALY_HISTORY_SIZE,
     InvoiceKey,
@@ -129,13 +130,15 @@ async def _same_number(
     session: AsyncSession, key: InvoiceKey, document_id: UUID
 ) -> list[PriorInvoice]:
     run = _latest_runs_of_other_documents(document_id)
-    runs = await session.scalars(select(run).where(run.number_key == key.number_key))
+    runs = list(await session.scalars(select(run).where(run.number_key == key.number_key)))
+    rejected = await review.rejected_documents(session, {r.document_id for r in runs})
     return [
         PriorInvoice(
             document_id=r.document_id,
             key=InvoiceKey(r.supplier_key, r.number_key, r.currency, r.gross_total),
         )
         for r in runs
+        if r.document_id not in rejected
     ]
 
 
@@ -143,14 +146,22 @@ async def _supplier_totals(
     session: AsyncSession, key: InvoiceKey, document_id: UUID
 ) -> list[Decimal]:
     run = _latest_runs_of_other_documents(document_id)
-    totals = await session.scalars(
-        select(run.gross_total)
-        .where(
-            run.supplier_key == key.supplier_key,
-            run.currency.is_not_distinct_from(key.currency),
-            run.gross_total.is_not(None),
+    rows = (
+        await session.execute(
+            select(run.document_id, run.gross_total)
+            .where(
+                run.supplier_key == key.supplier_key,
+                run.currency.is_not_distinct_from(key.currency),
+                run.gross_total.is_not(None),
+            )
+            .order_by(run.created_at.desc(), run.id.desc())
+            .limit(ANOMALY_HISTORY_SIZE)
         )
-        .order_by(run.created_at.desc(), run.id.desc())
-        .limit(ANOMALY_HISTORY_SIZE)
-    )
-    return [total for total in totals if total is not None]
+    ).all()
+    # Rejected documents are not part of the history; the window shrinks slightly instead.
+    rejected = await review.rejected_documents(session, {row.document_id for row in rows})
+    return [
+        row.gross_total
+        for row in rows
+        if row.gross_total is not None and row.document_id not in rejected
+    ]

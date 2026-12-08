@@ -5,16 +5,26 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
-  useMutation
+  useMutation,
+  useQuery
 } from '@tanstack/react-query';
 import type {
+  DataTag,
+  DefinedInitialDataOptions,
+  DefinedUseQueryResult,
   MutationFunction,
   QueryClient,
+  QueryFunction,
+  QueryKey,
+  UndefinedInitialDataOptions,
   UseMutationOptions,
-  UseMutationResult
+  UseMutationResult,
+  UseQueryOptions,
+  UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
+  ExtractionOut,
   HTTPValidationError
 } from '../model';
 
@@ -22,6 +32,145 @@ import { apiFetch } from '../../client';
 
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+
+
+const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
+  const result = { queryKey } as T & { queryKey: K };
+  for (const key of Object.keys(query)) {
+    // The explicit queryKey always wins, matching the previous
+    // `{ ...query, queryKey }` spread where it was set last.
+    if (key === 'queryKey') continue;
+    Object.defineProperty(result, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => (query as Record<string, unknown>)[key],
+    });
+  }
+  return result;
+};
+
+export type getDocumentExtractionResponse200 = {
+  data: ExtractionOut
+  status: 200
+}
+
+export type getDocumentExtractionResponse404 = {
+  data: void
+  status: 404
+}
+
+export type getDocumentExtractionResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type getDocumentExtractionResponseSuccess = (getDocumentExtractionResponse200) & {
+  headers: Headers;
+};
+export type getDocumentExtractionResponseError = (getDocumentExtractionResponse404 | getDocumentExtractionResponse422) & {
+  headers: Headers;
+};
+
+export type getDocumentExtractionResponse = (getDocumentExtractionResponseSuccess | getDocumentExtractionResponseError)
+
+export const getGetDocumentExtractionUrl = (documentId: string,) => {
+
+
+
+
+  return `/api/documents/${documentId}/extraction`
+}
+
+/**
+ * @summary Get Document Extraction
+ */
+export const getDocumentExtraction = async (documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<getDocumentExtractionResponse> => {
+
+  return apiFetch<getDocumentExtractionResponse>(getGetDocumentExtractionUrl(documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDocumentExtractionQueryKey = (documentId: string,) => {
+    return [
+    `/api/documents/${documentId}/extraction`
+    ] as const;
+    }
+
+
+export const getGetDocumentExtractionQueryOptions = <TData = Awaited<ReturnType<typeof getDocumentExtraction>>, TError = void | HTTPValidationError>(documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentExtraction>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDocumentExtractionQueryKey(documentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocumentExtraction>>> = ({ signal }) => getDocumentExtraction(documentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDocumentExtraction>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDocumentExtractionQueryResult = NonNullable<Awaited<ReturnType<typeof getDocumentExtraction>>>
+export type GetDocumentExtractionQueryError = void | HTTPValidationError
+
+
+/** @summary Get Document Extraction */
+export function useGetDocumentExtraction<TData = Awaited<ReturnType<typeof getDocumentExtraction>>, TError = void | HTTPValidationError>(
+ documentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentExtraction>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentExtraction>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentExtraction>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Document Extraction */
+export function useGetDocumentExtraction<TData = Awaited<ReturnType<typeof getDocumentExtraction>>, TError = void | HTTPValidationError>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentExtraction>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentExtraction>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentExtraction>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Document Extraction */
+export function useGetDocumentExtraction<TData = Awaited<ReturnType<typeof getDocumentExtraction>>, TError = void | HTTPValidationError>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentExtraction>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Document Extraction */
+export function useGetDocumentExtraction<TData = Awaited<ReturnType<typeof getDocumentExtraction>>, TError = void | HTTPValidationError>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentExtraction>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDocumentExtractionQueryOptions(documentId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
 
 
 

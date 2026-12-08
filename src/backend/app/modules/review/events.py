@@ -17,3 +17,12 @@ class DocumentApproved(Event):
     document_id: UUID
     extraction_id: UUID
     approved_by: str
+
+
+class DocumentRejected(Event):
+    event_type: ClassVar[str] = "review.DocumentRejected"
+
+    document_id: UUID
+    review_task_id: UUID
+    rejected_by: str
+    reason: str

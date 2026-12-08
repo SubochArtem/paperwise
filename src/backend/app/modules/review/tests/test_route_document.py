@@ -86,6 +86,7 @@ async def test_review_decision_creates_task(session: AsyncSession) -> None:
         event.extraction_id,
         event.validation_run_id,
     )
+    assert task.counterparty_id == event.counterparty_id
     [message] = await published(session, ReviewRequired)
     assert (message.document_id, message.review_task_id) == (event.document_id, task.id)
     assert await session.get(ApprovedDocument, event.document_id) is None

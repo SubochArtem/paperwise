@@ -1,12 +1,22 @@
+from collections.abc import Collection
 from dataclasses import dataclass
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.extraction.models import Extraction
 from app.modules.extraction.schemas import DocType, Invoice, InvoiceLine, Party
 
-__all__ = ["DocType", "ExtractionResult", "Invoice", "InvoiceLine", "Party", "get_extraction"]
+__all__ = [
+    "DocType",
+    "ExtractionResult",
+    "Invoice",
+    "InvoiceLine",
+    "Party",
+    "get_extraction",
+    "get_extractions",
+]
 
 
 @dataclass(frozen=True)
@@ -19,8 +29,19 @@ class ExtractionResult:
 
 async def get_extraction(session: AsyncSession, extraction_id: UUID) -> ExtractionResult | None:
     extraction = await session.get(Extraction, extraction_id)
-    if extraction is None:
-        return None
+    return _result(extraction) if extraction is not None else None
+
+
+async def get_extractions(
+    session: AsyncSession, ids: Collection[UUID]
+) -> dict[UUID, ExtractionResult]:
+    if not ids:
+        return {}
+    extractions = await session.scalars(select(Extraction).where(Extraction.id.in_(ids)))
+    return {extraction.id: _result(extraction) for extraction in extractions}
+
+
+def _result(extraction: Extraction) -> ExtractionResult:
     return ExtractionResult(
         id=extraction.id,
         document_id=extraction.document_id,
