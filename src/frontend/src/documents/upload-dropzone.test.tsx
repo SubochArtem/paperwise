@@ -25,10 +25,10 @@ describe('upload dropzone', () => {
     await userEvent.upload(screen.getByLabelText('Choose files'), pdf('invoice.pdf'))
 
     expect(await screen.findByText('Uploaded')).toBeInTheDocument()
-    expect(await screen.findByRole('link', { name: 'invoice.pdf' })).toHaveAttribute(
-      'href',
-      '/api/documents/00000000-0000-0000-0000-000000000001/file',
-    )
+    const links = await screen.findAllByRole('link', { name: 'invoice.pdf' })
+    for (const link of links) {
+      expect(link).toHaveAttribute('href', '/documents/00000000-0000-0000-0000-000000000001')
+    }
     const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
     expect(post?.[1]?.body).toBeInstanceOf(FormData)
   })
@@ -51,6 +51,10 @@ describe('upload dropzone', () => {
     })
 
     expect(await screen.findByText('Already uploaded')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the original' })).toHaveAttribute(
+      'href',
+      '/documents/00000000-0000-0000-0000-000000000001',
+    )
     expect(await screen.findByText('File is too large')).toBeInTheDocument()
     expect(await screen.findByText('Only PDF, PNG and JPEG are supported')).toBeInTheDocument()
 

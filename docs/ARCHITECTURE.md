@@ -17,7 +17,7 @@ Key business metric: **straight-through processing (STP) rate** — share of doc
 | LLM | DeepSeek via `openai` SDK (OpenAI-compatible) behind `LLMProvider` |
 | Documents | PyMuPDF; Tesseract as optional OCR fallback |
 | Matching | RapidFuzz |
-| Channels | aiogram (Telegram), imap-tools (email), gspread (Sheets), openpyxl (XLSX) |
+| Channels | aiogram (Telegram), imap-tools (email), Sheets REST via httpx2 + google-auth, openpyxl (XLSX) |
 | Observability | structlog; Langfuse or own `llm_calls` logging |
 | Frontend | React, TypeScript, Vite, Tailwind, shadcn/ui, TanStack Query/Router/Table, React Hook Form + Zod, react-pdf, Recharts, orval |
 | Evals | Jinja2, WeasyPrint, Faker, Augraphy, Typer CLI |
@@ -45,7 +45,7 @@ All backend processes run from the same codebase with different entrypoints.
 ```
 api        FastAPI: REST + SSE
 worker     arq: outbox dispatch, pipeline steps, mailbox polling, exports
-bot        aiogram: Telegram intake and notifications
+bot        aiogram: Telegram chat linking and intake (notifications are sent by the worker)
 web        built frontend served by Caddy
 postgres · redis · s3 (SeaweedFS)
 ```
@@ -60,7 +60,7 @@ postgres · redis · s3 (SeaweedFS)
 | `review` | review queue, corrections, **final approved data** |
 | `counterparties` | counterparty registry, matching, aliases |
 | `export` | Google Sheets, XLSX/CSV, webhook |
-| `notifications` | Telegram notifications |
+| `notifications` | Telegram: chat linking, bot intake (through `documents.public`), notifications |
 | `analytics` | metrics projection for the dashboard |
 | `evals` | storing and serving eval run results |
 | `identity` | users, login, roles |
@@ -131,10 +131,10 @@ Published through the transactional outbox; consumers are idempotent (`processed
 | `ExtractionFailed` | extraction | documents, notifications |
 | `ValidationCompleted` (decision `auto`/`review`, `counterparty_id`) | validation | review |
 | `ReviewRequired` | review | documents, notifications |
-| `DocumentApproved` (by `system`/user) | review | export, documents, counterparties, analytics |
-| `DocumentRejected` (`rejected_by`, `reason`) | review | documents, analytics |
+| `DocumentApproved` (by `system`/user) | review | export, documents, counterparties, notifications, analytics |
+| `DocumentRejected` (`rejected_by`, `reason`) | review | documents, notifications, analytics |
 | `ExportRequested` (`job_id`, internal) | export | export |
-| `ExportCompleted` (all jobs of the document succeeded) | export | documents, notifications, analytics |
+| `ExportCompleted` (all jobs of the document succeeded) | export | documents, analytics |
 | `ExportFailed` (`job_id`, `target_id`, `error`) | export | notifications, analytics |
 
 ## Pipeline
@@ -222,6 +222,13 @@ Implementation:
 - Google Sheets target (`kind = google_sheets`, config `spreadsheet_id` (a link is accepted, the id is stored), `invoices_sheet` (default `Invoices`), optional `lines_sheet`): appends one row per invoice and, if set, one row per line, with the same columns as the download (`export/tables.py`); approval time in the spreadsheet's time zone. Values are written `RAW` (text is never a formula; amounts are numbers, dates ISO text). A missing sheet is created with a header row and a frozen first row; an empty sheet gets the header. A document whose id is already in the sheet's column A is skipped, so repeated deliveries do not duplicate rows. Deliveries to one target are serialized with a Postgres advisory lock. Errors: 408/425/429/5xx, connection and token errors → retried; others fail the job (403/404 add "share with <service account> as Editor"). Auth: one service account (`GOOGLE_SERVICE_ACCOUNT_FILE`), `google-auth` signs and refreshes the token (in a thread), the Sheets REST API is called with httpx2 (`infrastructure/google_sheets.py` behind `export.ports.SheetsClient`). The account cannot create spreadsheets: users create one and share it; `GET /api/export-targets/google-sheets-account` returns the email (null when not configured).
 - Download (`GET /api/exports/download`): approved invoices on demand, independent of targets and jobs. `approved_from` (inclusive) / `approved_before` (exclusive) are aware datetimes, `tz` (IANA) sets the zone of approval timestamps in the file. XLSX (openpyxl, write-only) has sheets `Invoices` (one row per document) and `Lines`; CSV (`format=csv`, UTF-8 with BOM, comma) holds one of them (`rows=invoices|lines`). Amounts are numbers in XLSX and plain decimal strings in CSV. Extracted text is never a formula: XLSX cells are forced to strings, CSV cells starting with `= + - @` get a `'` prefix. More than 5000 documents → `422`. Built in `export/tables.py` (pure).
 
+## Telegram
+
+- Linking: `POST /api/telegram/link-code` returns a one-time deep link `https://t.me/<bot>?start=<code>` (15 min, a new code replaces the user's previous one). The bot's `/start <code>` deletes the code (claiming it) and stores `telegram_links` (one chat per user, one user per chat; older links of either are replaced). The chat's language (`ru` for ru/be/uk Telegram clients, else `en`) is stored for bot texts. `GET /api/telegram` shows the link, `DELETE /api/telegram/link` removes it. Deactivated users are ignored everywhere.
+- Bot process (`python -m app.bot`, aiogram long polling, private chats only): files and photos from linked chats go through `documents.public.receive_document` with `source = telegram`, `source_ref = "<chat_id>:<message_id>"`; the reply says received / duplicate with current status and a link to the original / unsupported / too large (`MAX_UPLOAD_BYTES`, Bot API downloads are capped at 20 MB). Unlinked chats get instructions.
+- Notifications (worker consumers in `notifications/features/notify.py`, sent through `notifications.ports.TelegramSender`, adapter `infrastructure/telegram.py`): `ReviewRequired`, `ExtractionFailed`, `ExportFailed` go to every linked active user; `DocumentApproved` (auto / after review) and `DocumentRejected` go only to the chat that sent the document. The sender of a Telegram document always gets messages as a reply to their file. HTML messages, values escaped, reasons shortened to 300 chars; every message ends with an `<a>` link (review screen, document page or failed exports) built from `APP_BASE_URL`. Telegram silently drops links to `localhost`, so the local default is `http://paperwise.localhost:5173` (browsers resolve `*.localhost` to this machine, Vite accepts the host).
+- Errors: blocked bot / chat not found → skipped and logged; other send errors → raised and retried by the outbox for the whole event, so a broadcast may reach some chats twice. Without `TELEGRAM_BOT_TOKEN` the consumers do nothing and the API reports the bot as not configured.
+
 ## Data model
 
 **documents** — `documents` (id, file_key, file_hash unique, filename, mime_type, size_bytes, page_count, source, source_ref, doc_type, status, created_at, updated_at); `status_history` (document_id, from_status, to_status, reason, at)
@@ -235,6 +242,8 @@ Implementation:
 **counterparties** — `counterparties` (id, name, tax_id, tax_id_key unique, aliases text[], name_keys text[], created_at, updated_at)
 
 **export** — `export_targets` (id, name, kind, config jsonb, enabled, created_at, updated_at); `export_jobs` (id, document_id, target_id, status, attempts, response_status, response, error, created_at, completed_at)
+
+**notifications** — `telegram_links` (user_id pk, chat_id unique, username, language, linked_at); `telegram_link_codes` (code pk, user_id, expires_at)
 
 **analytics** — `document_metrics` (document_id, received_at, approved_at, auto_approved, corrections_count, cost, processing_ms)
 
@@ -251,9 +260,10 @@ Implementation:
 | documents | `POST /api/documents`, `GET /api/documents`, `GET /api/documents/{id}`, `GET /api/documents/{id}/file`, `GET /api/documents/stream` (SSE) |
 | extraction | `GET /api/documents/{id}/extraction`, `POST /api/documents/{id}/extraction/rerun` |
 | validation | `GET /api/documents/{id}/issues` |
-| review | `GET /api/reviews`, `GET /api/reviews/{id}`, `POST /api/reviews/{id}/approve`, `POST /api/reviews/{id}/reject` |
+| review | `GET /api/reviews`, `GET /api/reviews/{id}`, `GET /api/documents/{id}/review` (latest task, `404` if none), `POST /api/reviews/{id}/approve`, `POST /api/reviews/{id}/reject` |
 | counterparties | `GET /api/counterparties` (`q` search, `limit`/`offset`), `POST`, `GET`/`PUT`/`DELETE /api/counterparties/{id}` (`409` on a taken tax ID), `GET /api/counterparties/{id}/documents` (approved documents, newest first, via `review.public` + `documents.public`) |
 | export | `GET /api/exports` (`status`, `document_id`, paging), `POST /api/exports/{id}/retry`, `GET`/`POST /api/export-targets`, `PUT`/`DELETE /api/export-targets/{id}`, `GET /api/export-targets/google-sheets-account`; `GET /api/exports/download` (XLSX/CSV) |
+| notifications | `GET /api/telegram`, `POST /api/telegram/link-code`, `DELETE /api/telegram/link` |
 | analytics | `GET /api/analytics/summary` |
 | evals | `GET /api/evals/runs`, `GET /api/evals/runs/{id}` |
 | identity | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` |
@@ -274,7 +284,7 @@ Implementation:
 ### Screens
 
 1. Inbox — drag-and-drop upload, live feed of statuses.
-2. Documents — filterable table.
+2. Documents — filterable table; a row opens the document page (`/documents/$id`: file preview, status history, link to the review, export jobs, download). Duplicates (upload, Telegram) link to the original's page.
 3. Review — PDF on the left, fields and line items on the right, validation issues highlighted, approve/reject, keyboard shortcuts.
 4. Counterparties — registry and document history.
 5. Dashboard — volume, STP rate, cost and time per document, frequent issues.

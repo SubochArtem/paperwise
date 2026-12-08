@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { CircleAlert, CircleCheck, LoaderCircle, Upload } from 'lucide-react'
 import { type DragEvent, useRef, useState } from 'react'
@@ -15,6 +16,8 @@ interface UploadItem {
   key: number
   name: string
   state: UploadState
+  // For a duplicate, the document that was uploaded before.
+  documentId?: string
 }
 
 function failureState(error: unknown): UploadState {
@@ -31,14 +34,20 @@ export function UploadDropzone() {
   const [items, setItems] = useState<UploadItem[]>([])
   const [dragging, setDragging] = useState(false)
 
-  const setState = (key: number, state: UploadState) => {
-    setItems((current) => current.map((item) => (item.key === key ? { ...item, state } : item)))
+  const setState = (key: number, state: UploadState, documentId?: string) => {
+    setItems((current) =>
+      current.map((item) => (item.key === key ? { ...item, state, documentId } : item)),
+    )
   }
 
   const upload = async (file: File, key: number) => {
     try {
       const response = await uploadDocument({ file })
-      setState(key, response.status === 200 ? 'duplicate' : 'done')
+      if (response.status === 200 || response.status === 201) {
+        setState(key, response.status === 200 ? 'duplicate' : 'done', response.data.id)
+      } else {
+        setState(key, 'failed')
+      }
     } catch (error) {
       setState(key, failureState(error))
     }
@@ -120,10 +129,29 @@ export function UploadDropzone() {
             {items.map((item) => (
               <li key={item.key} className="flex items-center gap-2">
                 <UploadStateIcon state={item.state} />
-                <span className="truncate">{item.name}</span>
+                {item.documentId ? (
+                  <Link
+                    to="/documents/$documentId"
+                    params={{ documentId: item.documentId }}
+                    className="truncate hover:underline"
+                  >
+                    {item.name}
+                  </Link>
+                ) : (
+                  <span className="truncate">{item.name}</span>
+                )}
                 <span className="ml-auto shrink-0 text-muted-foreground">
                   {t(`upload.state.${item.state}`)}
                 </span>
+                {item.state === 'duplicate' && item.documentId && (
+                  <Link
+                    to="/documents/$documentId"
+                    params={{ documentId: item.documentId }}
+                    className="shrink-0 text-primary hover:underline"
+                  >
+                    {t('upload.openOriginal')}
+                  </Link>
+                )}
               </li>
             ))}
           </ul>

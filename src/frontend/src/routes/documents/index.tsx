@@ -28,7 +28,7 @@ function validateSearch(search: Record<string, unknown>): DocumentsSearch {
   }
 }
 
-export const Route = createFileRoute('/documents')({
+export const Route = createFileRoute('/documents/')({
   validateSearch,
   component: DocumentsPage,
 })

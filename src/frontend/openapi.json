@@ -613,6 +613,56 @@
         }
       }
     },
+    "/api/documents/{document_id}/review": {
+      "get": {
+        "tags": [
+          "review"
+        ],
+        "summary": "Get Document Review",
+        "description": "The latest review task of the document (a rerun may create a new one).",
+        "operationId": "get_document_review",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "404": {
+            "description": "The document has no review"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/reviews/{review_id}/approve": {
       "post": {
         "tags": [
@@ -1537,6 +1587,105 @@
           },
           "409": {
             "description": "Only failed jobs can be retried"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telegram": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Get Telegram Status",
+        "operationId": "get_telegram_status",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telegram/link-code": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Create Telegram Link Code",
+        "description": "A one-time deep link that connects the Telegram chat that opens it to the current user.",
+        "operationId": "create_telegram_link_code",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TelegramLinkCodeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "409": {
+            "description": "The Telegram bot is not configured"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/telegram/link": {
+      "delete": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Unlink Telegram",
+        "operationId": "unlink_telegram",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
           },
           "422": {
             "description": "Validation Error",
@@ -3591,6 +3740,87 @@
           "at"
         ],
         "title": "StatusChange"
+      },
+      "TelegramLinkCodeResponse": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "TelegramLinkCodeResponse"
+      },
+      "TelegramLinkInfo": {
+        "properties": {
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "linked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Linked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "linked_at"
+        ],
+        "title": "TelegramLinkInfo"
+      },
+      "TelegramStatus": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "bot_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bot Username"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TelegramLinkInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "bot_username",
+          "link"
+        ],
+        "title": "TelegramStatus"
       },
       "UploadDocumentResponse": {
         "properties": {

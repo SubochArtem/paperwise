@@ -57,6 +57,7 @@ export const ru: Translation = {
     hint: 'Перетащите сюда файлы PDF, PNG или JPEG',
     choose: 'Выбрать файлы',
     results: 'Загрузки',
+    openOriginal: 'Открыть оригинал',
     clear: 'Очистить',
     state: {
       uploading: 'Загрузка…',
@@ -96,6 +97,25 @@ export const ru: Translation = {
       previous: 'Назад',
       next: 'Вперёд',
     },
+  },
+  document: {
+    back: 'Все документы',
+    loading: 'Загрузка…',
+    loadError: 'Не удалось загрузить документ.',
+    notFound: 'Документ не найден.',
+    fields: {
+      source: 'Источник',
+      received: 'Получен',
+      size: 'Размер',
+      pages: 'Страниц',
+      type: 'Тип',
+    },
+    download: 'Скачать',
+    openReview: 'Открыть проверку',
+    viewReview: 'Посмотреть проверку',
+    history: 'История статусов',
+    exports: 'Экспорт',
+    allExports: 'Все выгрузки',
   },
   review: {
     loading: 'Загрузка…',
@@ -281,6 +301,27 @@ export const ru: Translation = {
       auto: 'автоматически',
       manual: 'после проверки',
     },
+  },
+  telegram: {
+    title: 'Telegram',
+    description:
+      'Отправляйте счета боту файлами или фото. Бот сообщает, когда документ нужно проверить или его не удалось обработать, и присылает итог по отправленным вами документам.',
+    loading: 'Загрузка…',
+    loadError: 'Не удалось загрузить настройки Telegram.',
+    notConfigured:
+      'Telegram-бот не настроен на сервере (TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_USERNAME).',
+    notConnected: 'Ваш аккаунт не подключён к @{{bot}}.',
+    connect: 'Подключить Telegram',
+    openLink:
+      'Откройте ссылку в Telegram и нажмите «Старт» в чате с @{{bot}}. Ссылка одноразовая и действует до {{time}}.',
+    openTelegram: 'Открыть Telegram',
+    waiting: 'Ждём подтверждения…',
+    connected: 'Подключён',
+    since: 'С {{date}}',
+    disconnect: 'Отключить',
+    disconnecting: 'Отключаем…',
+    confirmDisconnect: 'Отключить Telegram? Бот перестанет принимать документы из этого чата.',
+    failed: 'Что-то пошло не так. Попробуйте ещё раз.',
   },
   export: {
     loading: 'Загрузка…',

@@ -29,7 +29,8 @@ import type {
   ListReviewsParams,
   RejectRequest,
   ReviewDetail,
-  ReviewList
+  ReviewList,
+  ReviewSummary
 } from '../model';
 
 import { apiFetch } from '../../client';
@@ -323,6 +324,148 @@ export function useGetReview<TData = Awaited<ReturnType<typeof getReview>>, TErr
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetReviewQueryOptions(reviewId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type getDocumentReviewResponse200 = {
+  data: ReviewSummary
+  status: 200
+}
+
+export type getDocumentReviewResponse401 = {
+  data: void
+  status: 401
+}
+
+export type getDocumentReviewResponse404 = {
+  data: void
+  status: 404
+}
+
+export type getDocumentReviewResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type getDocumentReviewResponseSuccess = (getDocumentReviewResponse200) & {
+  headers: Headers;
+};
+export type getDocumentReviewResponseError = (getDocumentReviewResponse401 | getDocumentReviewResponse404 | getDocumentReviewResponse422) & {
+  headers: Headers;
+};
+
+export type getDocumentReviewResponse = (getDocumentReviewResponseSuccess | getDocumentReviewResponseError)
+
+export const getGetDocumentReviewUrl = (documentId: string,) => {
+
+
+
+
+  return `/api/documents/${documentId}/review`
+}
+
+/**
+ * The latest review task of the document (a rerun may create a new one).
+ * @summary Get Document Review
+ */
+export const getDocumentReview = async (documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<getDocumentReviewResponse> => {
+
+  return apiFetch<getDocumentReviewResponse>(getGetDocumentReviewUrl(documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDocumentReviewQueryKey = (documentId: string,) => {
+    return [
+    `/api/documents/${documentId}/review`
+    ] as const;
+    }
+
+
+export const getGetDocumentReviewQueryOptions = <TData = Awaited<ReturnType<typeof getDocumentReview>>, TError = void | HTTPValidationError>(documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDocumentReviewQueryKey(documentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocumentReview>>> = ({ signal }) => getDocumentReview(documentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDocumentReview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDocumentReviewQueryResult = NonNullable<Awaited<ReturnType<typeof getDocumentReview>>>
+export type GetDocumentReviewQueryError = void | HTTPValidationError
+
+
+/**
+ * The latest review task of the document (a rerun may create a new one).
+ * @summary Get Document Review
+ */
+export function useGetDocumentReview<TData = Awaited<ReturnType<typeof getDocumentReview>>, TError = void | HTTPValidationError>(
+ documentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentReview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentReview>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The latest review task of the document (a rerun may create a new one).
+ * @summary Get Document Review
+ */
+export function useGetDocumentReview<TData = Awaited<ReturnType<typeof getDocumentReview>>, TError = void | HTTPValidationError>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentReview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentReview>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The latest review task of the document (a rerun may create a new one).
+ * @summary Get Document Review
+ */
+export function useGetDocumentReview<TData = Awaited<ReturnType<typeof getDocumentReview>>, TError = void | HTTPValidationError>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The latest review task of the document (a rerun may create a new one).
+ * @summary Get Document Review
+ */
+export function useGetDocumentReview<TData = Awaited<ReturnType<typeof getDocumentReview>>, TError = void | HTTPValidationError>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDocumentReviewQueryOptions(documentId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

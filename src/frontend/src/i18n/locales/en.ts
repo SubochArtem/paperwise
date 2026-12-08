@@ -55,6 +55,7 @@ export const en = {
     hint: 'Drop PDF, PNG or JPEG files here',
     choose: 'Choose files',
     results: 'Uploads',
+    openOriginal: 'Open the original',
     clear: 'Clear',
     state: {
       uploading: 'Uploading…',
@@ -94,6 +95,25 @@ export const en = {
       previous: 'Previous',
       next: 'Next',
     },
+  },
+  document: {
+    back: 'All documents',
+    loading: 'Loading…',
+    loadError: 'Could not load the document.',
+    notFound: 'Document not found.',
+    fields: {
+      source: 'Source',
+      received: 'Received',
+      size: 'Size',
+      pages: 'Pages',
+      type: 'Type',
+    },
+    download: 'Download',
+    openReview: 'Open review',
+    viewReview: 'View review',
+    history: 'Status history',
+    exports: 'Exports',
+    allExports: 'All exports',
   },
   review: {
     loading: 'Loading…',
@@ -268,6 +288,27 @@ export const en = {
       auto: 'automatically',
       manual: 'after review',
     },
+  },
+  telegram: {
+    title: 'Telegram',
+    description:
+      'Send invoices to the bot as files or photos. It notifies you when a document needs review or fails, and reports the outcome of documents you sent.',
+    loading: 'Loading…',
+    loadError: 'Could not load Telegram settings.',
+    notConfigured:
+      'The Telegram bot is not configured on the server (TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_USERNAME).',
+    notConnected: 'Your account is not connected to @{{bot}}.',
+    connect: 'Connect Telegram',
+    openLink:
+      'Open the link in Telegram and press Start in the chat with @{{bot}}. The link works once, until {{time}}.',
+    openTelegram: 'Open Telegram',
+    waiting: 'Waiting for confirmation…',
+    connected: 'Connected',
+    since: 'Since {{date}}',
+    disconnect: 'Disconnect',
+    disconnecting: 'Disconnecting…',
+    confirmDisconnect: 'Disconnect Telegram? The bot will stop accepting documents from this chat.',
+    failed: 'Something went wrong. Try again.',
   },
   export: {
     loading: 'Loading…',

@@ -237,3 +237,17 @@ async def test_completed_review_cannot_be_completed_again(
     assert response.status_code == 409
     assert len(await published(session, DocumentApproved)) == (first == "approve")
     assert len(await published(session, DocumentRejected)) == (first == "reject")
+
+
+async def test_document_review_is_the_latest_task(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    task = await pending_review(session)
+
+    response = await client.get(f"/api/documents/{task.document_id}/review")
+    missing = await client.get(f"/api/documents/{uuid7()}/review")
+
+    assert response.status_code == 200
+    assert response.json()["id"] == str(task.id)
+    assert response.json()["filename"] == "invoice.pdf"
+    assert missing.status_code == 404
