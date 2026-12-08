@@ -3,7 +3,7 @@
 ## Current
 
 - Milestone: **M6 — Export & channels**
-- Branch: `feat/export-webhook` (waiting for user review: new module + events)
+- Branch: none
 - Next step: frontend for export (targets settings, export jobs list with retry), then XLSX/CSV download, then Google Sheets target.
 
 ## Milestones
@@ -149,6 +149,7 @@ Each milestone ends with a user review checkpoint.
 - npm blocked esbuild's postinstall script (npm allowScripts); build and tests work without it.
 - Local DB: documents validated before routing existed were re-routed by resetting `processed_at` of their `ValidationCompleted` outbox rows.
 - Local DB has test counterparties (Бумажный двор, Канцелярский мир, Цветочная лавка) from the end-to-end check; the new rules apply only to documents validated after this feature.
+- Google Sheets dev setup is ready: service account key at `~/.config/paperwise/google-sa.json` (`GOOGLE_SERVICE_ACCOUNT_FILE` in `.env`), test spreadsheet id `1O39q-pTf5B1V_PpIRw96kodz6MA17-XzON5QgX5qWyc` shared with the account as Editor (read/write checked). The service account cannot create spreadsheets (403): users create them and share. `.env.example` gets the variable with the Sheets feature.
 - Run `uv run pre-commit install` (from `src/backend`) once per clone if the hook is not installed.
 - New consumers: register in `app/worker.py` `build_registry()`.
 - Manual test files: `~/paperwise-test-files/` (outside the repo; README lists expected results, `make_samples.py` regenerates). `07-invoice-ru-wrong-totals.pdf` is the case M4 validation must flag.
