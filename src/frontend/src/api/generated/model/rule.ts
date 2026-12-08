@@ -25,4 +25,7 @@ export const Rule = {
   amount_anomaly: 'amount_anomaly',
   amount_above_limit: 'amount_above_limit',
   no_amount_limit: 'no_amount_limit',
+  unknown_counterparty: 'unknown_counterparty',
+  counterparty_tax_id_mismatch: 'counterparty_tax_id_mismatch',
+  counterparty_fuzzy_match: 'counterparty_fuzzy_match',
 } as const;
