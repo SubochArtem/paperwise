@@ -1,5 +1,15 @@
 import { vi } from 'vitest'
-import type { CurrentUser, DocumentList, DocumentSummary } from '@/api/generated/model'
+import type {
+  CurrentUser,
+  DocumentList,
+  DocumentSummary,
+  InvoiceOutput,
+  IssueOut,
+  ReviewDetail,
+  ReviewList,
+  ReviewSummary,
+  ValidationReport,
+} from '@/api/generated/model'
 
 type Handler = (url: URL, init: RequestInit) => Response | undefined
 
@@ -48,4 +58,74 @@ export function makeDocument(overrides: Partial<DocumentSummary> = {}): Document
 
 export function documentList(items: DocumentSummary[], total = items.length): Response {
   return Response.json({ items, total } satisfies DocumentList)
+}
+
+export const REVIEW_ID = '00000000-0000-0000-0000-0000000000b1'
+
+export function makeInvoice(overrides: Partial<InvoiceOutput> = {}): InvoiceOutput {
+  return {
+    number: 'INV-7',
+    issue_date: '2026-11-30',
+    due_date: null,
+    currency: 'BYN',
+    supplier: { name: 'Paper Yard', tax_id: '190000001', address: null, bank_account: null },
+    buyer: { name: 'Acme', tax_id: null, address: null, bank_account: null },
+    lines: [
+      {
+        description: 'Paper A4',
+        quantity: '10',
+        unit: 'pack',
+        unit_price: '12.50',
+        net_amount: '125.00',
+        vat_rate: '20',
+        vat_amount: '25.00',
+        gross_amount: '150.00',
+      },
+    ],
+    net_total: '125.00',
+    vat_total: '25.00',
+    gross_total: '150.00',
+    ...overrides,
+  }
+}
+
+export function makeReview(overrides: Partial<ReviewDetail> = {}): ReviewDetail {
+  return {
+    id: REVIEW_ID,
+    document_id: '00000000-0000-0000-0000-000000000001',
+    status: 'pending',
+    created_at: '2026-12-01T10:00:00Z',
+    completed_at: null,
+    completed_by: null,
+    filename: 'invoice.pdf',
+    supplier_name: 'Paper Yard',
+    invoice_number: 'INV-7',
+    currency: 'BYN',
+    gross_total: '150.00',
+    extraction_id: '00000000-0000-0000-0000-0000000000e1',
+    validation_run_id: '00000000-0000-0000-0000-0000000000f1',
+    counterparty_id: null,
+    mime_type: 'application/pdf',
+    document_status: 'needs_review',
+    doc_type: 'invoice',
+    extracted: makeInvoice(),
+    approved: null,
+    corrections: [],
+    rejection_reason: null,
+    ...overrides,
+  }
+}
+
+export function reviewList(items: ReviewSummary[], total = items.length): Response {
+  return Response.json({ items, total } satisfies ReviewList)
+}
+
+export function issuesReport(issues: IssueOut[]): Response {
+  return Response.json({
+    validation_run_id: '00000000-0000-0000-0000-0000000000f1',
+    extraction_id: '00000000-0000-0000-0000-0000000000e1',
+    decision: 'review',
+    created_at: '2026-12-01T10:00:00Z',
+    issues,
+  } satisfies ValidationReport)
 }
