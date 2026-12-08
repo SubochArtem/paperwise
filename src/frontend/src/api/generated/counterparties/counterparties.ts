@@ -24,11 +24,13 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CounterpartyDocumentList,
   CounterpartyIn,
   CounterpartyList,
   CounterpartyOut,
   HTTPValidationError,
-  ListCounterpartiesParams
+  ListCounterpartiesParams,
+  ListCounterpartyDocumentsParams
 } from '../model';
 
 import { apiFetch } from '../../client';
@@ -639,3 +641,147 @@ export const useDeleteCounterparty = <TError = void | HTTPValidationError,
       > => {
       return useMutation(getDeleteCounterpartyMutationOptions(options), queryClient);
     }
+    export type listCounterpartyDocumentsResponse200 = {
+  data: CounterpartyDocumentList
+  status: 200
+}
+
+export type listCounterpartyDocumentsResponse401 = {
+  data: void
+  status: 401
+}
+
+export type listCounterpartyDocumentsResponse404 = {
+  data: void
+  status: 404
+}
+
+export type listCounterpartyDocumentsResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type listCounterpartyDocumentsResponseSuccess = (listCounterpartyDocumentsResponse200) & {
+  headers: Headers;
+};
+export type listCounterpartyDocumentsResponseError = (listCounterpartyDocumentsResponse401 | listCounterpartyDocumentsResponse404 | listCounterpartyDocumentsResponse422) & {
+  headers: Headers;
+};
+
+export type listCounterpartyDocumentsResponse = (listCounterpartyDocumentsResponseSuccess | listCounterpartyDocumentsResponseError)
+
+export const getListCounterpartyDocumentsUrl = (counterpartyId: string,
+    params?: ListCounterpartyDocumentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/counterparties/${counterpartyId}/documents?${stringifiedParams}` : `/api/counterparties/${counterpartyId}/documents`
+}
+
+/**
+ * @summary List Counterparty Documents
+ */
+export const listCounterpartyDocuments = async (counterpartyId: string,
+    params?: ListCounterpartyDocumentsParams, options?: Parameters<typeof apiFetch>[1]): Promise<listCounterpartyDocumentsResponse> => {
+
+  return apiFetch<listCounterpartyDocumentsResponse>(getListCounterpartyDocumentsUrl(counterpartyId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCounterpartyDocumentsQueryKey = (counterpartyId: string,
+    params?: ListCounterpartyDocumentsParams,) => {
+    return [
+    `/api/counterparties/${counterpartyId}/documents`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListCounterpartyDocumentsQueryOptions = <TData = Awaited<ReturnType<typeof listCounterpartyDocuments>>, TError = void | HTTPValidationError>(counterpartyId: string,
+    params?: ListCounterpartyDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCounterpartyDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCounterpartyDocumentsQueryKey(counterpartyId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCounterpartyDocuments>>> = ({ signal }) => listCounterpartyDocuments(counterpartyId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: counterpartyId !== null && counterpartyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCounterpartyDocuments>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCounterpartyDocumentsQueryResult = NonNullable<Awaited<ReturnType<typeof listCounterpartyDocuments>>>
+export type ListCounterpartyDocumentsQueryError = void | HTTPValidationError
+
+
+/** @summary List Counterparty Documents */
+export function useListCounterpartyDocuments<TData = Awaited<ReturnType<typeof listCounterpartyDocuments>>, TError = void | HTTPValidationError>(
+ counterpartyId: string,
+    params: undefined |  ListCounterpartyDocumentsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCounterpartyDocuments>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCounterpartyDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listCounterpartyDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Counterparty Documents */
+export function useListCounterpartyDocuments<TData = Awaited<ReturnType<typeof listCounterpartyDocuments>>, TError = void | HTTPValidationError>(
+ counterpartyId: string,
+    params?: ListCounterpartyDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCounterpartyDocuments>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCounterpartyDocuments>>,
+          TError,
+          Awaited<ReturnType<typeof listCounterpartyDocuments>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Counterparty Documents */
+export function useListCounterpartyDocuments<TData = Awaited<ReturnType<typeof listCounterpartyDocuments>>, TError = void | HTTPValidationError>(
+ counterpartyId: string,
+    params?: ListCounterpartyDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCounterpartyDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Counterparty Documents */
+export function useListCounterpartyDocuments<TData = Awaited<ReturnType<typeof listCounterpartyDocuments>>, TError = void | HTTPValidationError>(
+ counterpartyId: string,
+    params?: ListCounterpartyDocumentsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCounterpartyDocuments>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCounterpartyDocumentsQueryOptions(counterpartyId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+

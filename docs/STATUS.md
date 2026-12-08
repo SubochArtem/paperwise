@@ -3,8 +3,8 @@
 ## Current
 
 - Milestone: **M5 — Review & identity**
-- Branch: none
-- Next step: M5 — frontend Counterparties screen (last M5 feature → user review checkpoint).
+- Branch: `feat/frontend-counterparties` (waiting for user review — M5 checkpoint)
+- Next step: after merge, M6 — export (Google Sheets, XLSX/CSV, webhook).
 
 ## Milestones
 
@@ -44,7 +44,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Review queue, approve with corrections, reject; `GET /api/documents/{id}/extraction`
 - [x] Auth: login/logout/me, JWT in httpOnly cookie; frontend Login page, route guard, sign out
 - [x] Frontend: Review queue + Review screen (PDF + form + issues)
-- [ ] Frontend: Counterparties
+- [x] Frontend: Counterparties (registry, create/edit/delete, approved documents history)
 
 ### M6 — Export & channels
 - [ ] Export to Google Sheets, XLSX/CSV download, webhook
@@ -114,6 +114,7 @@ Each milestone ends with a user review checkpoint.
 - Frontend auth: `src/auth/`; root `beforeLoad` loads `['auth','me']` (null on 401) and redirects guests to `/login?redirect=...` (same-origin paths only); any 401 while logged in clears the cache and redirects (`endExpiredSession`, wired in `createQueryClient`). The SSE stream opens only inside the authenticated shell.
 - All module schemas are created by the first migration; module tables set `__table_args__ = {"schema": "<module>"}`. Shared fixtures live in `src/backend/conftest.py`.
 
+- Counterparties UI (`src/frontend/src/counterparties/`): `/counterparties` (search `?q=` + `?page=`), `/counterparties/new`, `/counterparties/$id` (form: name, tax ID, aliases one per line; delete via `window.confirm`; history of approved documents with auto/after-review mark, file opens in a new tab). History = `review.approved_documents` by `counterparty_id` (`review.public.approved_documents_for_counterparty`); counterparties now also reads `documents.public`. The review screen's counterparty name opens its page in a new tab. No live updates on these pages (refetch on mount/focus).
 - Review UI (`src/frontend/src/review/`): `/review` queue (tabs pending/approved/rejected in `?status=`, pending is the default), `/review/$reviewId` workspace: PDF in an iframe (`#view=FitH&navpanes=0`) or `<img>`, issues, counterparty picker, editable invoice. Form state is strings; blank → null on submit; amounts are sent as typed strings, the backend parses them; 422 `loc` paths highlight fields. Issue paths on a group (`supplier`, `lines[0]`) highlight its first field; an edited field drops its validation highlight. After approve/reject the next pending review opens, else the queue. Counterparty: untouched → `counterparty_id` omitted (keeps the match), unlink → `null`. Completed reviews are read-only with corrections. Issue texts are translated per rule from `params` (backend message as fallback). Status SSE also refreshes `/api/reviews` lists.
 
 ## Known issues / environment

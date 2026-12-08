@@ -237,7 +237,7 @@ Implementation:
 | extraction | `GET /api/documents/{id}/extraction`, `POST /api/documents/{id}/extraction/rerun` |
 | validation | `GET /api/documents/{id}/issues` |
 | review | `GET /api/reviews`, `GET /api/reviews/{id}`, `POST /api/reviews/{id}/approve`, `POST /api/reviews/{id}/reject` |
-| counterparties | `GET /api/counterparties` (`q` search, `limit`/`offset`), `POST`, `GET`/`PUT`/`DELETE /api/counterparties/{id}` (`409` on a taken tax ID) |
+| counterparties | `GET /api/counterparties` (`q` search, `limit`/`offset`), `POST`, `GET`/`PUT`/`DELETE /api/counterparties/{id}` (`409` on a taken tax ID), `GET /api/counterparties/{id}/documents` (approved documents, newest first, via `review.public` + `documents.public`) |
 | export | `GET /api/exports/xlsx`, `POST /api/exports/{id}/retry`, `/api/export-targets` |
 | analytics | `GET /api/analytics/summary` |
 | evals | `GET /api/evals/runs`, `GET /api/evals/runs/{id}` |

@@ -1,4 +1,5 @@
 import { keepPreviousData } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { useDeferredValue, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -28,7 +29,14 @@ export function CounterpartyPicker({ value, onChange }: Props) {
           <span className="text-muted-foreground">{t('review.counterparty.none')}</span>
         ) : counterparty ? (
           <span>
-            <span className="font-medium">{counterparty.name}</span>
+            <Link
+              to="/counterparties/$counterpartyId"
+              params={{ counterpartyId: counterparty.id }}
+              target="_blank"
+              className="font-medium hover:underline"
+            >
+              {counterparty.name}
+            </Link>
             {counterparty.tax_id && (
               <span className="text-muted-foreground"> · {counterparty.tax_id}</span>
             )}

@@ -1,9 +1,13 @@
+import json
 from collections.abc import AsyncIterator
+from datetime import datetime
 from typing import Any
+from uuid import UUID, uuid7
 
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.counterparties import public
@@ -123,3 +127,85 @@ async def test_public_match(client: AsyncClient, session: AsyncSession) -> None:
     assert by_name is not None
     assert (by_name.name, by_name.method, by_name.tax_id_conflict) == ("Acme", "name", False)
     assert await public.match(session, "Василёк", None) is None
+
+
+# Raw SQL: counterparties may not import the documents or review models.
+async def approve(
+    session: AsyncSession,
+    counterparty_id: str | None,
+    invoice: dict[str, Any],
+    approved_at: str,
+    filename: str | None = "invoice.pdf",
+) -> UUID:
+    document_id = uuid7()
+    if filename is not None:
+        await session.execute(
+            text(
+                "INSERT INTO documents.documents"
+                " (id, file_key, file_hash, filename, mime_type, size_bytes, source, status)"
+                " VALUES (:id, :key, :hash, :filename, 'application/pdf', 1, 'upload', 'approved')"
+            ),
+            {
+                "id": document_id,
+                "key": f"k/{document_id}",
+                "hash": document_id.hex,
+                "filename": filename,
+            },
+        )
+    await session.execute(
+        text(
+            "INSERT INTO review.approved_documents"
+            " (document_id, extraction_id, data, counterparty_id, approved_by, approved_at)"
+            " VALUES (:id, :extraction_id, CAST(:data AS jsonb), :counterparty_id, 'system',"
+            " :approved_at)"
+        ),
+        {
+            "id": document_id,
+            "extraction_id": uuid7(),
+            "data": json.dumps(invoice),
+            "counterparty_id": counterparty_id,
+            "approved_at": datetime.fromisoformat(approved_at),
+        },
+    )
+    return document_id
+
+
+async def test_documents_history(client: AsyncClient, session: AsyncSession) -> None:
+    acme = await create(client, name="Acme")
+    other = await create(client, name="Other")
+    older = await approve(
+        session,
+        acme["id"],
+        {"number": "A-1", "issue_date": "2026-01-10", "currency": "EUR", "gross_total": "120.50"},
+        "2026-01-11T10:00:00Z",
+        filename="a1.pdf",
+    )
+    newer = await approve(session, acme["id"], {"number": "A-2"}, "2026-02-01T10:00:00Z", None)
+    await approve(session, other["id"], {"number": "O-1"}, "2026-02-02T10:00:00Z")
+
+    response = await client.get(f"/api/counterparties/{acme['id']}/documents")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 2
+    assert [i["document_id"] for i in body["items"]] == [str(newer), str(older)]
+    assert body["items"][0]["filename"] is None
+    assert body["items"][1] | {"approved_at": None} == {
+        "document_id": str(older),
+        "filename": "a1.pdf",
+        "invoice_number": "A-1",
+        "issue_date": "2026-01-10",
+        "gross_total": "120.50",
+        "currency": "EUR",
+        "approved_by": "system",
+        "approved_at": None,
+    }
+    paged = await client.get(
+        f"/api/counterparties/{acme['id']}/documents", params={"limit": 1, "offset": 1}
+    )
+    assert [i["document_id"] for i in paged.json()["items"]] == [str(older)]
+
+
+async def test_documents_history_unknown_counterparty(client: AsyncClient) -> None:
+    response = await client.get(f"/api/counterparties/{uuid7()}/documents")
+    assert response.status_code == 404
