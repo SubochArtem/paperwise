@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.infrastructure.deepseek import open_deepseek_provider
 from app.infrastructure.google_sheets import open_google_sheets_client
 from app.infrastructure.s3 import open_s3_storage
+from app.infrastructure.telegram import open_telegram_sender
 from app.infrastructure.webhook import open_webhook_client
 from app.modules.counterparties.features.learn_from_approval import learn_from_approval
 from app.modules.documents.events import DocumentReceived
@@ -25,7 +26,7 @@ from app.modules.documents.features.track_review import (
     on_document_rejected,
     on_review_required,
 )
-from app.modules.export.events import ExportCompleted, ExportRequested
+from app.modules.export.events import ExportCompleted, ExportFailed, ExportRequested
 from app.modules.export.features.queue_exports import queue_exports
 from app.modules.export.features.run_export import RunExport
 from app.modules.export.ports import SheetsClient, WebhookClient
@@ -33,6 +34,8 @@ from app.modules.extraction.events import ExtractionCompleted, ExtractionFailed,
 from app.modules.extraction.features.extract_document import ExtractDocument
 from app.modules.extraction.features.start_extraction import start_extraction
 from app.modules.extraction.ports import FileStorage, LLMProvider
+from app.modules.notifications.features.notify import Notify
+from app.modules.notifications.ports import TelegramSender
 from app.modules.review.events import DocumentApproved, DocumentRejected, ReviewRequired
 from app.modules.review.features.route_document import route_document
 from app.modules.validation.events import ValidationCompleted
@@ -54,10 +57,13 @@ def build_registry(
     storage: FileStorage,
     webhook: WebhookClient,
     settings: Settings,
+    *,
     sheets: SheetsClient | None = None,
+    telegram: TelegramSender | None = None,
 ) -> EventRegistry:
     extract_document = ExtractDocument(llm, storage, settings)
     run_export = RunExport(webhook, sheets)
+    notify = Notify(telegram, settings.app_base_url)
     return EventRegistry(
         [
             Consumer("extraction.start_extraction", DocumentReceived, start_extraction),
@@ -87,6 +93,17 @@ def build_registry(
                 "export.run_export", ExportRequested, run_export, on_give_up=run_export.give_up
             ),
             Consumer("documents.on_export_completed", ExportCompleted, on_export_completed),
+            Consumer("notifications.on_review_required", ReviewRequired, notify.on_review_required),
+            Consumer(
+                "notifications.on_extraction_failed", ExtractionFailed, notify.on_extraction_failed
+            ),
+            Consumer("notifications.on_export_failed", ExportFailed, notify.on_export_failed),
+            Consumer(
+                "notifications.on_document_approved", DocumentApproved, notify.on_document_approved
+            ),
+            Consumer(
+                "notifications.on_document_rejected", DocumentRejected, notify.on_document_rejected
+            ),
         ]
     )
 
@@ -107,10 +124,16 @@ async def startup(ctx: dict[str, Any]) -> None:
     if settings.google_service_account_file is not None:
         key_file = settings.google_service_account_file
         sheets = await stack.enter_async_context(open_google_sheets_client(key_file))
+    telegram = None
+    if settings.telegram_bot_token is not None:
+        token = settings.telegram_bot_token.get_secret_value()
+        telegram = await stack.enter_async_context(open_telegram_sender(token))
     engine = create_engine(settings.database_url)
     stack.push_async_callback(engine.dispose)
     ctx["session_factory"] = create_session_factory(engine)
-    ctx["registry"] = build_registry(llm, storage, webhook, settings, sheets)
+    ctx["registry"] = build_registry(
+        llm, storage, webhook, settings, sheets=sheets, telegram=telegram
+    )
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:

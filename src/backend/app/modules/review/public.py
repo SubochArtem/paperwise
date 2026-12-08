@@ -11,6 +11,7 @@ from app.modules.review.domain import SYSTEM_APPROVER, ReviewStatus
 from app.modules.review.models import ApprovedDocument, ReviewTask
 
 __all__ = [
+    "SYSTEM_APPROVER",
     "ApprovedInvoice",
     "approved_documents_between",
     "approved_documents_for_counterparty",

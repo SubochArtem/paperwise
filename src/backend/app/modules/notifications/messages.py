@@ -1,0 +1,120 @@
+from dataclasses import dataclass
+from html import escape
+
+from app.modules.documents.public import DocumentStatus
+from app.modules.notifications.domain import Language, shorten
+
+
+@dataclass(frozen=True)
+class Texts:
+    not_linked: str
+    link_invalid: str
+    linked: str
+    help: str
+    received: str
+    duplicate: str
+    too_large: str
+    unsupported: str
+    empty: str
+    download_failed: str
+    review_required: str
+    extraction_failed: str
+    export_failed: str
+    approved_auto: str
+    approved_reviewed: str
+    rejected: str
+    statuses: dict[DocumentStatus, str]
+
+
+_S = DocumentStatus
+
+EN = Texts(
+    not_linked=(
+        "This chat is not linked to a Paperwise account. Open Paperwise → Settings → Telegram "
+        "and press “Connect Telegram”."
+    ),
+    link_invalid=(
+        "This link is invalid or has expired. Create a new one in Paperwise → Settings → Telegram."
+    ),
+    linked=(
+        "Done, this chat is linked to your Paperwise account. Send me invoices as PDF, PNG or "
+        "JPEG files or photos. I will also let you know when documents need attention."
+    ),
+    help="Send me invoices as PDF, PNG or JPEG files or photos.",
+    received="Got <b>{filename}</b>, processing it. I will report the result here.",
+    duplicate="<b>{filename}</b> was received earlier. Current status: {status}.",
+    too_large="The file is too large: the limit is {limit_mb} MB.",
+    unsupported="Only PDF, PNG and JPEG files are supported.",
+    empty="The file is empty.",
+    download_failed="Could not download the file from Telegram. Please send it again.",
+    review_required="📝 <b>{filename}</b> needs review.\n{url}",
+    extraction_failed="⚠️ Could not process <b>{filename}</b>: {reason}\n{url}",
+    export_failed="⚠️ Export of <b>{filename}</b> failed: {reason}\n{url}",
+    approved_auto="✅ <b>{filename}</b> was approved automatically.",
+    approved_reviewed="✅ <b>{filename}</b> was approved after review.",
+    rejected="❌ <b>{filename}</b> was rejected: {reason}",
+    statuses={
+        _S.RECEIVED: "received",
+        _S.EXTRACTING: "extracting data",
+        _S.VALIDATING: "validating",
+        _S.NEEDS_REVIEW: "needs review",
+        _S.APPROVED: "approved",
+        _S.REJECTED: "rejected",
+        _S.EXPORTED: "exported",
+        _S.FAILED: "failed",
+    },
+)
+
+RU = Texts(
+    not_linked=(
+        "Этот чат не привязан к аккаунту Paperwise. Откройте Paperwise → Настройки → Telegram "
+        "и нажмите «Подключить Telegram»."
+    ),
+    link_invalid=(
+        "Ссылка недействительна или устарела. Создайте новую в Paperwise → Настройки → Telegram."
+    ),
+    linked=(
+        "Готово, чат привязан к вашему аккаунту Paperwise. Присылайте счета файлами PDF, PNG, "
+        "JPEG или фото. Я также сообщу, когда документам нужно внимание."
+    ),
+    help="Присылайте счета файлами PDF, PNG, JPEG или фото.",
+    received="Получил <b>{filename}</b>, обрабатываю. Результат пришлю сюда.",
+    duplicate="<b>{filename}</b> уже был получен раньше. Текущий статус: {status}.",
+    too_large="Файл слишком большой: максимум {limit_mb} МБ.",
+    unsupported="Поддерживаются только файлы PDF, PNG и JPEG.",
+    empty="Файл пустой.",
+    download_failed="Не удалось скачать файл из Telegram. Пришлите его ещё раз.",
+    review_required="📝 <b>{filename}</b> нужно проверить.\n{url}",
+    extraction_failed="⚠️ Не удалось обработать <b>{filename}</b>: {reason}\n{url}",
+    export_failed="⚠️ Экспорт <b>{filename}</b> не удался: {reason}\n{url}",
+    approved_auto="✅ <b>{filename}</b> одобрен автоматически.",
+    approved_reviewed="✅ <b>{filename}</b> одобрен после проверки.",
+    rejected="❌ <b>{filename}</b> отклонён: {reason}",
+    statuses={
+        _S.RECEIVED: "получен",
+        _S.EXTRACTING: "извлечение данных",
+        _S.VALIDATING: "проверка правил",
+        _S.NEEDS_REVIEW: "нужна проверка",
+        _S.APPROVED: "одобрен",
+        _S.REJECTED: "отклонён",
+        _S.EXPORTED: "экспортирован",
+        _S.FAILED: "ошибка",
+    },
+)
+
+_TEXTS: dict[str, Texts] = {"en": EN, "ru": RU}
+
+
+def texts(language: Language | str) -> Texts:
+    return _TEXTS.get(language, EN)
+
+
+def render(template: str, **values: object) -> str:
+    """Fills a template, escaping values for Telegram HTML and shortening free-text reasons."""
+    escaped = {
+        key: escape(shorten(value) if key == "reason" else value)
+        if isinstance(value, str)
+        else value
+        for key, value in values.items()
+    }
+    return template.format(**escaped)

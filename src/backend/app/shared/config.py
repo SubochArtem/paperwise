@@ -46,10 +46,20 @@ class Settings(BaseSettings):
     auth_token_ttl_minutes: int = 12 * 60
     # Service account key (JSON) for the Google Sheets export target; unset disables it.
     google_service_account_file: Path | None = None
+    # Telegram bot (intake and notifications); both unset disable it.
+    telegram_bot_token: SecretStr | None = None
+    telegram_bot_username: str | None = None  # without "@"
+    # Public URL of the web app, used in links sent outside it (Telegram messages).
+    app_base_url: str = "http://localhost:5173"
 
-    @field_validator("google_service_account_file", mode="before")
+    @field_validator(
+        "google_service_account_file",
+        "telegram_bot_token",
+        "telegram_bot_username",
+        mode="before",
+    )
     @classmethod
-    def _blank_path_is_unset(cls, value: object) -> object:
+    def _blank_is_unset(cls, value: object) -> object:
         return None if value == "" else value
 
     @model_validator(mode="after")
@@ -58,6 +68,10 @@ class Settings(BaseSettings):
         if self.app_env == "production" and len(key) < MIN_AUTH_SECRET_LENGTH:
             raise ValueError(f"AUTH_SECRET_KEY must be at least {MIN_AUTH_SECRET_LENGTH} chars")
         return self
+
+    @property
+    def telegram_enabled(self) -> bool:
+        return self.telegram_bot_token is not None and self.telegram_bot_username is not None
 
     @property
     def auth_secret(self) -> str:

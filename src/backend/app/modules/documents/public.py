@@ -7,14 +7,26 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.documents.domain import DocumentSource, DocumentStatus
 from app.modules.documents.features.change_status import change_status
+from app.modules.documents.features.upload_document import (
+    EmptyFileError,
+    IntakeResult,
+    UnsupportedFileTypeError,
+    receive_document,
+)
 from app.modules.documents.models import Document
+from app.modules.documents.ports import FileStorage
 
 __all__ = [
     "DocumentInfo",
     "DocumentSource",
     "DocumentStatus",
+    "EmptyFileError",
+    "FileStorage",
+    "IntakeResult",
+    "UnsupportedFileTypeError",
     "get_document",
     "get_documents",
+    "receive_document",
     "start_rerun",
 ]
 
@@ -27,6 +39,7 @@ class DocumentInfo:
     mime_type: str
     source: DocumentSource
     status: DocumentStatus
+    source_ref: str | None
 
 
 async def get_document(session: AsyncSession, document_id: UUID) -> DocumentInfo | None:
@@ -49,6 +62,7 @@ def _info(document: Document) -> DocumentInfo:
         mime_type=document.mime_type,
         source=DocumentSource(document.source),
         status=DocumentStatus(document.status),
+        source_ref=document.source_ref,
     )
 
 

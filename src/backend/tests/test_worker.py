@@ -9,11 +9,11 @@ from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.modules.documents.events import DocumentReceived
-from app.modules.export.events import ExportCompleted, ExportRequested
+from app.modules.export.events import ExportCompleted, ExportFailed, ExportRequested
 from app.modules.export.tests.fakes import FakeWebhookClient
 from app.modules.extraction.events import ExtractionCompleted, ExtractionFailed, ExtractionStarted
 from app.modules.extraction.tests.fakes import FakeLLMProvider, InMemoryFileStorage
-from app.modules.review.events import DocumentApproved, ReviewRequired
+from app.modules.review.events import DocumentApproved, DocumentRejected, ReviewRequired
 from app.modules.validation.events import ValidationCompleted
 from app.shared.config import Settings
 from app.shared.db import create_session_factory
@@ -145,16 +145,28 @@ def test_registry_wires_pipeline() -> None:
         "documents.on_extraction_completed",
         "validation.validate_document",
     }
-    assert consumers(ExtractionFailed) == {"documents.on_extraction_failed"}
+    assert consumers(ExtractionFailed) == {
+        "documents.on_extraction_failed",
+        "notifications.on_extraction_failed",
+    }
     assert consumers(ValidationCompleted) == {"review.route_document"}
-    assert consumers(ReviewRequired) == {"documents.on_review_required"}
+    assert consumers(ReviewRequired) == {
+        "documents.on_review_required",
+        "notifications.on_review_required",
+    }
     assert consumers(DocumentApproved) == {
         "documents.on_document_approved",
         "counterparties.learn_from_approval",
         "export.queue_exports",
+        "notifications.on_document_approved",
+    }
+    assert consumers(DocumentRejected) == {
+        "documents.on_document_rejected",
+        "notifications.on_document_rejected",
     }
     assert consumers(ExportRequested) == {"export.run_export"}
     assert consumers(ExportCompleted) == {"documents.on_export_completed"}
+    assert consumers(ExportFailed) == {"notifications.on_export_failed"}
     assert registry.get("export.run_export").on_give_up is not None
 
 

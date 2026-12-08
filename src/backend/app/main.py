@@ -13,6 +13,7 @@ from app.modules.export.router import router as export_router
 from app.modules.extraction.router import router as extraction_router
 from app.modules.identity.public import current_user
 from app.modules.identity.router import router as identity_router
+from app.modules.notifications.router import router as notifications_router
 from app.modules.review.router import router as review_router
 from app.modules.validation.router import router as validation_router
 from app.shared import health
@@ -64,6 +65,7 @@ def create_app(
     protected.include_router(review_router)
     protected.include_router(counterparties_router)
     protected.include_router(export_router)
+    protected.include_router(notifications_router)
     api.include_router(protected)
     app.include_router(api)
     return app
