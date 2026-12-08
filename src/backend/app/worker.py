@@ -17,12 +17,16 @@ from app.modules.documents.features.track_extraction import (
     on_extraction_failed,
     on_extraction_started,
 )
-from app.modules.documents.features.track_review import on_document_approved, on_review_required
+from app.modules.documents.features.track_review import (
+    on_document_approved,
+    on_document_rejected,
+    on_review_required,
+)
 from app.modules.extraction.events import ExtractionCompleted, ExtractionFailed, ExtractionStarted
 from app.modules.extraction.features.extract_document import ExtractDocument
 from app.modules.extraction.features.start_extraction import start_extraction
 from app.modules.extraction.ports import FileStorage, LLMProvider
-from app.modules.review.events import DocumentApproved, ReviewRequired
+from app.modules.review.events import DocumentApproved, DocumentRejected, ReviewRequired
 from app.modules.review.features.route_document import route_document
 from app.modules.validation.events import ValidationCompleted
 from app.modules.validation.features.validate_document import ValidateDocument
@@ -62,6 +66,7 @@ def build_registry(llm: LLMProvider, storage: FileStorage, settings: Settings) -
             Consumer("review.route_document", ValidationCompleted, route_document),
             Consumer("documents.on_review_required", ReviewRequired, on_review_required),
             Consumer("documents.on_document_approved", DocumentApproved, on_document_approved),
+            Consumer("documents.on_document_rejected", DocumentRejected, on_document_rejected),
             Consumer("counterparties.learn_from_approval", DocumentApproved, learn_from_approval),
         ]
     )
