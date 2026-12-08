@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { CircleAlert, CircleCheck, LoaderCircle, Upload } from 'lucide-react'
-import { type DragEvent, useRef, useState } from 'react'
+import { type DragEvent, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getListDocumentsQueryKey, uploadDocument } from '@/api/generated/documents/documents'
 import { ApiError } from '@/api/client'
@@ -63,6 +63,20 @@ export function UploadDropzone() {
     await Promise.all(added.map(({ file, key }) => upload(file, key)))
     await queryClient.invalidateQueries({ queryKey: getListDocumentsQueryKey() })
   }
+
+  // Ctrl+V anywhere on the page uploads pasted files (screenshots, copied images or files).
+  const onPaste = useEffectEvent((event: ClipboardEvent) => {
+    const files = Array.from(event.clipboardData?.files ?? [])
+    if (files.length === 0) return
+    event.preventDefault()
+    void uploadAll(files)
+  })
+  useEffect(() => {
+    document.addEventListener('paste', onPaste)
+    return () => {
+      document.removeEventListener('paste', onPaste)
+    }
+  }, [])
 
   const onDrop = (event: DragEvent) => {
     event.preventDefault()

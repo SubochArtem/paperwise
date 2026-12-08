@@ -52,7 +52,7 @@ export const en = {
     viewAll: 'View all',
   },
   upload: {
-    hint: 'Drop PDF, PNG or JPEG files here',
+    hint: 'Drop PDF, PNG or JPEG files here or paste them with Ctrl+V',
     choose: 'Choose files',
     results: 'Uploads',
     openOriginal: 'Open the original',

@@ -27,7 +27,7 @@ Each milestone ends with a user review checkpoint.
 - [x] List / get / file endpoints, `documents.public.get_document`
 - [x] Status transition table + `change_status()` (consumers are added with each event in M3+)
 - [x] SSE stream of status updates (Postgres `LISTEN/NOTIFY`)
-- [x] Frontend: Inbox (upload + live list), Documents table
+- [x] Frontend: Inbox (upload, Ctrl+V paste + live list), Documents table
 
 ### M3 — Extraction ✅
 - [x] `LLMProvider` port + DeepSeek adapter
