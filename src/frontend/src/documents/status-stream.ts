@@ -6,6 +6,7 @@ import {
   type listDocumentsResponse,
 } from '@/api/generated/documents/documents'
 import type { DocumentStatus } from '@/api/generated/model'
+import { getListReviewsQueryKey } from '@/api/generated/review/review'
 
 export const DOCUMENT_STREAM_URL = '/api/documents/stream'
 
@@ -20,6 +21,8 @@ export interface DocumentStatusChanged {
 }
 
 const listKey = getListDocumentsQueryKey()
+// Review tasks appear and complete with document status changes.
+const reviewListKey = getListReviewsQueryKey()
 
 function patchLists(queryClient: QueryClient, change: DocumentStatusChanged) {
   queryClient.setQueriesData<listDocumentsResponse>({ queryKey: listKey }, (old) => {
@@ -42,12 +45,14 @@ export function useDocumentStatusStream() {
       clearTimeout(timer)
       timer = setTimeout(() => {
         void queryClient.invalidateQueries({ queryKey: listKey })
+        void queryClient.invalidateQueries({ queryKey: reviewListKey })
       }, REFETCH_DELAY_MS)
     }
 
     // `ready` arrives on every (re)connect: anything missed while disconnected is reloaded.
     source.addEventListener('ready', () => {
       void queryClient.invalidateQueries({ queryKey: listKey })
+      void queryClient.invalidateQueries({ queryKey: reviewListKey })
     })
     source.addEventListener('status', (event: MessageEvent<string>) => {
       const change = JSON.parse(event.data) as DocumentStatusChanged
