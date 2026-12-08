@@ -10,23 +10,20 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as CounterpartiesRouteImport } from './routes/counterparties'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as EvalsRouteImport } from './routes/evals'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as CounterpartiesIndexRouteImport } from './routes/counterparties/index'
+import { Route as CounterpartiesCounterpartyIdRouteImport } from './routes/counterparties/$counterpartyId'
+import { Route as CounterpartiesNewRouteImport } from './routes/counterparties/new'
 import { Route as ReviewIndexRouteImport } from './routes/review/index'
 import { Route as ReviewReviewIdRouteImport } from './routes/review/$reviewId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CounterpartiesRoute = CounterpartiesRouteImport.update({
-  id: '/counterparties',
-  path: '/counterparties',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -54,6 +51,22 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CounterpartiesIndexRoute = CounterpartiesIndexRouteImport.update({
+  id: '/counterparties/',
+  path: '/counterparties/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CounterpartiesCounterpartyIdRoute =
+  CounterpartiesCounterpartyIdRouteImport.update({
+    id: '/counterparties/$counterpartyId',
+    path: '/counterparties/$counterpartyId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CounterpartiesNewRoute = CounterpartiesNewRouteImport.update({
+  id: '/counterparties/new',
+  path: '/counterparties/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReviewIndexRoute = ReviewIndexRouteImport.update({
   id: '/review/',
   path: '/review/',
@@ -67,83 +80,97 @@ const ReviewReviewIdRoute = ReviewReviewIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/counterparties': typeof CounterpartiesRoute
   '/dashboard': typeof DashboardRoute
   '/documents': typeof DocumentsRoute
   '/evals': typeof EvalsRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
+  '/counterparties/$counterpartyId': typeof CounterpartiesCounterpartyIdRoute
+  '/counterparties/new': typeof CounterpartiesNewRoute
   '/review/$reviewId': typeof ReviewReviewIdRoute
+  '/counterparties/': typeof CounterpartiesIndexRoute
   '/review/': typeof ReviewIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/counterparties': typeof CounterpartiesRoute
   '/dashboard': typeof DashboardRoute
   '/documents': typeof DocumentsRoute
   '/evals': typeof EvalsRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
+  '/counterparties/$counterpartyId': typeof CounterpartiesCounterpartyIdRoute
+  '/counterparties/new': typeof CounterpartiesNewRoute
   '/review/$reviewId': typeof ReviewReviewIdRoute
+  '/counterparties': typeof CounterpartiesIndexRoute
   '/review': typeof ReviewIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/counterparties': typeof CounterpartiesRoute
   '/dashboard': typeof DashboardRoute
   '/documents': typeof DocumentsRoute
   '/evals': typeof EvalsRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
+  '/counterparties/$counterpartyId': typeof CounterpartiesCounterpartyIdRoute
+  '/counterparties/new': typeof CounterpartiesNewRoute
   '/review/$reviewId': typeof ReviewReviewIdRoute
+  '/counterparties/': typeof CounterpartiesIndexRoute
   '/review/': typeof ReviewIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/counterparties'
     | '/dashboard'
     | '/documents'
     | '/evals'
     | '/login'
     | '/settings'
+    | '/counterparties/$counterpartyId'
+    | '/counterparties/new'
     | '/review/$reviewId'
+    | '/counterparties/'
     | '/review/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/counterparties'
     | '/dashboard'
     | '/documents'
     | '/evals'
     | '/login'
     | '/settings'
+    | '/counterparties/$counterpartyId'
+    | '/counterparties/new'
     | '/review/$reviewId'
+    | '/counterparties'
     | '/review'
   id:
     | '__root__'
     | '/'
-    | '/counterparties'
     | '/dashboard'
     | '/documents'
     | '/evals'
     | '/login'
     | '/settings'
+    | '/counterparties/$counterpartyId'
+    | '/counterparties/new'
     | '/review/$reviewId'
+    | '/counterparties/'
     | '/review/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  CounterpartiesRoute: typeof CounterpartiesRoute
   DashboardRoute: typeof DashboardRoute
   DocumentsRoute: typeof DocumentsRoute
   EvalsRoute: typeof EvalsRoute
   LoginRoute: typeof LoginRoute
   SettingsRoute: typeof SettingsRoute
+  CounterpartiesCounterpartyIdRoute: typeof CounterpartiesCounterpartyIdRoute
+  CounterpartiesNewRoute: typeof CounterpartiesNewRoute
   ReviewReviewIdRoute: typeof ReviewReviewIdRoute
+  CounterpartiesIndexRoute: typeof CounterpartiesIndexRoute
   ReviewIndexRoute: typeof ReviewIndexRoute
 }
 
@@ -154,13 +181,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/counterparties': {
-      id: '/counterparties'
-      path: '/counterparties'
-      fullPath: '/counterparties'
-      preLoaderRoute: typeof CounterpartiesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -198,6 +218,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/counterparties/': {
+      id: '/counterparties/'
+      path: '/counterparties'
+      fullPath: '/counterparties/'
+      preLoaderRoute: typeof CounterpartiesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/counterparties/$counterpartyId': {
+      id: '/counterparties/$counterpartyId'
+      path: '/counterparties/$counterpartyId'
+      fullPath: '/counterparties/$counterpartyId'
+      preLoaderRoute: typeof CounterpartiesCounterpartyIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/counterparties/new': {
+      id: '/counterparties/new'
+      path: '/counterparties/new'
+      fullPath: '/counterparties/new'
+      preLoaderRoute: typeof CounterpartiesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/review/': {
       id: '/review/'
       path: '/review'
@@ -217,13 +258,15 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  CounterpartiesRoute: CounterpartiesRoute,
   DashboardRoute: DashboardRoute,
   DocumentsRoute: DocumentsRoute,
   EvalsRoute: EvalsRoute,
   LoginRoute: LoginRoute,
   SettingsRoute: SettingsRoute,
+  CounterpartiesCounterpartyIdRoute: CounterpartiesCounterpartyIdRoute,
+  CounterpartiesNewRoute: CounterpartiesNewRoute,
   ReviewReviewIdRoute: ReviewReviewIdRoute,
+  CounterpartiesIndexRoute: CounterpartiesIndexRoute,
   ReviewIndexRoute: ReviewIndexRoute,
 }
 export const routeTree = rootRouteImport
