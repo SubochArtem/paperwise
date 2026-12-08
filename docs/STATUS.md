@@ -4,7 +4,7 @@
 
 - Milestone: **M7 — Evals & analytics**
 - Branch: none
-- Next step: Synthetic invoice generator.
+- Next step: Eval CLI + results stored in DB.
 
 ## Milestones
 
@@ -55,7 +55,7 @@ Each milestone ends with a user review checkpoint.
 - Mailbox polling (IMAP) deferred to M8 (user decision)
 
 ### M7 — Evals & analytics
-- [ ] Synthetic invoice generator (Jinja2, WeasyPrint, Faker, Augraphy)
+- [x] Synthetic invoice generator (Jinja2, WeasyPrint, Faker, Augraphy)
 - [ ] Eval CLI + results stored in DB
 - [ ] Analytics projection + dashboard
 - [ ] Frontend: Dashboard, Evals screens
@@ -128,6 +128,7 @@ Each milestone ends with a user review checkpoint.
 
 - Telegram (details in ARCHITECTURE "Telegram"; user decisions): chats are linked to Paperwise users by a one-time deep link from `/settings`; review required / extraction failed / export failed go to all linked users, approved / rejected only to the sender of a Telegram document (as a reply). New module `notifications` (schema `notifications`), new process `python -m app.bot` (aiogram 3, long polling); messages are sent by the worker through `TelegramSender`. `TELEGRAM_BOT_USERNAME` may include `@`.
 - IMAP intake deferred until after MVP (user decision); planned design is in the M8 item.
+- Evals live in a separate uv project `src/evals` (Augraphy pulls opencv, scikit-learn, numba: ~800 MB). Generator details in ARCHITECTURE "Evals"; ground truth = printed values only.
 - Document page `/documents/$id` (user decision: duplicates link here): file preview, history, review link (`GET /api/documents/{id}/review`), export jobs. The documents table and upload results link to it.
 
 ## Known issues / environment
