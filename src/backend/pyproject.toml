@@ -10,6 +10,7 @@ dependencies = [
     "arq>=0.28.0",
     "asyncpg>=0.32.0",
     "fastapi>=0.165.2",
+    "google-auth[requests]>=2.63.3",
     "httpx2>=2.18.1",
     "openai>=3.66.0",
     "openpyxl>=3.1.5",
@@ -57,8 +58,8 @@ ignore = ["PLR0913", "RUF001"]
 strict = true
 python_version = "3.14"
 plugins = ["pydantic.mypy"]
-# PyMuPDF is only partially annotated.
-untyped_calls_exclude = ["pymupdf"]
+# PyMuPDF and google-auth's service account constructors are only partially annotated.
+untyped_calls_exclude = ["pymupdf", "google.oauth2.service_account"]
 
 [tool.importlinter]
 root_package = "app"

@@ -4,13 +4,14 @@
  * Paperwise
  * OpenAPI spec version: 0.1.0
  */
+import type { GoogleSheetsConfigOut } from './googleSheetsConfigOut';
 import type { WebhookConfigOut } from './webhookConfigOut';
 
 export interface ExportTargetOut {
   id: string;
   name: string;
   enabled: boolean;
-  config: WebhookConfigOut;
+  config: WebhookConfigOut | GoogleSheetsConfigOut;
   created_at: string;
   updated_at: string;
 }

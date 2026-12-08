@@ -1159,6 +1159,41 @@
         }
       }
     },
+    "/api/export-targets/google-sheets-account": {
+      "get": {
+        "tags": [
+          "export"
+        ],
+        "summary": "Get Google Sheets Account",
+        "description": "The service account that spreadsheets must be shared with (as Editor).",
+        "operationId": "get_google_sheets_account",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleSheetsAccount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/export-targets/{target_id}": {
       "put": {
         "tags": [
@@ -2207,7 +2242,22 @@
             "default": true
           },
           "config": {
-            "$ref": "#/components/schemas/WebhookConfigIn"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WebhookConfigIn"
+              },
+              {
+                "$ref": "#/components/schemas/GoogleSheetsConfigIn"
+              }
+            ],
+            "title": "Config",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "google_sheets": "#/components/schemas/GoogleSheetsConfigIn",
+                "webhook": "#/components/schemas/WebhookConfigIn"
+              }
+            }
           }
         },
         "type": "object",
@@ -2233,7 +2283,22 @@
             "title": "Enabled"
           },
           "config": {
-            "$ref": "#/components/schemas/WebhookConfigOut"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WebhookConfigOut"
+              },
+              {
+                "$ref": "#/components/schemas/GoogleSheetsConfigOut"
+              }
+            ],
+            "title": "Config",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "google_sheets": "#/components/schemas/GoogleSheetsConfigOut",
+                "webhook": "#/components/schemas/WebhookConfigOut"
+              }
+            }
           },
           "created_at": {
             "type": "string",
@@ -2410,6 +2475,102 @@
           "created_at"
         ],
         "title": "ExtractionOut"
+      },
+      "GoogleSheetsAccount": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "GoogleSheetsAccount"
+      },
+      "GoogleSheetsConfigIn": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "google_sheets",
+            "title": "Kind"
+          },
+          "spreadsheet_id": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Spreadsheet Id"
+          },
+          "invoices_sheet": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Invoices Sheet",
+            "default": "Invoices"
+          },
+          "lines_sheet": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lines Sheet"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "spreadsheet_id"
+        ],
+        "title": "GoogleSheetsConfigIn"
+      },
+      "GoogleSheetsConfigOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "google_sheets",
+            "title": "Kind"
+          },
+          "spreadsheet_id": {
+            "type": "string",
+            "title": "Spreadsheet Id"
+          },
+          "invoices_sheet": {
+            "type": "string",
+            "title": "Invoices Sheet"
+          },
+          "lines_sheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lines Sheet"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "spreadsheet_id",
+          "invoices_sheet",
+          "lines_sheet"
+        ],
+        "title": "GoogleSheetsConfigOut"
       },
       "HTTPValidationError": {
         "properties": {
@@ -3592,8 +3753,7 @@
           "kind": {
             "type": "string",
             "const": "webhook",
-            "title": "Kind",
-            "default": "webhook"
+            "title": "Kind"
           },
           "url": {
             "type": "string",
@@ -3617,6 +3777,7 @@
         },
         "type": "object",
         "required": [
+          "kind",
           "url"
         ],
         "title": "WebhookConfigIn"
@@ -3626,8 +3787,7 @@
           "kind": {
             "type": "string",
             "const": "webhook",
-            "title": "Kind",
-            "default": "webhook"
+            "title": "Kind"
           },
           "url": {
             "type": "string",
@@ -3640,6 +3800,7 @@
         },
         "type": "object",
         "required": [
+          "kind",
           "url",
           "has_secret"
         ],

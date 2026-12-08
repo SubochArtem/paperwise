@@ -17,6 +17,7 @@ USER_AGENT = "Paperwise-Webhook/1"
 
 class TargetKind(StrEnum):
     WEBHOOK = "webhook"
+    GOOGLE_SHEETS = "google_sheets"
 
 
 class JobStatus(StrEnum):

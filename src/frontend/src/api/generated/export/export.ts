@@ -29,6 +29,7 @@ import type {
   ExportJobOut,
   ExportTargetIn,
   ExportTargetOut,
+  GoogleSheetsAccount,
   HTTPValidationError,
   ListExportsParams
 } from '../model';
@@ -294,7 +295,144 @@ export const useCreateExportTarget = <TError = void | HTTPValidationError,
       > => {
       return useMutation(getCreateExportTargetMutationOptions(options), queryClient);
     }
-    export type updateExportTargetResponse200 = {
+    export type getGoogleSheetsAccountResponse200 = {
+  data: GoogleSheetsAccount
+  status: 200
+}
+
+export type getGoogleSheetsAccountResponse401 = {
+  data: void
+  status: 401
+}
+
+export type getGoogleSheetsAccountResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type getGoogleSheetsAccountResponseSuccess = (getGoogleSheetsAccountResponse200) & {
+  headers: Headers;
+};
+export type getGoogleSheetsAccountResponseError = (getGoogleSheetsAccountResponse401 | getGoogleSheetsAccountResponse422) & {
+  headers: Headers;
+};
+
+export type getGoogleSheetsAccountResponse = (getGoogleSheetsAccountResponseSuccess | getGoogleSheetsAccountResponseError)
+
+export const getGetGoogleSheetsAccountUrl = () => {
+
+
+
+
+  return `/api/export-targets/google-sheets-account`
+}
+
+/**
+ * The service account that spreadsheets must be shared with (as Editor).
+ * @summary Get Google Sheets Account
+ */
+export const getGoogleSheetsAccount = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getGoogleSheetsAccountResponse> => {
+
+  return apiFetch<getGoogleSheetsAccountResponse>(getGetGoogleSheetsAccountUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetGoogleSheetsAccountQueryKey = () => {
+    return [
+    `/api/export-targets/google-sheets-account`
+    ] as const;
+    }
+
+
+export const getGetGoogleSheetsAccountQueryOptions = <TData = Awaited<ReturnType<typeof getGoogleSheetsAccount>>, TError = void | HTTPValidationError>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGoogleSheetsAccount>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetGoogleSheetsAccountQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGoogleSheetsAccount>>> = ({ signal }) => getGoogleSheetsAccount({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGoogleSheetsAccount>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetGoogleSheetsAccountQueryResult = NonNullable<Awaited<ReturnType<typeof getGoogleSheetsAccount>>>
+export type GetGoogleSheetsAccountQueryError = void | HTTPValidationError
+
+
+/**
+ * The service account that spreadsheets must be shared with (as Editor).
+ * @summary Get Google Sheets Account
+ */
+export function useGetGoogleSheetsAccount<TData = Awaited<ReturnType<typeof getGoogleSheetsAccount>>, TError = void | HTTPValidationError>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGoogleSheetsAccount>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGoogleSheetsAccount>>,
+          TError,
+          Awaited<ReturnType<typeof getGoogleSheetsAccount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The service account that spreadsheets must be shared with (as Editor).
+ * @summary Get Google Sheets Account
+ */
+export function useGetGoogleSheetsAccount<TData = Awaited<ReturnType<typeof getGoogleSheetsAccount>>, TError = void | HTTPValidationError>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGoogleSheetsAccount>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGoogleSheetsAccount>>,
+          TError,
+          Awaited<ReturnType<typeof getGoogleSheetsAccount>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The service account that spreadsheets must be shared with (as Editor).
+ * @summary Get Google Sheets Account
+ */
+export function useGetGoogleSheetsAccount<TData = Awaited<ReturnType<typeof getGoogleSheetsAccount>>, TError = void | HTTPValidationError>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGoogleSheetsAccount>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The service account that spreadsheets must be shared with (as Editor).
+ * @summary Get Google Sheets Account
+ */
+export function useGetGoogleSheetsAccount<TData = Awaited<ReturnType<typeof getGoogleSheetsAccount>>, TError = void | HTTPValidationError>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGoogleSheetsAccount>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetGoogleSheetsAccountQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type updateExportTargetResponse200 = {
   data: ExportTargetOut
   status: 200
 }

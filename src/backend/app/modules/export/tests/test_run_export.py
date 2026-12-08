@@ -8,12 +8,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.export.domain import JobStatus, sign
 from app.modules.export.events import ExportCompleted, ExportFailed, ExportRequested
 from app.modules.export.features.queue_exports import queue_exports
-from app.modules.export.features.run_export import RetryableResponseError, RunExport
+from app.modules.export.features.run_export import (
+    SHEETS_NOT_CONFIGURED,
+    RetryableResponseError,
+    RunExport,
+)
 from app.modules.export.models import ExportJob
-from app.modules.export.tests.factories import add_approved_document, add_job, add_target
-from app.modules.export.tests.fakes import FakeWebhookClient
+from app.modules.export.tests.factories import (
+    add_approved_document,
+    add_counterparty,
+    add_job,
+    add_sheets_target,
+    add_target,
+)
+from app.modules.export.tests.fakes import FakeSheetsClient, FakeWebhookClient
 from app.modules.review.events import DocumentApproved
 from app.shared.events import Event
+from app.shared.google_sheets import SheetsApiError
 from app.shared.outbox import OutboxMessage
 from app.shared.webhook import WebhookError
 
@@ -206,3 +217,88 @@ async def test_finished_job_is_not_delivered_again(
     await session.flush()
     assert job.status == status
     assert await published(session, ExportFailed) == []
+
+
+@pytest.fixture
+def sheets() -> FakeSheetsClient:
+    return FakeSheetsClient()
+
+
+async def test_appends_to_google_sheets(
+    session: AsyncSession, webhook: FakeWebhookClient, sheets: FakeSheetsClient
+) -> None:
+    counterparty_id = await add_counterparty(session, "ООО Ромашка")
+    document_id = await add_approved_document(
+        session, filename="счёт.pdf", counterparty_id=counterparty_id
+    )
+    job = await add_job(session, document_id, await add_sheets_target(session))
+
+    await RunExport(webhook, sheets)(session, requested(job))
+
+    _, row = sheets.sheets["Invoices"]
+    assert row[:2] == [str(document_id), "счёт.pdf"]
+    assert (row[4], row[10], row[15]) == ("INV-7", "ООО Ромашка", 1200.5)
+    assert webhook.requests == []
+    await session.flush()
+    assert (job.status, job.response_status, job.response) == (
+        JobStatus.SUCCEEDED,
+        200,
+        "Invoices: 1 row(s) appended",
+    )
+    [completed] = await published(session, ExportCompleted)
+    assert completed.document_id == document_id
+
+
+async def test_sheets_access_error_fails_with_a_hint(
+    session: AsyncSession, webhook: FakeWebhookClient, sheets: FakeSheetsClient
+) -> None:
+    job = await add_job(
+        session, await add_approved_document(session), await add_sheets_target(session)
+    )
+    sheets.errors.append(SheetsApiError(403, "The caller does not have permission"))
+
+    await RunExport(webhook, sheets)(session, requested(job))
+
+    await session.flush()
+    assert (job.status, job.response_status) == (JobStatus.FAILED, 403)
+    assert job.error == (
+        "HTTP 403: The caller does not have permission. "
+        f"Share the spreadsheet with {sheets.service_account_email} as Editor"
+    )
+    [failed] = await published(session, ExportFailed)
+    assert failed.job_id == job.id
+
+
+async def test_transient_sheets_error_is_retried(
+    session: AsyncSession, webhook: FakeWebhookClient, sheets: FakeSheetsClient
+) -> None:
+    job = await add_job(
+        session, await add_approved_document(session), await add_sheets_target(session)
+    )
+    run = RunExport(webhook, sheets)
+    sheets.errors.append(SheetsApiError(429, "Quota exceeded"))
+
+    with pytest.raises(SheetsApiError) as error:
+        await run(session, requested(job))
+    assert job.status == JobStatus.PENDING
+
+    await run.give_up(session, requested(job), error.value)
+    await session.flush()
+    assert (job.status, job.response_status, job.error) == (
+        JobStatus.FAILED,
+        429,
+        "HTTP 429: Quota exceeded",
+    )
+
+
+async def test_sheets_target_without_service_account_fails(
+    session: AsyncSession, webhook: FakeWebhookClient
+) -> None:
+    job = await add_job(
+        session, await add_approved_document(session), await add_sheets_target(session)
+    )
+
+    await RunExport(webhook)(session, requested(job))
+
+    await session.flush()
+    assert (job.status, job.error) == (JobStatus.FAILED, SHEETS_NOT_CONFIGURED)

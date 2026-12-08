@@ -283,9 +283,16 @@ export const en = {
       disabled: 'Disabled',
       signed: 'Requests are signed (HMAC-SHA256)',
       unsigned: 'Requests are not signed',
-      kinds: { webhook: 'Webhook' },
+      kinds: { webhook: 'Webhook', google_sheets: 'Google Sheets' },
       fields: {
         name: 'Name',
+        kind: 'Type',
+        spreadsheet: 'Spreadsheet',
+        spreadsheetHint: 'Paste the spreadsheet link or its id.',
+        invoicesSheet: 'Invoices sheet',
+        invoicesSheetHint: 'One row per invoice. Created if missing.',
+        linesSheet: 'Line items sheet',
+        linesSheetHint: 'Optional. Leave blank to skip line items.',
         url: 'Webhook URL',
         urlHint: 'Receives a POST with the approved invoice as JSON.',
         secret: 'Signing secret',
@@ -293,6 +300,14 @@ export const en = {
         secretKeepHint: 'A secret is set. Leave blank to keep it, or type a new one.',
         removeSecret: 'Remove the secret',
         enabled: 'Enabled',
+      },
+      sheets: {
+        shareWith: 'Share the spreadsheet with this account as Editor:',
+        notConfigured:
+          'Google Sheets is not configured on the server: set GOOGLE_SERVICE_ACCOUNT_FILE.',
+        open: 'Open spreadsheet',
+        invoicesOnly: 'Sheet "{{invoices}}"',
+        withLines: 'Sheets "{{invoices}}" and "{{lines}}"',
       },
       actions: {
         create: 'Create',
@@ -309,6 +324,7 @@ export const en = {
       },
       errors: {
         invalid: 'Check the URL: it must start with http:// or https://.',
+        invalidSheets: 'Check the spreadsheet link and use different names for the two sheets.',
         failed: 'Could not save. Try again.',
         delete: {
           hasJobs: 'This target already has exports and cannot be deleted. Disable it instead.',

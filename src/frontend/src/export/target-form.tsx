@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useGetGoogleSheetsAccount } from '@/api/generated/export/export'
 import type { ExportTargetIn, ExportTargetOut } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
+  DEFAULT_INVOICES_SHEET,
   initialValues,
+  isComplete,
+  targetKinds,
   toExportTargetIn,
   type SaveError,
   type TargetFormValues,
@@ -32,7 +36,7 @@ export function TargetForm({
   const { t } = useTranslation()
   const [values, setValues] = useState(() => initialValues(initial))
   const idPrefix = `target-${initial?.id ?? 'new'}`
-  const hasSecret = initial?.config.has_secret ?? false
+  const hasSecret = initial?.config.kind === 'webhook' && initial.config.has_secret
   const set = <K extends keyof TargetFormValues>(key: K, value: TargetFormValues[K]) => {
     setValues((prev) => ({ ...prev, [key]: value }))
     onChange()
@@ -58,53 +62,85 @@ export function TargetForm({
           }}
         />
       </Field>
-      <Field
-        id={`${idPrefix}-url`}
-        label={t('export.targets.fields.url')}
-        hint={t('export.targets.fields.urlHint')}
-      >
-        <Input
-          id={`${idPrefix}-url`}
-          type="url"
-          required
-          maxLength={2000}
-          placeholder="https://"
-          value={values.url}
-          aria-invalid={error === 'invalid' || undefined}
-          onChange={(event) => {
-            set('url', event.target.value)
-          }}
-        />
-      </Field>
-      <Field
-        id={`${idPrefix}-secret`}
-        label={t('export.targets.fields.secret')}
-        hint={
-          hasSecret
-            ? t('export.targets.fields.secretKeepHint')
-            : t('export.targets.fields.secretHint')
-        }
-      >
-        <Input
-          id={`${idPrefix}-secret`}
-          type="password"
-          autoComplete="off"
-          maxLength={200}
-          value={values.secret}
-          disabled={values.removeSecret}
-          onChange={(event) => {
-            set('secret', event.target.value)
-          }}
-        />
-      </Field>
-      {hasSecret && (
-        <Checkbox
-          id={`${idPrefix}-remove-secret`}
-          label={t('export.targets.fields.removeSecret')}
-          checked={values.removeSecret}
-          onChange={(checked) => {
-            set('removeSecret', checked)
-          }}
+      {!initial && (
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1.5 text-sm font-medium">{t('export.targets.fields.kind')}</legend>
+          <div className="flex flex-wrap gap-4">
+            {targetKinds.map((kind) => (
+              <label key={kind} className="flex items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name={`${idPrefix}-kind`}
+                  className="size-4 accent-primary"
+                  checked={values.kind === kind}
+                  onChange={() => {
+                    set('kind', kind)
+                  }}
+                />
+                {t(`export.targets.kinds.${kind}`)}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {values.kind === 'webhook' ? (
+        <>
+          <Field
+            id={`${idPrefix}-url`}
+            label={t('export.targets.fields.url')}
+            hint={t('export.targets.fields.urlHint')}
+          >
+            <Input
+              id={`${idPrefix}-url`}
+              type="url"
+              required
+              maxLength={2000}
+              placeholder="https://"
+              value={values.url}
+              aria-invalid={error === 'invalid' || undefined}
+              onChange={(event) => {
+                set('url', event.target.value)
+              }}
+            />
+          </Field>
+          <Field
+            id={`${idPrefix}-secret`}
+            label={t('export.targets.fields.secret')}
+            hint={
+              hasSecret
+                ? t('export.targets.fields.secretKeepHint')
+                : t('export.targets.fields.secretHint')
+            }
+          >
+            <Input
+              id={`${idPrefix}-secret`}
+              type="password"
+              autoComplete="off"
+              maxLength={200}
+              value={values.secret}
+              disabled={values.removeSecret}
+              onChange={(event) => {
+                set('secret', event.target.value)
+              }}
+            />
+          </Field>
+          {hasSecret && (
+            <Checkbox
+              id={`${idPrefix}-remove-secret`}
+              label={t('export.targets.fields.removeSecret')}
+              checked={values.removeSecret}
+              onChange={(checked) => {
+                set('removeSecret', checked)
+              }}
+            />
+          )}
+        </>
+      ) : (
+        <SheetsFields
+          idPrefix={idPrefix}
+          values={values}
+          invalid={error === 'invalid'}
+          onChange={set}
         />
       )}
       <Checkbox
@@ -117,11 +153,15 @@ export function TargetForm({
       />
       {error && (
         <p role="alert" className="text-sm text-destructive">
-          {t(`export.targets.errors.${error}`)}
+          {t(
+            error === 'invalid' && values.kind === 'google_sheets'
+              ? 'export.targets.errors.invalidSheets'
+              : `export.targets.errors.${error}`,
+          )}
         </p>
       )}
       <div className="flex items-center gap-2">
-        <Button type="submit" disabled={busy || !values.name.trim() || !values.url.trim()}>
+        <Button type="submit" disabled={busy || !isComplete(values)}>
           {submitLabel}
         </Button>
         <Button type="button" variant="ghost" onClick={onCancel}>
@@ -129,6 +169,89 @@ export function TargetForm({
         </Button>
       </div>
     </form>
+  )
+}
+
+function SheetsFields({
+  idPrefix,
+  values,
+  invalid,
+  onChange,
+}: {
+  idPrefix: string
+  values: TargetFormValues
+  invalid: boolean
+  onChange: <K extends keyof TargetFormValues>(key: K, value: TargetFormValues[K]) => void
+}) {
+  const { t } = useTranslation()
+  const account = useGetGoogleSheetsAccount()
+  const email = account.data?.status === 200 ? account.data.data.email : undefined
+
+  return (
+    <>
+      {email === null ? (
+        <p role="alert" className="text-sm text-destructive">
+          {t('export.targets.sheets.notConfigured')}
+        </p>
+      ) : (
+        email && (
+          <p className="rounded-md bg-muted p-3 text-sm">
+            {t('export.targets.sheets.shareWith')}{' '}
+            <code className="font-mono break-all select-all">{email}</code>
+          </p>
+        )
+      )}
+      <Field
+        id={`${idPrefix}-spreadsheet`}
+        label={t('export.targets.fields.spreadsheet')}
+        hint={t('export.targets.fields.spreadsheetHint')}
+      >
+        <Input
+          id={`${idPrefix}-spreadsheet`}
+          required
+          maxLength={2000}
+          placeholder="https://docs.google.com/spreadsheets/d/…"
+          value={values.spreadsheet}
+          aria-invalid={invalid || undefined}
+          onChange={(event) => {
+            onChange('spreadsheet', event.target.value)
+          }}
+        />
+      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          id={`${idPrefix}-invoices-sheet`}
+          label={t('export.targets.fields.invoicesSheet')}
+          hint={t('export.targets.fields.invoicesSheetHint')}
+        >
+          <Input
+            id={`${idPrefix}-invoices-sheet`}
+            required
+            maxLength={100}
+            placeholder={DEFAULT_INVOICES_SHEET}
+            value={values.invoicesSheet}
+            onChange={(event) => {
+              onChange('invoicesSheet', event.target.value)
+            }}
+          />
+        </Field>
+        <Field
+          id={`${idPrefix}-lines-sheet`}
+          label={t('export.targets.fields.linesSheet')}
+          hint={t('export.targets.fields.linesSheetHint')}
+        >
+          <Input
+            id={`${idPrefix}-lines-sheet`}
+            maxLength={100}
+            placeholder="Lines"
+            value={values.linesSheet}
+            onChange={(event) => {
+              onChange('linesSheet', event.target.value)
+            }}
+          />
+        </Field>
+      </div>
+    </>
   )
 }
 

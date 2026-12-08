@@ -4,6 +4,7 @@
  * Paperwise
  * OpenAPI spec version: 0.1.0
  */
+import type { GoogleSheetsConfigIn } from './googleSheetsConfigIn';
 import type { WebhookConfigIn } from './webhookConfigIn';
 
 export interface ExportTargetIn {
@@ -13,5 +14,5 @@ export interface ExportTargetIn {
      */
   name: string;
   enabled?: boolean;
-  config: WebhookConfigIn;
+  config: WebhookConfigIn | GoogleSheetsConfigIn;
 }

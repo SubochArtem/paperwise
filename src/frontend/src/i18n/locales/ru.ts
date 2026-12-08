@@ -297,9 +297,16 @@ export const ru: Translation = {
       disabled: 'Выключен',
       signed: 'Запросы подписываются (HMAC-SHA256)',
       unsigned: 'Запросы не подписываются',
-      kinds: { webhook: 'Вебхук' },
+      kinds: { webhook: 'Вебхук', google_sheets: 'Google Таблицы' },
       fields: {
         name: 'Название',
+        kind: 'Тип',
+        spreadsheet: 'Таблица',
+        spreadsheetHint: 'Вставьте ссылку на таблицу или её идентификатор.',
+        invoicesSheet: 'Лист со счетами',
+        invoicesSheetHint: 'Одна строка на счёт. Создаётся, если его нет.',
+        linesSheet: 'Лист с позициями',
+        linesSheetHint: 'Необязательно. Оставьте пустым, чтобы не выгружать позиции.',
         url: 'URL вебхука',
         urlHint: 'Получает POST с одобренным счётом в JSON.',
         secret: 'Секрет для подписи',
@@ -308,6 +315,14 @@ export const ru: Translation = {
           'Секрет задан. Оставьте поле пустым, чтобы сохранить его, или введите новый.',
         removeSecret: 'Удалить секрет',
         enabled: 'Включён',
+      },
+      sheets: {
+        shareWith: 'Откройте доступ к таблице этому аккаунту с правами редактора:',
+        notConfigured:
+          'Google Таблицы не настроены на сервере: задайте GOOGLE_SERVICE_ACCOUNT_FILE.',
+        open: 'Открыть таблицу',
+        invoicesOnly: 'Лист «{{invoices}}»',
+        withLines: 'Листы «{{invoices}}» и «{{lines}}»',
       },
       actions: {
         create: 'Создать',
@@ -324,6 +339,7 @@ export const ru: Translation = {
       },
       errors: {
         invalid: 'Проверьте URL: он должен начинаться с http:// или https://.',
+        invalidSheets: 'Проверьте ссылку на таблицу; листы должны называться по-разному.',
         failed: 'Не удалось сохранить. Попробуйте ещё раз.',
         delete: {
           hasJobs: 'В этого получателя уже были выгрузки, удалить его нельзя. Выключите его.',

@@ -7,13 +7,16 @@ import { renderApp } from '@/test/render'
 
 const TARGET_ID = '00000000-0000-0000-0000-0000000000e1'
 const JOB_ID = '00000000-0000-0000-0000-0000000000f1'
+const HOOK_URL = 'https://erp.example.com/hook'
+const SPREADSHEET_ID = '1O39q-pTf5B1V_PpIRw96kodz6MA17-XzON5QgX5qWyc'
+const SA_EMAIL = 'paperwise@project.iam.gserviceaccount.com'
 
 function makeTarget(overrides: Partial<ExportTargetOut> = {}): ExportTargetOut {
   return {
     id: TARGET_ID,
     name: 'ERP',
     enabled: true,
-    config: { kind: 'webhook', url: 'https://erp.example.com/hook', has_secret: false },
+    config: { kind: 'webhook', url: HOOK_URL, has_secret: false },
     created_at: '2026-12-01T00:00:00Z',
     updated_at: '2026-12-01T00:00:00Z',
     ...overrides,
@@ -55,7 +58,10 @@ describe('Export targets settings', () => {
         const body = bodyOf(init) as ExportTargetIn
         sent.push(body)
         targets.push(
-          makeTarget({ name: body.name, config: { ...makeTarget().config, has_secret: true } }),
+          makeTarget({
+            name: body.name,
+            config: { kind: 'webhook', url: HOOK_URL, has_secret: true },
+          }),
         )
         return Response.json(targets[0], { status: 201 })
       }
@@ -105,7 +111,7 @@ describe('Export targets settings', () => {
     expect(await screen.findByRole('button', { name: 'Enable' })).toBeInTheDocument()
     expect(screen.getByText('Disabled')).toBeInTheDocument()
     expect(updates).toEqual([
-      { name: 'ERP', enabled: false, config: { kind: 'webhook', url: target.config.url } },
+      { name: 'ERP', enabled: false, config: { kind: 'webhook', url: HOOK_URL } },
     ])
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
@@ -114,7 +120,7 @@ describe('Export targets settings', () => {
 
   it('keeps the stored secret unless a new one is typed', async () => {
     const updates: ExportTargetIn[] = []
-    const target = makeTarget({ config: { ...makeTarget().config, has_secret: true } })
+    const target = makeTarget({ config: { kind: 'webhook', url: HOOK_URL, has_secret: true } })
     stubApi((url, init) => {
       if (url.pathname === '/api/export-targets') return Response.json([target])
       if (url.pathname === `/api/export-targets/${TARGET_ID}` && init.method === 'PUT') {
@@ -138,8 +144,81 @@ describe('Export targets settings', () => {
     expect(updates[0]).toEqual({
       name: 'ERP prod',
       enabled: true,
-      config: { kind: 'webhook', url: target.config.url },
+      config: { kind: 'webhook', url: HOOK_URL },
     })
+  })
+  it('creates a Google Sheets target from a spreadsheet link', async () => {
+    const sent: ExportTargetIn[] = []
+    const targets: ExportTargetOut[] = []
+    stubApi((url, init) => {
+      if (url.pathname === '/api/export-targets/google-sheets-account') {
+        return Response.json({ email: SA_EMAIL })
+      }
+      if (url.pathname !== '/api/export-targets') return undefined
+      if (init.method === 'POST') {
+        sent.push(bodyOf(init) as ExportTargetIn)
+        targets.push(
+          makeTarget({
+            name: 'Accounting',
+            config: {
+              kind: 'google_sheets',
+              spreadsheet_id: SPREADSHEET_ID,
+              invoices_sheet: 'Invoices',
+              lines_sheet: 'Lines',
+            },
+          }),
+        )
+        return Response.json(targets[0], { status: 201 })
+      }
+      return Response.json(targets)
+    })
+    renderApp('/settings')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add target' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Google Sheets' }))
+    expect(screen.queryByLabelText('Webhook URL')).not.toBeInTheDocument()
+    expect(await screen.findByText(SA_EMAIL)).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Name'), 'Accounting')
+    await userEvent.type(
+      screen.getByLabelText('Spreadsheet'),
+      `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/edit`,
+    )
+    await userEvent.type(screen.getByLabelText('Line items sheet'), 'Lines')
+    await userEvent.click(screen.getByRole('button', { name: 'Create' }))
+
+    expect(await screen.findByText('Sheets "Invoices" and "Lines"')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open spreadsheet' })).toHaveAttribute(
+      'href',
+      `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/edit`,
+    )
+    expect(sent).toEqual([
+      {
+        name: 'Accounting',
+        enabled: true,
+        config: {
+          kind: 'google_sheets',
+          spreadsheet_id: `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/edit`,
+          invoices_sheet: 'Invoices',
+          lines_sheet: 'Lines',
+        },
+      },
+    ])
+  })
+
+  it('warns when Google Sheets is not configured on the server', async () => {
+    stubApi((url) => {
+      if (url.pathname === '/api/export-targets/google-sheets-account') {
+        return Response.json({ email: null })
+      }
+      if (url.pathname === '/api/export-targets') return Response.json([])
+      return undefined
+    })
+    renderApp('/settings')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add target' }))
+    await userEvent.click(screen.getByRole('radio', { name: 'Google Sheets' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('GOOGLE_SERVICE_ACCOUNT_FILE')
   })
 })
 

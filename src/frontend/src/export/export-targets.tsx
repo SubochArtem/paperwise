@@ -12,7 +12,7 @@ import {
 import type { ExportTargetOut } from '@/api/generated/model'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { deleteErrorOf, saveErrorOf, withEnabled } from '@/export/form'
+import { deleteErrorOf, saveErrorOf, spreadsheetUrl, withEnabled } from '@/export/form'
 import { TargetForm } from '@/export/target-form'
 
 export function ExportTargets() {
@@ -157,14 +157,9 @@ function TargetRow({ target, onEdit }: { target: ExportTargetOut; onEdit: () => 
             <Badge variant={target.enabled ? 'secondary' : 'outline'}>
               {target.enabled ? t('export.targets.enabled') : t('export.targets.disabled')}
             </Badge>
-            <Badge variant="outline">{t('export.targets.kinds.webhook')}</Badge>
+            <Badge variant="outline">{t(`export.targets.kinds.${target.config.kind}`)}</Badge>
           </div>
-          <span className="truncate text-sm text-muted-foreground" title={target.config.url}>
-            {target.config.url}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            {target.config.has_secret ? t('export.targets.signed') : t('export.targets.unsigned')}
-          </span>
+          <TargetDetails config={target.config} />
         </div>
         <div className="flex gap-2">
           <Button
@@ -211,5 +206,41 @@ function TargetRow({ target, onEdit }: { target: ExportTargetOut; onEdit: () => 
         </p>
       )}
     </li>
+  )
+}
+
+function TargetDetails({ config }: { config: ExportTargetOut['config'] }) {
+  const { t } = useTranslation()
+  if (config.kind === 'webhook') {
+    return (
+      <>
+        <span className="truncate text-sm text-muted-foreground" title={config.url}>
+          {config.url}
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {config.has_secret ? t('export.targets.signed') : t('export.targets.unsigned')}
+        </span>
+      </>
+    )
+  }
+  return (
+    <>
+      <a
+        href={spreadsheetUrl(config.spreadsheet_id)}
+        target="_blank"
+        rel="noreferrer"
+        className="truncate text-sm text-muted-foreground underline-offset-4 hover:underline"
+      >
+        {t('export.targets.sheets.open')}
+      </a>
+      <span className="text-xs text-muted-foreground">
+        {config.lines_sheet
+          ? t('export.targets.sheets.withLines', {
+              invoices: config.invoices_sheet,
+              lines: config.lines_sheet,
+            })
+          : t('export.targets.sheets.invoicesOnly', { invoices: config.invoices_sheet })}
+      </span>
+    </>
   )
 }

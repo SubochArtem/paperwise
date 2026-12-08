@@ -6,7 +6,7 @@
  */
 
 export interface WebhookConfigIn {
-  kind?: 'webhook';
+  kind: 'webhook';
   /**
      * @minLength 1
      * @maxLength 2000

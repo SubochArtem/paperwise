@@ -6,7 +6,7 @@
  */
 
 export interface WebhookConfigOut {
-  kind?: 'webhook';
+  kind: 'webhook';
   url: string;
   has_secret: boolean;
 }
