@@ -12,11 +12,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.counterparties import public
 from app.modules.counterparties.router import router
+from app.modules.identity.public import CurrentUser, Role, current_user
 from app.shared.db import get_session
+
+STAFF = CurrentUser(id=uuid7(), email="staff@example.com", role=Role.REVIEWER)
+DEMO = CurrentUser(id=uuid7(), email="demo@example.com", role=Role.DEMO)
 
 
 @pytest.fixture
-async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
+def viewer() -> list[CurrentUser]:
+    """The user of the next requests; a test may switch it."""
+    return [STAFF]
+
+
+@pytest.fixture
+async def client(session: AsyncSession, viewer: list[CurrentUser]) -> AsyncIterator[AsyncClient]:
     app = FastAPI()
     app.include_router(router, prefix="/api")
 
@@ -24,6 +34,7 @@ async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
         yield session
 
     app.dependency_overrides[get_session] = test_session
+    app.dependency_overrides[current_user] = lambda: viewer[0]
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
 
@@ -102,7 +113,7 @@ async def test_update(client: AsyncClient, session: AsyncSession) -> None:
 
     assert response.status_code == 200
     assert response.json()["aliases"] == ["Chamomile"]
-    found = await public.match(session, "Chamomile Ltd", None)
+    found = await public.match(session, None, "Chamomile Ltd", None)
     assert found is not None
     assert str(found.counterparty_id) == created["id"]
 
@@ -119,14 +130,14 @@ async def test_public_match(client: AsyncClient, session: AsyncSession) -> None:
     romashka = await create(client, name="Ромашка", tax_id="7707083893")
     await create(client, name="Acme")
 
-    by_tax = await public.match(session, "Неизвестно", "7707083893")
-    by_name = await public.match(session, "ACME LLC", "1234567890")
+    by_tax = await public.match(session, None, "Неизвестно", "7707083893")
+    by_name = await public.match(session, None, "ACME LLC", "1234567890")
 
     assert by_tax is not None
     assert (str(by_tax.counterparty_id), by_tax.method) == (romashka["id"], "tax_id")
     assert by_name is not None
     assert (by_name.name, by_name.method, by_name.tax_id_conflict) == ("Acme", "name", False)
-    assert await public.match(session, "Василёк", None) is None
+    assert await public.match(session, None, "Василёк", None) is None
 
 
 # Raw SQL: counterparties may not import the documents or review models.
@@ -209,3 +220,32 @@ async def test_documents_history(client: AsyncClient, session: AsyncSession) -> 
 async def test_documents_history_unknown_counterparty(client: AsyncClient) -> None:
     response = await client.get(f"/api/counterparties/{uuid7()}/documents")
     assert response.status_code == 404
+
+
+async def test_demo_user_has_a_registry_of_their_own(
+    client: AsyncClient, session: AsyncSession, viewer: list[CurrentUser]
+) -> None:
+    org = await create(client, name="Ромашка", tax_id="7707083893")
+    viewer[0] = DEMO
+    own = await create(client, name="Ромашка", tax_id="7707083893")
+
+    listed = (await client.get("/api/counterparties")).json()
+    assert [item["id"] for item in listed["items"]] == [own["id"]]
+    assert (await client.get(f"/api/counterparties/{org['id']}")).status_code == 404
+    assert (await client.delete(f"/api/counterparties/{org['id']}")).status_code == 404
+    conflict = await client.post("/api/counterparties", json={"name": "X", "tax_id": "7707083893"})
+    assert conflict.status_code == 409
+
+    viewer[0] = STAFF
+    staff_listed = (await client.get("/api/counterparties")).json()
+    assert [item["id"] for item in staff_listed["items"]] == [org["id"]]
+    assert (await client.get(f"/api/counterparties/{own['id']}")).status_code == 200
+
+    demo_match = await public.match(session, DEMO.id, "Ромашка", None)
+    org_match = await public.match(session, None, "Ромашка", None)
+    assert demo_match is not None
+    assert org_match is not None
+    assert (str(demo_match.counterparty_id), str(org_match.counterparty_id)) == (
+        own["id"],
+        org["id"],
+    )

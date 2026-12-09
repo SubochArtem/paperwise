@@ -68,7 +68,7 @@ class ExtractDocument:
         data = await self.storage.get(event.file_key)
         find_examples = None
         if self.examples is not None and await supplier_memory_enabled(session, self.settings):
-            find_examples = partial(self.examples, session)
+            find_examples = partial(self.examples, session, event.document_id)
         attempt = await extract_file(self.llm, data, event.mime_type, self.settings, find_examples)
         extraction.prompt_version = attempt.prompt_version
         extraction.page_count = attempt.page_count

@@ -9,7 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.extraction.models import Extraction
 from app.modules.extraction.router import router
+from app.modules.identity.public import CurrentUser, Role, current_user
 from app.shared.db import get_session
+from app.shared.testing import insert_document
+
+STAFF = CurrentUser(id=uuid7(), email="staff@example.com", role=Role.REVIEWER)
 
 
 @pytest.fixture
@@ -21,12 +25,13 @@ async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
         yield session
 
     app.dependency_overrides[get_session] = test_session
+    app.dependency_overrides[current_user] = lambda: STAFF
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
 
 
 async def test_returns_latest_attempt(client: AsyncClient, session: AsyncSession) -> None:
-    document_id = uuid7()
+    document_id = await insert_document(session)
     session.add_all(
         [
             Extraction(
@@ -58,7 +63,7 @@ async def test_returns_latest_attempt(client: AsyncClient, session: AsyncSession
 
 
 async def test_failed_extraction_has_no_invoice(client: AsyncClient, session: AsyncSession) -> None:
-    document_id = uuid7()
+    document_id = await insert_document(session)
     session.add(Extraction(document_id=document_id, attempt=1, prompt_version="v1", error="boom"))
     await session.flush()
 

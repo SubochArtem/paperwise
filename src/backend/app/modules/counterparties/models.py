@@ -13,15 +13,19 @@ class Counterparty(Base):
     __tablename__ = "counterparties"
     __table_args__ = (
         Index(
-            "uq_counterparties_tax_id_key",
+            "uq_counterparties_owner_id_tax_id_key",
+            "owner_id",
             "tax_id_key",
             unique=True,
             postgresql_where=text("tax_id_key IS NOT NULL"),
+            postgresql_nulls_not_distinct=True,
         ),
         {"schema": "counterparties"},
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
+    # Each demo user (identity) has a registry of their own; null is the organization's registry.
+    owner_id: Mapped[UUID | None] = mapped_column(index=True)
     name: Mapped[str] = mapped_column(String(300))
     tax_id: Mapped[str | None] = mapped_column(String(50))
     tax_id_key: Mapped[str | None] = mapped_column(String(50))

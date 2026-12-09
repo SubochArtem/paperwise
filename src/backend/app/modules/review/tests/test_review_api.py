@@ -1,5 +1,6 @@
 import json
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -31,8 +32,8 @@ INVOICE: dict[str, Any] = {
 }
 
 
-@pytest.fixture
-async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
+@asynccontextmanager
+async def client_for(session: AsyncSession, user: CurrentUser) -> AsyncIterator[AsyncClient]:
     app = FastAPI()
     app.include_router(router, prefix="/api")
 
@@ -40,24 +41,36 @@ async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
         yield session
 
     app.dependency_overrides[get_session] = test_session
-    app.dependency_overrides[current_user] = lambda: REVIEWER
+    app.dependency_overrides[current_user] = lambda: user
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        yield client
+
+
+@pytest.fixture
+async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    async with client_for(session, REVIEWER) as client:
         yield client
 
 
 # Raw SQL: review may not import the documents or extraction modules' models.
 async def pending_review(
-    session: AsyncSession, *, data: dict[str, Any] = INVOICE, filename: str = "invoice.pdf"
+    session: AsyncSession,
+    *,
+    data: dict[str, Any] = INVOICE,
+    filename: str = "invoice.pdf",
+    owner_id: UUID | None = None,
 ) -> ReviewTask:
     document_id, extraction_id = uuid7(), uuid7()
     await session.execute(
         text(
             "INSERT INTO documents.documents"
-            " (id, file_key, file_hash, filename, mime_type, size_bytes, source, status)"
-            " VALUES (:id, :key, :hash, :filename, 'application/pdf', 1, 'upload', 'needs_review')"
+            " (id, owner_id, file_key, file_hash, filename, mime_type, size_bytes, source, status)"
+            " VALUES (:id, :owner_id, :key, :hash, :filename, 'application/pdf', 1, 'upload',"
+            " 'needs_review')"
         ),
         {
             "id": document_id,
+            "owner_id": owner_id,
             "key": f"k/{document_id}",
             "hash": document_id.hex,
             "filename": filename,
@@ -251,3 +264,29 @@ async def test_document_review_is_the_latest_task(
     assert response.json()["id"] == str(task.id)
     assert response.json()["filename"] == "invoice.pdf"
     assert missing.status_code == 404
+
+
+async def test_demo_user_sees_and_completes_only_own_reviews(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    demo = CurrentUser(id=uuid7(), email="demo@example.com", role=Role.DEMO)
+    own = await pending_review(session, owner_id=demo.id, filename="own.pdf")
+    other = await pending_review(session, filename="other.pdf")
+
+    async with client_for(session, demo) as demo_client:
+        listed = (await demo_client.get("/api/reviews")).json()
+        assert [item["id"] for item in listed["items"]] == [str(own.id)]
+        assert listed["total"] == 1
+        assert (await demo_client.get(f"/api/reviews/{other.id}")).status_code == 404
+        document_review = f"/api/documents/{other.document_id}/review"
+        assert (await demo_client.get(document_review)).status_code == 404
+        rejected = await demo_client.post(f"/api/reviews/{other.id}/reject", json={"reason": "x"})
+        assert rejected.status_code == 404
+        approved = await demo_client.post(
+            f"/api/reviews/{own.id}/approve", json={"invoice": INVOICE}
+        )
+        assert approved.status_code == 200
+
+    staff_listed = (await client.get("/api/reviews", params={"status": "approved"})).json()
+    assert [item["id"] for item in staff_listed["items"]] == [str(own.id)]
+    assert (await client.get(f"/api/reviews/{other.id}")).status_code == 200

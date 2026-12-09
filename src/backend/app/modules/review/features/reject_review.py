@@ -9,7 +9,7 @@ from sqlalchemy import func
 from app.modules.review.dependencies import ReviewerDep
 from app.modules.review.domain import MAX_REJECTION_REASON_LENGTH, ReviewStatus
 from app.modules.review.events import DocumentRejected
-from app.modules.review.queries import lock_task, review_detail
+from app.modules.review.queries import get_visible_task, review_detail
 from app.modules.review.schemas import ReviewDetail
 from app.shared.db import SessionDep
 from app.shared.outbox import publish
@@ -37,14 +37,14 @@ class RejectRequest(BaseModel):
 async def reject_review(
     review_id: UUID, body: RejectRequest, session: SessionDep, reviewer: ReviewerDep
 ) -> ReviewDetail:
-    task = await lock_task(session, review_id)
+    task = await get_visible_task(session, reviewer, review_id, lock=True)
     if task is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Review not found")
     if task.status != ReviewStatus.PENDING:
         raise HTTPException(status.HTTP_409_CONFLICT, "Review is already completed")
 
     task.status = ReviewStatus.REJECTED
-    task.completed_by = reviewer
+    task.completed_by = str(reviewer.id)
     task.completed_at = func.now()
     task.rejection_reason = body.reason
     publish(
@@ -52,7 +52,7 @@ async def reject_review(
         DocumentRejected(
             document_id=task.document_id,
             review_task_id=task.id,
-            rejected_by=reviewer,
+            rejected_by=str(reviewer.id),
             reason=body.reason,
         ),
     )

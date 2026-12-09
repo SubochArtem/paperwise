@@ -1,7 +1,7 @@
 import json
 from decimal import Decimal
 from typing import Any
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import pytest
 from sqlalchemy import select
@@ -226,7 +226,9 @@ class StubExamples:
         self.examples = examples
         self.suppliers: list[str | None] = []
 
-    async def __call__(self, session: AsyncSession, supplier: Party) -> list[Invoice]:
+    async def __call__(
+        self, session: AsyncSession, document_id: UUID, supplier: Party
+    ) -> list[Invoice]:
         self.suppliers.append(supplier.name)
         return self.examples
 

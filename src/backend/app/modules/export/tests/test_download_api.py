@@ -3,6 +3,7 @@ import io
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid7
 
 import pytest
 from fastapi import FastAPI
@@ -46,6 +47,7 @@ async def test_xlsx_lists_approved_invoices(client: AsyncClient, session: AsyncS
     await add_approved_document(
         session, filename="a.pdf", invoice=INVOICE, counterparty_id=counterparty_id
     )
+    await add_approved_document(session, filename="demo.pdf", owner_id=uuid7())
 
     response = await client.get("/api/exports/download")
 

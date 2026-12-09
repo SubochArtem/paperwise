@@ -16,12 +16,24 @@ __all__ = [
     "Role",
     "active_user_ids",
     "current_user",
+    "owner_scope",
+    "sees_all_data",
     "use_document_quota",
 ]
 
 
 class DocumentQuotaExceededError(Exception):
     pass
+
+
+def owner_scope(user: CurrentUser) -> UUID | None:
+    """Owner of the data the user creates: a demo user owns theirs, staff share the
+    organization's data, which has no owner (None)."""
+    return user.id if user.role == Role.DEMO else None
+
+
+def sees_all_data(user: CurrentUser) -> bool:
+    return user.role != Role.DEMO
 
 
 async def active_user_ids(session: AsyncSession, ids: Collection[UUID]) -> set[UUID]:

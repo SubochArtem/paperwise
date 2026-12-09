@@ -9,13 +9,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.counterparties.features.learn_from_approval import learn_from_approval
 from app.modules.counterparties.models import Counterparty
 from app.modules.review.events import DocumentApproved
+from app.shared.testing import insert_document
 
 
 # Raw SQL: counterparties may not import the review module's models.
 async def approved(
-    session: AsyncSession, supplier: dict[str, Any], counterparty_id: UUID | None = None
+    session: AsyncSession,
+    supplier: dict[str, Any],
+    counterparty_id: UUID | None = None,
+    owner_id: UUID | None = None,
 ) -> DocumentApproved:
-    document_id, extraction_id = uuid7(), uuid7()
+    document_id, extraction_id = await insert_document(session, owner_id=owner_id), uuid7()
     await session.execute(
         text(
             "INSERT INTO review.approved_documents"
@@ -129,3 +133,19 @@ async def test_missing_approval_fails(session: AsyncSession) -> None:
 
     with pytest.raises(LookupError):
         await learn_from_approval(session, event)
+
+
+async def test_demo_approvals_teach_only_the_owner_registry(session: AsyncSession) -> None:
+    owner_id = uuid7()
+    org = await add(session, "Ромашка", "7707083893")
+
+    linked = await approved(
+        session, {"name": "Romashka", "tax_id": "7707083893"}, org.id, owner_id=owner_id
+    )
+    await learn_from_approval(session, linked)
+
+    rows = (await session.scalars(select(Counterparty).order_by(Counterparty.id))).all()
+    assert [(c.owner_id, c.name, c.aliases) for c in rows] == [
+        (None, "Ромашка", []),
+        (owner_id, "Romashka", []),
+    ]

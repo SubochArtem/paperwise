@@ -12,9 +12,10 @@ __all__ = ["CounterpartyMatch", "MatchMethod", "get_names", "match"]
 
 
 async def match(
-    session: AsyncSession, name: str | None, tax_id: str | None
+    session: AsyncSession, owner_id: UUID | None, name: str | None, tax_id: str | None
 ) -> CounterpartyMatch | None:
-    return match_counterparty(name, tax_id, await candidates(session, tax_id))
+    """Matches against one owner's registry (None: the organization's)."""
+    return match_counterparty(name, tax_id, await candidates(session, owner_id, tax_id))
 
 
 async def get_names(session: AsyncSession, ids: Collection[UUID]) -> dict[UUID, str]:

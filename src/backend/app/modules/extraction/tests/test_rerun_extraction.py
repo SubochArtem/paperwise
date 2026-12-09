@@ -9,12 +9,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.extraction.events import ExtractionStarted
 from app.modules.extraction.router import router
+from app.modules.identity.public import CurrentUser, Role, current_user
 from app.shared.db import get_session
 from app.shared.outbox import OutboxMessage
 
+STAFF = CurrentUser(id=uuid7(), email="staff@example.com", role=Role.REVIEWER)
+DEMO = CurrentUser(id=uuid7(), email="demo@example.com", role=Role.DEMO)
+
 
 @pytest.fixture
-async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
+def viewer(request: pytest.FixtureRequest) -> CurrentUser:
+    user: CurrentUser = getattr(request, "param", STAFF)
+    return user
+
+
+@pytest.fixture
+async def client(session: AsyncSession, viewer: CurrentUser) -> AsyncIterator[AsyncClient]:
     app = FastAPI()
     app.include_router(router, prefix="/api")
 
@@ -22,6 +32,7 @@ async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
         yield session
 
     app.dependency_overrides[get_session] = test_session
+    app.dependency_overrides[current_user] = lambda: viewer
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
 
@@ -99,3 +110,15 @@ async def test_repeated_rerun_is_rejected(client: AsyncClient, session: AsyncSes
 
     assert (first.status_code, second.status_code) == (202, 409)
     assert len(await started_events(session)) == 1
+
+
+@pytest.mark.parametrize("viewer", [DEMO], indirect=True)
+async def test_demo_user_cannot_touch_another_owner_document(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    document_id = await add_document(session, "failed")
+
+    rerun = await client.post(f"/api/documents/{document_id}/extraction/rerun")
+    extraction = await client.get(f"/api/documents/{document_id}/extraction")
+
+    assert (rerun.status_code, extraction.status_code) == (404, 404)

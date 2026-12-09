@@ -1,6 +1,7 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated
+from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
@@ -19,6 +20,7 @@ from app.modules.documents.schemas import DocumentSummary
 from app.modules.identity.public import (
     CurrentUserDep,
     DocumentQuotaExceededError,
+    owner_scope,
     use_document_quota,
 )
 from app.shared.config import SettingsDep
@@ -52,6 +54,7 @@ async def receive_document(
     filename: str | None,
     source: DocumentSource,
     source_ref: str | None = None,
+    owner_id: UUID | None = None,
     before_store: Callable[[], Awaitable[None]] | None = None,
 ) -> IntakeResult:
     """Stores a new document, or returns the existing one if the same file was received before.
@@ -65,7 +68,7 @@ async def receive_document(
         raise UnsupportedFileTypeError
 
     sha256 = domain.file_hash(data)
-    existing = await _find_by_hash(session, sha256)
+    existing = await _find_by_hash(session, owner_id, sha256)
     if existing is not None:
         return IntakeResult(existing, duplicate=True)
     if before_store is not None:
@@ -76,6 +79,7 @@ async def receive_document(
     await storage.put(key, data, mime_type)
 
     document = Document(
+        owner_id=owner_id,
         file_key=key,
         file_hash=sha256,
         filename=domain.clean_filename(filename),
@@ -90,7 +94,7 @@ async def receive_document(
         await session.flush()
     except IntegrityError:
         await session.rollback()
-        existing = await _find_by_hash(session, sha256)
+        existing = await _find_by_hash(session, owner_id, sha256)
         if existing is None:
             raise
         return IntakeResult(existing, duplicate=True)
@@ -107,8 +111,14 @@ async def receive_document(
     return IntakeResult(document, duplicate=False)
 
 
-async def _find_by_hash(session: AsyncSession, sha256: str) -> Document | None:
-    return await session.scalar(select(Document).where(Document.file_hash == sha256))
+async def _find_by_hash(
+    session: AsyncSession, owner_id: UUID | None, sha256: str
+) -> Document | None:
+    return await session.scalar(
+        select(Document).where(
+            Document.owner_id.is_not_distinct_from(owner_id), Document.file_hash == sha256
+        )
+    )
 
 
 class UploadDocumentResponse(DocumentSummary):
@@ -152,6 +162,7 @@ async def upload_document(
             data,
             filename=file.filename,
             source=DocumentSource.UPLOAD,
+            owner_id=owner_scope(user),
             before_store=count_quota,
         )
     except DocumentQuotaExceededError:

@@ -4,6 +4,7 @@ from fastapi import APIRouter, status
 
 from app.modules.counterparties.queries import ensure_tax_id_free, get_or_404
 from app.modules.counterparties.schemas import CounterpartyIn, CounterpartyOut
+from app.modules.identity.public import CurrentUserDep
 from app.shared.db import SessionDep
 
 router = APIRouter(tags=["counterparties"])
@@ -17,10 +18,10 @@ router = APIRouter(tags=["counterparties"])
     },
 )
 async def update_counterparty(
-    counterparty_id: UUID, body: CounterpartyIn, session: SessionDep
+    counterparty_id: UUID, body: CounterpartyIn, session: SessionDep, user: CurrentUserDep
 ) -> CounterpartyOut:
-    counterparty = await get_or_404(session, counterparty_id)
-    await ensure_tax_id_free(session, body.tax_id, exclude=counterparty_id)
+    counterparty = await get_or_404(session, user, counterparty_id)
+    await ensure_tax_id_free(session, counterparty.owner_id, body.tax_id, exclude=counterparty_id)
     counterparty.set_identity(body.name, body.tax_id, body.aliases)
     await session.commit()
     await session.refresh(counterparty)

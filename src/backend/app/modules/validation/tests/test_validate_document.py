@@ -11,12 +11,14 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.extraction.events import ExtractionCompleted
+from app.modules.identity.public import CurrentUser, Role, current_user
 from app.modules.validation.events import ValidationCompleted
 from app.modules.validation.features.validate_document import ValidateDocument, validate_document
 from app.modules.validation.models import ValidationIssue, ValidationRun
 from app.modules.validation.router import router
 from app.shared.db import get_session
 from app.shared.outbox import OutboxMessage
+from app.shared.testing import insert_document
 
 INVOICE: dict[str, Any] = {
     "number": "INV-42",
@@ -29,6 +31,9 @@ INVOICE: dict[str, Any] = {
     "gross_total": "240.00",
 }
 
+STAFF = CurrentUser(id=uuid7(), email="staff@example.com", role=Role.REVIEWER)
+DEMO = CurrentUser(id=uuid7(), email="demo@example.com", role=Role.DEMO)
+
 
 # Lines sum to 200.00, but the printed totals are internally consistent.
 WRONG_NET_TOTAL: dict[str, Any] = {
@@ -40,15 +45,23 @@ WRONG_NET_TOTAL: dict[str, Any] = {
 
 
 # Raw SQL: validation may not import the counterparties module's models.
-async def add_counterparty(session: AsyncSession, name: str, tax_id: str | None) -> UUID:
+async def add_counterparty(
+    session: AsyncSession, name: str, tax_id: str | None, owner_id: UUID | None = None
+) -> UUID:
     counterparty_id = uuid7()
     await session.execute(
         text(
             "INSERT INTO counterparties.counterparties"
-            " (id, name, tax_id, tax_id_key, aliases, name_keys)"
-            " VALUES (:id, :name, :tax_id, :tax_id, '{}', ARRAY[:key])"
+            " (id, owner_id, name, tax_id, tax_id_key, aliases, name_keys)"
+            " VALUES (:id, :owner_id, :name, :tax_id, :tax_id, '{}', ARRAY[:key])"
         ),
-        {"id": counterparty_id, "name": name, "tax_id": tax_id, "key": name.lower()},
+        {
+            "id": counterparty_id,
+            "owner_id": owner_id,
+            "name": name,
+            "tax_id": tax_id,
+            "key": name.lower(),
+        },
     )
     return counterparty_id
 
@@ -59,7 +72,13 @@ async def romashka(session: AsyncSession) -> UUID:
 
 
 @pytest.fixture
-async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
+def viewer(request: pytest.FixtureRequest) -> CurrentUser:
+    user: CurrentUser = getattr(request, "param", STAFF)
+    return user
+
+
+@pytest.fixture
+async def client(session: AsyncSession, viewer: CurrentUser) -> AsyncIterator[AsyncClient]:
     app = FastAPI()
     app.include_router(router, prefix="/api")
 
@@ -67,6 +86,7 @@ async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
         yield session
 
     app.dependency_overrides[get_session] = test_session
+    app.dependency_overrides[current_user] = lambda: viewer
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
 
@@ -78,9 +98,10 @@ async def add_extraction(
     *,
     doc_type: str = "invoice",
     document_id: UUID | None = None,
+    owner_id: UUID | None = None,
 ) -> ExtractionCompleted:
     extraction_id = uuid7()
-    document_id = document_id or uuid7()
+    document_id = await insert_document(session, document_id, owner_id=owner_id)
     attempt = await session.scalar(
         text("SELECT count(*) + 1 FROM extraction.extractions WHERE document_id = :id"),
         {"id": document_id},
@@ -298,3 +319,37 @@ async def test_get_issues_not_validated(client: AsyncClient) -> None:
 
 def _totals(gross: str) -> dict[str, Any]:
     return {"lines": [], "net_total": None, "vat_total": None, "gross_total": gross}
+
+
+async def test_demo_document_is_matched_against_the_owner_registry_only(
+    session: AsyncSession,
+) -> None:
+    unknown = await run(session, INVOICE, owner_id=DEMO.id)
+    assert await issue_rules(session, unknown) == ["unknown_counterparty"]
+
+    own = await add_counterparty(session, "Romashka", "7707083893", owner_id=DEMO.id)
+    await run(session, {**INVOICE, "number": "INV-43"}, owner_id=DEMO.id)
+    published = await completed(session)
+    assert published[-1].counterparty_id == own
+
+
+async def test_duplicates_are_not_detected_across_owners(session: AsyncSession) -> None:
+    await run(session, INVOICE)
+    await add_counterparty(session, "Romashka", "7707083893", owner_id=DEMO.id)
+
+    demo_copy = await run(session, INVOICE, owner_id=DEMO.id)
+    demo_duplicate = await run(session, INVOICE, owner_id=DEMO.id)
+
+    assert await issue_rules(session, demo_copy) == []
+    assert await issue_rules(session, demo_duplicate) == ["duplicate"]
+
+
+@pytest.mark.parametrize("viewer", [DEMO], indirect=True)
+async def test_issues_of_another_owner_are_not_found(
+    session: AsyncSession, client: AsyncClient
+) -> None:
+    other = await run(session, WRONG_NET_TOTAL)
+    own = await run(session, WRONG_NET_TOTAL, owner_id=DEMO.id)
+
+    assert (await client.get(f"/api/documents/{other}/issues")).status_code == 404
+    assert (await client.get(f"/api/documents/{own}/issues")).status_code == 200

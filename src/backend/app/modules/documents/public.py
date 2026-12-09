@@ -3,9 +3,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.documents.access import can_see, ids_owned_by
 from app.modules.documents.domain import DocumentSource, DocumentStatus
 from app.modules.documents.features.change_status import change_status
 from app.modules.documents.features.upload_document import (
@@ -16,6 +17,7 @@ from app.modules.documents.features.upload_document import (
 )
 from app.modules.documents.models import Document
 from app.modules.documents.ports import FileStorage
+from app.modules.identity.public import CurrentUser, sees_all_data
 
 __all__ = [
     "DocumentInfo",
@@ -25,16 +27,20 @@ __all__ = [
     "FileStorage",
     "IntakeResult",
     "UnsupportedFileTypeError",
+    "document_ids_owned_by",
     "get_document",
     "get_documents",
+    "get_visible_document",
     "receive_document",
     "start_rerun",
+    "visible_document_ids",
 ]
 
 
 @dataclass(frozen=True)
 class DocumentInfo:
     id: UUID
+    owner_id: UUID | None
     filename: str
     file_key: str
     mime_type: str
@@ -56,9 +62,28 @@ async def get_documents(session: AsyncSession, ids: Collection[UUID]) -> dict[UU
     return {document.id: _info(document) for document in documents}
 
 
+async def get_visible_document(
+    session: AsyncSession, user: CurrentUser, document_id: UUID
+) -> DocumentInfo | None:
+    """None if the document does not exist or belongs to someone the user may not see."""
+    document = await session.get(Document, document_id)
+    return _info(document) if document is not None and can_see(user, document) else None
+
+
+def visible_document_ids(user: CurrentUser) -> Select[UUID] | None:
+    """Subquery of the ids the user may see, for `column.in_(...)`; None means all."""
+    return None if sees_all_data(user) else ids_owned_by(user.id)
+
+
+def document_ids_owned_by(owner_id: UUID | None) -> Select[UUID]:
+    """Subquery of the ids of one owner's documents (None: the organization's)."""
+    return ids_owned_by(owner_id)
+
+
 def _info(document: Document) -> DocumentInfo:
     return DocumentInfo(
         id=document.id,
+        owner_id=document.owner_id,
         filename=document.filename,
         file_key=document.file_key,
         mime_type=document.mime_type,

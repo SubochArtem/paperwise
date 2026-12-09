@@ -5,6 +5,8 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import select
 
+from app.modules.documents import public as documents
+from app.modules.identity.public import CurrentUserDep
 from app.modules.validation.domain import Decision, Rule, Severity
 from app.modules.validation.models import ValidationIssue, ValidationRun
 from app.shared.db import SessionDep
@@ -32,7 +34,11 @@ class ValidationReport(BaseModel):
     "/documents/{document_id:uuid}/issues",
     responses={status.HTTP_404_NOT_FOUND: {"description": "Document has not been validated"}},
 )
-async def get_issues(document_id: UUID, session: SessionDep) -> ValidationReport:
+async def get_issues(
+    document_id: UUID, session: SessionDep, user: CurrentUserDep
+) -> ValidationReport:
+    if await documents.get_visible_document(session, user, document_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document has not been validated")
     run = await session.scalar(
         select(ValidationRun)
         .where(ValidationRun.document_id == document_id)
