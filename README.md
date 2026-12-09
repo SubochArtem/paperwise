@@ -72,6 +72,10 @@ Point Paperwise at any IMAP mailbox, such as a shared `invoices@` address. For G
 
 ![Add a mailbox](docs/screenshots/en/16-mailbox-form.png)
 
+A supplier sends an invoice as usual:
+
+![Invoice email in Gmail](docs/screenshots/gmail-invoice-email.png)
+
 Every PDF, PNG or JPEG attached to a new email becomes a document with the source "Email". It then goes through the same extraction, validation and review as an upload.
 
 ![Document received by email](docs/screenshots/en/15-email-document.png)
