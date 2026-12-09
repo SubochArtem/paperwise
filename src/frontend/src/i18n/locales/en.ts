@@ -69,6 +69,7 @@ export const en = {
       tooLarge: 'File is too large',
       unsupported: 'Only PDF, PNG and JPEG are supported',
       quotaExceeded: 'Demo document limit reached',
+      dailyLimit: 'The demo has reached its daily limit, try again tomorrow',
       failed: 'Upload failed',
     },
   },

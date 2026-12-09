@@ -27,12 +27,17 @@ def current() -> CurrentUser:
 
 
 @pytest.fixture
+def settings() -> Settings:
+    return Settings(app_env="test", max_upload_bytes=MAX_UPLOAD_BYTES)
+
+
+@pytest.fixture
 async def client(
-    session: AsyncSession, storage: InMemoryFileStorage, current: CurrentUser
+    session: AsyncSession, storage: InMemoryFileStorage, current: CurrentUser, settings: Settings
 ) -> AsyncIterator[AsyncClient]:
     app = FastAPI()
     app.include_router(router, prefix="/api")
-    app.state.settings = Settings(app_env="test", max_upload_bytes=MAX_UPLOAD_BYTES)
+    app.state.settings = settings
     app.state.file_storage = storage
 
     async def test_session() -> AsyncIterator[AsyncSession]:

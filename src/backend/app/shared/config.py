@@ -55,6 +55,8 @@ class Settings(BaseSettings):
     google_redirect_uri: str | None = None
     # Documents a demo user may upload in total; admins and reviewers are not limited.
     demo_document_quota: int = 20
+    # New demo documents accepted per UTC day across all demo users: bounds daily LLM spend.
+    demo_daily_document_limit: int = 200
     # Telegram bot (intake and notifications); both unset disable it.
     telegram_bot_token: SecretStr | None = None
     telegram_bot_username: str | None = None

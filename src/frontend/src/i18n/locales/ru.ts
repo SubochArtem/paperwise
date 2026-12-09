@@ -71,6 +71,7 @@ export const ru: Translation = {
       tooLarge: 'Файл слишком большой',
       unsupported: 'Поддерживаются только PDF, PNG и JPEG',
       quotaExceeded: 'Лимит демо-документов исчерпан',
+      dailyLimit: 'Дневной лимит демо исчерпан, попробуйте завтра',
       failed: 'Ошибка загрузки',
     },
   },

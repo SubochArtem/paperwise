@@ -6,7 +6,10 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.documents.models import Document
+from app.modules.documents.tests.conftest import ADMIN
+from app.modules.documents.tests.factories import add_document
 from app.modules.identity.public import CurrentUser, Role
+from app.shared.config import Settings
 
 LIMIT = 20
 PDF = b"%PDF-1.7\n%%EOF\n"
@@ -46,3 +49,26 @@ async def test_demo_user_is_stopped_at_the_quota_and_duplicates_are_free(
     assert await upload(client, PDF + b"other") == 403
     assert await used(session, current) == LIMIT
     assert await session.scalar(select(func.count()).select_from(Document)) == 1
+
+
+async def test_demo_uploads_stop_at_the_daily_limit_across_demo_users(
+    client: AsyncClient, session: AsyncSession, settings: Settings, current: CurrentUser
+) -> None:
+    settings.demo_daily_document_limit = 2
+    await add_document(session, owner_id=uuid7())
+    await add_document(session)
+
+    assert await upload(client, PDF) == 201
+    assert await upload(client, PDF) == 200
+    assert await upload(client, PDF + b"other") == 429
+    assert await used(session, current) == LIMIT
+
+
+@pytest.mark.parametrize("current", [ADMIN])
+async def test_staff_uploads_ignore_the_demo_daily_limit(
+    client: AsyncClient, session: AsyncSession, settings: Settings
+) -> None:
+    settings.demo_daily_document_limit = 0
+    await add_document(session, owner_id=uuid7())
+
+    assert await upload(client, PDF) == 201

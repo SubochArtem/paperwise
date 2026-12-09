@@ -105,4 +105,18 @@ describe('upload dropzone', () => {
     await userEvent.upload(screen.getByLabelText('Choose files'), pdf('extra.pdf'))
     expect(await screen.findByText('Demo document limit reached')).toBeInTheDocument()
   })
+
+  it('reports the demo daily limit', async () => {
+    stubApi((url, init) => {
+      if (url.pathname !== '/api/documents') return undefined
+      if (init.method !== 'POST') return documentList([])
+      return Response.json({ detail: 'daily' }, { status: 429 })
+    })
+    renderApp()
+
+    await userEvent.upload(await screen.findByLabelText('Choose files'), pdf('a.pdf'))
+    expect(
+      await screen.findByText('The demo has reached its daily limit, try again tomorrow'),
+    ).toBeInTheDocument()
+  })
 })

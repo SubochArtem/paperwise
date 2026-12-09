@@ -232,6 +232,9 @@
           "413": {
             "description": "File is too large"
           },
+          "429": {
+            "description": "Demo daily limit is reached"
+          },
           "415": {
             "description": "Not a PDF, PNG or JPEG"
           },

@@ -12,7 +12,14 @@ import { Button } from '@/components/ui/button'
 const ACCEPT = 'application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg'
 
 type UploadState =
-  'uploading' | 'done' | 'duplicate' | 'tooLarge' | 'unsupported' | 'quotaExceeded' | 'failed'
+  | 'uploading'
+  | 'done'
+  | 'duplicate'
+  | 'tooLarge'
+  | 'unsupported'
+  | 'quotaExceeded'
+  | 'dailyLimit'
+  | 'failed'
 
 interface UploadItem {
   key: number
@@ -26,6 +33,7 @@ function failureState(error: unknown): UploadState {
   if (error instanceof ApiError && error.status === 413) return 'tooLarge'
   if (error instanceof ApiError && error.status === 415) return 'unsupported'
   if (error instanceof ApiError && error.status === 403) return 'quotaExceeded'
+  if (error instanceof ApiError && error.status === 429) return 'dailyLimit'
   return 'failed'
 }
 

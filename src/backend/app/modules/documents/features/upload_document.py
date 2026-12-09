@@ -5,7 +5,7 @@ from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -123,6 +123,26 @@ async def _find_by_hash(
     )
 
 
+class DemoDailyLimitError(Exception):
+    pass
+
+
+# Serializes demo uploads while counting, so parallel uploads cannot overshoot the limit.
+_DEMO_DAILY_LIMIT_LOCK = 7_301_202_601
+
+
+async def _check_demo_daily_limit(session: AsyncSession, limit: int) -> None:
+    await session.execute(select(func.pg_advisory_xact_lock(_DEMO_DAILY_LIMIT_LOCK)))
+    utc_midnight = func.timezone("UTC", func.date_trunc("day", func.timezone("UTC", func.now())))
+    accepted = await session.scalar(
+        select(func.count())
+        .select_from(Document)
+        .where(Document.owner_id.is_not(None), Document.created_at >= utc_midnight)
+    )
+    if (accepted or 0) >= limit:
+        raise DemoDailyLimitError
+
+
 class UploadDocumentResponse(DocumentSummary):
     duplicate: bool
 
@@ -137,6 +157,7 @@ class UploadDocumentResponse(DocumentSummary):
         },
         status.HTTP_403_FORBIDDEN: {"description": "Demo document quota is used up"},
         status.HTTP_413_CONTENT_TOO_LARGE: {"description": "File is too large"},
+        status.HTTP_429_TOO_MANY_REQUESTS: {"description": "Demo daily limit is reached"},
         status.HTTP_415_UNSUPPORTED_MEDIA_TYPE: {"description": "Not a PDF, PNG or JPEG"},
         status.HTTP_422_UNPROCESSABLE_CONTENT: {"description": "File is empty"},
     },
@@ -154,7 +175,11 @@ async def upload_document(
     if len(data) > settings.max_upload_bytes:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "File is too large")
 
+    owner_id = owner_scope(user)
+
     async def count_quota() -> None:
+        if owner_id is not None:
+            await _check_demo_daily_limit(session, settings.demo_daily_document_limit)
         await use_document_quota(session, user, settings.demo_document_quota)
 
     try:
@@ -164,11 +189,15 @@ async def upload_document(
             data,
             filename=file.filename,
             source=DocumentSource.UPLOAD,
-            owner_id=owner_scope(user),
+            owner_id=owner_id,
             before_store=count_quota,
         )
     except DocumentQuotaExceededError:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Document quota is used up") from None
+    except DemoDailyLimitError:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "Demo daily limit is reached, try tomorrow"
+        ) from None
     except EmptyFileError:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "File is empty") from None
     except UnsupportedFileTypeError:
