@@ -10,12 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.infrastructure.deepseek import open_deepseek_provider
 from app.infrastructure.google_sheets import open_google_sheets_client
+from app.infrastructure.imap import ImapMailboxClient
 from app.infrastructure.s3 import open_s3_storage
 from app.infrastructure.telegram import open_telegram_sender
 from app.infrastructure.webhook import open_webhook_client
 from app.modules.analytics.features import record_metrics as analytics
 from app.modules.counterparties.features.learn_from_approval import learn_from_approval
 from app.modules.documents.events import DocumentReceived
+from app.modules.documents.features.poll_mailboxes import PollMailboxes
 from app.modules.documents.features.track_export import on_export_completed
 from app.modules.documents.features.track_extraction import (
     on_extraction_completed,
@@ -138,6 +140,9 @@ async def startup(ctx: dict[str, Any]) -> None:
     engine = create_engine(settings.database_url)
     stack.push_async_callback(engine.dispose)
     ctx["session_factory"] = create_session_factory(engine)
+    ctx["poll_mailboxes"] = PollMailboxes(
+        ctx["session_factory"], ImapMailboxClient(), storage, settings.max_upload_bytes
+    )
     ctx["registry"] = build_registry(
         llm, storage, webhook, settings, sheets=sheets, telegram=telegram
     )
@@ -159,6 +164,10 @@ async def dispatch_outbox(ctx: dict[str, Any]) -> int:
 
     async with session_factory() as session:
         return await dispatch_pending(session, ctx["registry"], enqueue)
+
+
+async def poll_mailboxes_job(ctx: dict[str, Any]) -> int:
+    return int(await ctx["poll_mailboxes"]())
 
 
 async def handle_event_job(ctx: dict[str, Any], consumer: str, event_id: str) -> bool:
@@ -197,6 +206,9 @@ HANDLE_EVENT = func(handle_event_job, name="handle_event", max_tries=HANDLE_EVEN
 class WorkerSettings:
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
     functions = (HANDLE_EVENT,)
-    cron_jobs = (cron(dispatch_outbox, second=set(range(60)), run_at_startup=True),)
+    cron_jobs = (
+        cron(dispatch_outbox, second=set(range(60)), run_at_startup=True),
+        cron(poll_mailboxes_job, second=0, run_at_startup=False),
+    )
     on_startup = startup
     on_shutdown = shutdown

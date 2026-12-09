@@ -3,8 +3,8 @@
 ## Current
 
 - Milestone: **M7 — Evals & analytics**
-- Branch: `feat/extraction-scan-accuracy`
-- Next step: M7 is merged (review checkpoint passed by moving on); then M8. Scan/photo accuracy is capped by OCR noise, see notes.
+- Branch: `feat/intake-imap` (IMAP intake done, not merged yet)
+- Next step: M8 remaining: GitHub + CI, CD to Azure, supplier memory, more document types. Scan/photo accuracy is capped by OCR noise, see notes.
 
 ## Milestones
 
@@ -65,7 +65,7 @@ Each milestone ends with a user review checkpoint.
 - [ ] CD to Azure VM on merge to `main` (Docker Compose + Caddy)
 - [ ] Supplier memory (few-shot from approved documents)
 - [ ] More document types (act, UPD, waybill), contract analysis
-- [ ] Mailbox polling (IMAP): mailboxes managed in the UI (stored in DB), mailbox opened read-only, last processed UID tracked in DB, history not imported on first start
+- [x] Mailbox polling (IMAP): mailboxes managed in the UI (stored in DB), mailbox opened read-only, last processed UID tracked in DB, history not imported on first start
 
 ## Decisions
 
@@ -135,8 +135,11 @@ Each milestone ends with a user review checkpoint.
 - Analytics: `analytics.document_metrics` is one row per finished (approved/rejected) document, upserted by consumers of `DocumentApproved` / `DocumentRejected`; it is not backfilled, so documents finished before the migration are absent. `processing_ms` is wall time from receipt to the decision (includes the wait for a reviewer), so the dashboard shows medians separately for automatic and reviewed documents. Cost is USD, summed over all extraction attempts (`extraction.public.get_usage`). Days are local to the browser's `tz`. Top issues count all validation runs in the period (`validation.public.rule_counts`). Charts are plain CSS, no chart library.
 
 - Evals UI (`src/frontend/src/evals/`): runs list with two checkboxes → compare (older run = baseline); details show metric tiles, by-variant table, wrong fields / missed rules counts and a samples table (default filter: samples with problems, row expands to field diffs); compare shows metric deltas (percent in pp, green/red by direction) and samples whose wrong-field count changed. Pages poll every 3 s while a run is `running`. Read-only: runs are started from the CLI.
+- Email intake (details in ARCHITECTURE "Email intake"): mailboxes in `documents.mailboxes` (no new module), polled by a worker cron every minute; UI on `/settings` (`src/frontend/src/mailboxes/`). Inline attachments are skipped. Adapter checked against GreenMail (docker `greenmail/standalone`, imaps on 3993, no auth) but only with an unverified TLS context; try a real provider (Gmail needs an app password).
 
 ## Known issues / environment
+
+- Mailbox passwords are stored unencrypted in the DB (same as export secrets). Polling is not guarded against overlapping runs; duplicates are absorbed by hash dedup. Only implicit TLS or plain IMAP, no STARTTLS.
 
 - arq 0.28 pins redis-py <6 and calls deprecated `close()` (warning filtered in pytest).
 - Processed outbox rows are never purged yet; add a retention job later.

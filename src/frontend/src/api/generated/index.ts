@@ -6,6 +6,7 @@ export * from './export/export';
 export * from './extraction/extraction';
 export * from './health/health';
 export * from './identity/identity';
+export * from './mailboxes/mailboxes';
 export * from './notifications/notifications';
 export * from './review/review';
 export * from './validation/validation';

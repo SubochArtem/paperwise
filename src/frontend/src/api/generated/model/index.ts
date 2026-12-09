@@ -62,6 +62,8 @@ export * from './listEvalRunsParams';
 export * from './listExportsParams';
 export * from './listReviewsParams';
 export * from './loginRequest';
+export * from './mailboxIn';
+export * from './mailboxOut';
 export * from './party';
 export * from './rejectRequest';
 export * from './reviewDetail';

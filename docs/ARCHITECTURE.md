@@ -231,7 +231,7 @@ Implementation:
 
 ## Data model
 
-**documents** — `documents` (id, file_key, file_hash unique, filename, mime_type, size_bytes, page_count, source, source_ref, doc_type, status, created_at, updated_at); `status_history` (document_id, from_status, to_status, reason, at)
+**documents** — `mailboxes` (see "Email intake"); `documents` (id, file_key, file_hash unique, filename, mime_type, size_bytes, page_count, source, source_ref, doc_type, status, created_at, updated_at); `status_history` (document_id, from_status, to_status, reason, at)
 
 **extraction** — `extractions` (id, document_id, attempt, model, prompt_version, input_mode, data jsonb, raw_response jsonb, tokens_in, tokens_out, cost, latency_ms, error, created_at)
 
@@ -253,11 +253,18 @@ Implementation:
 
 **shared** — `outbox` (id, event_type, payload jsonb, created_at, processed_at, attempts, last_error); `processed_events` (consumer, event_id)
 
+## Email intake
+
+- Mailboxes live in `documents.mailboxes` (name, host, port, use_ssl, username, password in plain text and write-only in the API, folder, enabled, `last_uid`, `uid_validity`, `last_polled_at`, `last_error`); CRUD at `/api/mailboxes` (`documents/features/mailboxes.py`). Changing host, username or folder resets the position.
+- The worker cron `poll_mailboxes_job` runs every minute (`documents/features/poll_mailboxes.py`, `PollMailboxes`). The first poll of a mailbox only stores the current position (`UIDNEXT - 1`): history is never imported. Later polls read messages with UID > `last_uid` (20 per poll); a changed `UIDVALIDITY` resets the position the same way.
+- The folder is selected read-only and bodies are fetched with `BODY.PEEK`: nothing is marked seen or changed on the server. Attachments (not `inline`, so signature logos are skipped; at most `MAX_UPLOAD_BYTES`) go through `receive_document` with `source = email`, `source_ref = "<sender>: <subject>"`; unsupported types are skipped. `last_uid` moves after each message together with its documents, so a crash re-reads at most one message and hash dedup absorbs the repeat.
+- Errors (login, network, TLS) are stored in `last_error` and shown in the UI; the position is kept and the next tick retries. Adapter: `infrastructure/imap.py` (imap-tools in a thread, explicit UID lists instead of `SEARCH`) behind `documents.ports.MailboxClient`; its value types live in `shared/mail.py`. Checked against GreenMail.
+
 ## API
 
 | Module | Endpoints |
 |---|---|
-| documents | `POST /api/documents`, `GET /api/documents`, `GET /api/documents/{id}`, `GET /api/documents/{id}/file`, `GET /api/documents/stream` (SSE) |
+| documents | `GET`/`POST /api/mailboxes`, `PUT`/`DELETE /api/mailboxes/{id}`, `POST /api/documents`, `GET /api/documents`, `GET /api/documents/{id}`, `GET /api/documents/{id}/file`, `GET /api/documents/stream` (SSE) |
 | extraction | `GET /api/documents/{id}/extraction`, `POST /api/documents/{id}/extraction/rerun` |
 | validation | `GET /api/documents/{id}/issues` |
 | review | `GET /api/reviews`, `GET /api/reviews/{id}`, `GET /api/documents/{id}/review` (latest task, `404` if none), `POST /api/reviews/{id}/approve`, `POST /api/reviews/{id}/reject` |

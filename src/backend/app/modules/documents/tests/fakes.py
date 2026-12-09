@@ -1,3 +1,6 @@
+from app.shared.mail import MailboxBatch, MailboxError, MailboxLocation
+
+
 class InMemoryFileStorage:
     def __init__(self) -> None:
         self.objects: dict[str, tuple[bytes, str]] = {}
@@ -7,3 +10,24 @@ class InMemoryFileStorage:
 
     async def get(self, key: str) -> bytes:
         return self.objects[key][0]
+
+
+class FakeMailboxClient:
+    def __init__(self) -> None:
+        self.batch: MailboxBatch | None = None
+        self.error: MailboxError | None = None
+        self.calls: list[tuple[int | None, int | None]] = []
+
+    async def fetch_new(
+        self,
+        location: MailboxLocation,
+        *,
+        after_uid: int | None,
+        uid_validity: int | None,
+        limit: int,
+    ) -> MailboxBatch:
+        self.calls.append((after_uid, uid_validity))
+        if self.error is not None:
+            raise self.error
+        assert self.batch is not None
+        return self.batch
