@@ -4,7 +4,7 @@
 
 - Milestone: **M7 — Evals & analytics**
 - Branch: `main` (public demo merged and deployed: Google sign-in, quotas, per-owner isolation, daily cap)
-- Next step: README (en + ru) with screenshots taken on prod, then M8 remaining: contract analysis; grow `data/real` with real documents. Scan/photo accuracy is capped by OCR noise, see notes.
+- Next step: M8 remaining: contract analysis; grow `data/real` with real documents. Scan/photo accuracy is capped by OCR noise, see notes.
 
 ## Demo access (done)
 
@@ -155,6 +155,8 @@ Each milestone ends with a user review checkpoint.
 - Document types: `act`, `upd`, `waybill` are classified by the same single call (prompt `documents-v1`) and extracted into the `Invoice` shape (`FINANCIAL_TYPES`); validation rules, review and export are unchanged. Duplicate check is per type (`validation_runs.doc_type`; old rows count as `invoice`), so an invoice and an act with the same number do not clash. Eval on the invoice dataset after the prompt change: exact 80%, fields 99.4%, no regression. Real-document set `src/evals/data/real` (tracked, 3 files: UPD and ТОРГ-12 samples from the web, a handmade act; expected values taken from reviewed model output, addresses of the ТОРГ-12 trimmed by hand): `python -m app.eval run ../evals/data/real`. Prompt `documents-v2` adds "в том числе НДС" → `gross_total`, `net_total` null. The set is tiny, single runs are noisy (act `vat_total` flips between runs); the generator now has act/UPD/waybill templates (`--document-types`). Dataset `doctypes` (30 samples, `--seed 5 --reference-date 2026-12-08 --other-rate 0 --defect-rate 0 --variants text,scan --document-types act=0.25,upd=0.25,waybill=0.25`): doc type 100%, fields 97.9%, exact 73% (text 100%, scans 56%: OCR-like misreads), cost $0.0004/doc.
 
 - CD: after CI succeeds on `main`, `deploy.yml` builds `paperwise-backend` / `paperwise-web` into GHCR (tags `<sha>`, `latest`), copies compose + Caddyfile to `/opt/paperwise` on the VM over SSH and runs `compose pull && up -d --wait` (migrations run as a one-shot `migrate` service). Compose project `paperwise-prod` (must differ from the dev project `paperwise`: they share volume names otherwise). VM: `DenmarkVM4GiB` (resource group `AZUREVM`, user `artem`, the former citypulse stack was removed at the user's request), host `vashsait.duckdns.org` (DuckDNS, wildcard; moved from the 1 GiB VM at the user's request, so `busines-sites` demos on that VM no longer resolve); prod secrets live in `/opt/paperwise/.env` on the VM (template `src/deploy/.env.example`); GitHub secrets `DEPLOY_HOST/USER/SSH_KEY/KNOWN_HOSTS` (dedicated deploy key). Caddy terminates TLS (Let's Encrypt) and serves the built frontend. SeaweedFS in prod takes its credentials from `AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY`. Telegram bot runs with `COMPOSE_PROFILES=bot`. Backups are not set up yet.
+
+- README: `README.md` (en) and `docs/README.ru.md` (ru) with screenshots in `docs/screenshots/{en,ru}`. App screens were taken on prod with synthetic invoices (24 documents uploaded there), exports, evals, settings and email were taken locally (prod has no targets, mailboxes or eval runs), Telegram on the prod bot. Retake when the UI changes noticeably.
 
 ## Known issues / environment
 

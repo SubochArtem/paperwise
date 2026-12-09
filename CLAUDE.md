@@ -10,7 +10,7 @@ AI-powered processing of incoming business documents (invoices first): intake â†
 Keep the root clean: only `README.md`, `CLAUDE.md`, `docs/`, `src/` and unavoidable dotfiles (`.gitignore`, `.github/`). All code, configs and tooling files live under `src/`.
 
 ```
-docs/            ARCHITECTURE.md, STATUS.md
+docs/            ARCHITECTURE.md, STATUS.md, README.ru.md, screenshots/
 src/backend/     FastAPI app, modules, worker, bot
 src/frontend/    React app
 src/evals/       datasets, generator, eval runs
@@ -26,7 +26,7 @@ src/deploy/      docker-compose, Caddyfile
 ## Communication
 
 - Talk to the user in Russian.
-- Everything in the repository is in English: code, comments, commit messages, docs, all `.md` files.
+- Everything in the repository is in English: code, comments, commit messages, docs, all `.md` files. Exception: `docs/README.ru.md`, the Russian copy of `README.md` (keep both in sync).
 - When a secret or external value is needed (API key, token, password, server address), ask the user and tell them exactly where to put it, e.g. "add `DEEPSEEK_API_KEY=...` to `src/backend/.env`". Never invent, print or commit secrets. Keep `.env.example` up to date with variable names only.
 - Ask when blocked on a decision that is the user's to make; otherwise choose a sensible default and mention it.
 
