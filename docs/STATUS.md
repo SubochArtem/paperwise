@@ -3,8 +3,8 @@
 ## Current
 
 - Milestone: **M7 — Evals & analytics**
-- Branch: `feat/intake-imap` (IMAP intake done, not merged yet)
-- Next step: M8 remaining: GitHub + CI, CD to Azure, supplier memory, more document types. Scan/photo accuracy is capped by OCR noise, see notes.
+- Branch: `feat/extraction-supplier-memory` (done, ready to merge)
+- Next step: M8 remaining: GitHub + CI, CD to Azure (both wait for the user's go-ahead), more document types. Scan/photo accuracy is capped by OCR noise, see notes.
 
 ## Milestones
 
@@ -63,7 +63,7 @@ Each milestone ends with a user review checkpoint.
 ### M8 — Post-MVP
 - [ ] GitHub repo, CI (lint, typecheck, tests, quick eval)
 - [ ] CD to Azure VM on merge to `main` (Docker Compose + Caddy)
-- [ ] Supplier memory (few-shot from approved documents)
+- [x] Supplier memory (few-shot from approved documents)
 - [ ] More document types (act, UPD, waybill), contract analysis
 - [x] Mailbox polling (IMAP): mailboxes managed in the UI (stored in DB), mailbox opened read-only, last processed UID tracked in DB, history not imported on first start
 
@@ -136,6 +136,8 @@ Each milestone ends with a user review checkpoint.
 
 - Evals UI (`src/frontend/src/evals/`): runs list with two checkboxes → compare (older run = baseline); details show metric tiles, by-variant table, wrong fields / missed rules counts and a samples table (default filter: samples with problems, row expands to field diffs); compare shows metric deltas (percent in pp, green/red by direction) and samples whose wrong-field count changed. Pages poll every 3 s while a run is `running`. Read-only: runs are started from the CLI.
 - Email intake (details in ARCHITECTURE "Email intake"): mailboxes in `documents.mailboxes` (no new module), polled by a worker cron every minute; UI on `/settings` (`src/frontend/src/mailboxes/`). Inline attachments are skipped. Adapter checked against GreenMail (docker `greenmail/standalone`, imaps on 3993, no auth) but only with an unverified TLS context; try a real provider (Gmail needs an app password).
+
+- Supplier memory (user decision: second pass): after the normal call, if the extracted supplier matches a counterparty with ≥ 2 approved documents (no tax ID conflict), the call is repeated with the 2 newest approved invoices as JSON in the system prompt; the second answer replaces the first. Tokens, latency and cost of both calls are summed in one `extractions` row; `prompt_version` becomes `invoice-v2+supplier`. extraction cannot import counterparties/review (cycle), so `ExtractDocument` takes a `SupplierExamples` port implemented in `app/supplier_examples.py` (composition layer, wired in `worker.build_registry`). Evals do not use it (no history). Effect on accuracy is not measured yet.
 
 ## Known issues / environment
 

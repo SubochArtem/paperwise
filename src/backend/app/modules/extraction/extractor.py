@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -8,10 +9,10 @@ from pydantic import ValidationError
 from app.modules.extraction.document_content import DocumentContentError, load_document_content
 from app.modules.extraction.domain import InputMode, TokenPrices, input_mode, llm_cost
 from app.modules.extraction.ports import LLMProvider
-from app.modules.extraction.prompt import PROMPT_VERSION, build_request
-from app.modules.extraction.schemas import DocType, ExtractionOutput, Invoice
+from app.modules.extraction.prompt import PROMPT_VERSION, SUPPLIER_MEMORY_SUFFIX, build_request
+from app.modules.extraction.schemas import DocType, ExtractionOutput, Invoice, Party
 from app.shared.config import Settings
-from app.shared.llm import LLMError, LLMUsage
+from app.shared.llm import LLMError, LLMRequest, LLMResponse, LLMUsage
 
 
 @dataclass
@@ -31,13 +32,24 @@ class ExtractionAttempt:
     error: str | None = None
 
 
+type FindExamples = Callable[[Party], Awaitable[Sequence[Invoice]]]
+
+
 async def extract_file(
-    llm: LLMProvider, data: bytes, mime_type: str, settings: Settings
+    llm: LLMProvider,
+    data: bytes,
+    mime_type: str,
+    settings: Settings,
+    find_examples: FindExamples | None = None,
 ) -> ExtractionAttempt:
-    """Runs the production extraction on a file. Raises only retryable `LLMError`s."""
+    """Runs the production extraction on a file. Raises only retryable `LLMError`s.
+
+    With `find_examples`, a known supplier triggers a second call that shows its approved
+    invoices to the model; the second answer replaces the first one.
+    """
     attempt = ExtractionAttempt()
     try:
-        await _extract(attempt, llm, data, mime_type, settings)
+        await _extract(attempt, llm, data, mime_type, settings, find_examples=find_examples)
     except (DocumentContentError, ValidationError) as e:
         attempt.error = str(e)
     except LLMError as e:
@@ -48,7 +60,13 @@ async def extract_file(
 
 
 async def _extract(
-    attempt: ExtractionAttempt, llm: LLMProvider, data: bytes, mime_type: str, settings: Settings
+    attempt: ExtractionAttempt,
+    llm: LLMProvider,
+    data: bytes,
+    mime_type: str,
+    settings: Settings,
+    *,
+    find_examples: FindExamples | None,
 ) -> None:
     content = await asyncio.to_thread(
         load_document_content,
@@ -61,18 +79,43 @@ async def _extract(
     attempt.page_count = content.page_count
     attempt.input_mode = input_mode(content.page_modes)
 
-    response = await llm.complete_json(build_request(content.parts))
-    attempt.model = response.model
-    attempt.raw_response = response.raw or {"text": response.text}
-    attempt.usage = response.usage
-    attempt.latency_ms = response.latency_ms
-    prices = token_prices(settings)
-    if prices is not None:
-        attempt.cost = llm_cost(response.usage, prices)
-
-    output = ExtractionOutput.model_validate_json(response.text)
+    output = await _call(attempt, llm, build_request(content.parts), settings)
+    if find_examples is not None and output.invoice is not None:
+        examples = await find_examples(output.invoice.supplier)
+        if examples:
+            attempt.prompt_version = PROMPT_VERSION + SUPPLIER_MEMORY_SUFFIX
+            output = await _call(attempt, llm, build_request(content.parts, examples), settings)
     attempt.doc_type = output.doc_type
     attempt.invoice = output.invoice
+
+
+async def _call(
+    attempt: ExtractionAttempt, llm: LLMProvider, request: LLMRequest, settings: Settings
+) -> ExtractionOutput:
+    response = await llm.complete_json(request)
+    _record(attempt, response, settings)
+    return ExtractionOutput.model_validate_json(response.text)
+
+
+def _record(attempt: ExtractionAttempt, response: LLMResponse, settings: Settings) -> None:
+    """Usage, latency and cost add up over calls; the raw response is the latest one."""
+    attempt.model = response.model
+    attempt.raw_response = response.raw or {"text": response.text}
+    attempt.usage = _sum_usage(attempt.usage, response.usage)
+    attempt.latency_ms = (attempt.latency_ms or 0) + response.latency_ms
+    prices = token_prices(settings)
+    if prices is not None:
+        attempt.cost = (attempt.cost or Decimal(0)) + llm_cost(response.usage, prices)
+
+
+def _sum_usage(total: LLMUsage | None, usage: LLMUsage) -> LLMUsage:
+    if total is None:
+        return usage
+    return LLMUsage(
+        input_tokens=total.input_tokens + usage.input_tokens,
+        cached_input_tokens=total.cached_input_tokens + usage.cached_input_tokens,
+        output_tokens=total.output_tokens + usage.output_tokens,
+    )
 
 
 def token_prices(settings: Settings) -> TokenPrices | None:

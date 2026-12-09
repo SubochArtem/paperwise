@@ -1,8 +1,10 @@
 from collections.abc import Sequence
 
+from app.modules.extraction.schemas import Invoice
 from app.shared.llm import ContentPart, LLMRequest, TextPart
 
 PROMPT_VERSION = "invoice-v2"
+SUPPLIER_MEMORY_SUFFIX = "+supplier"
 
 SYSTEM_PROMPT = """\
 You extract data from business documents. The user message contains the document's pages, \
@@ -52,8 +54,21 @@ subtotal rows.
 """
 
 
-def build_request(pages: Sequence[ContentPart]) -> LLMRequest:
+def build_request(pages: Sequence[ContentPart], examples: Sequence[Invoice] = ()) -> LLMRequest:
     return LLMRequest(
-        system=SYSTEM_PROMPT,
+        system=SYSTEM_PROMPT + _examples_section(examples),
         content=[*pages, TextPart("Extract the data from the document above as JSON.")],
+    )
+
+
+def _examples_section(examples: Sequence[Invoice]) -> str:
+    if not examples:
+        return ""
+    rendered = "\n".join(e.model_dump_json(exclude_none=True) for e in examples)
+    return (
+        "\nThe supplier of this document was seen before. These are invoices from the same "
+        "supplier that a human has verified (one JSON object per line):\n"
+        f"{rendered}\n"
+        "Use them only as a guide to how this supplier writes names, tax IDs, units and "
+        "number formats. Every value in your answer must still come from the current document.\n"
     )

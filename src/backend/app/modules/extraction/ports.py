@@ -1,5 +1,9 @@
+from collections.abc import Sequence
 from typing import Protocol
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.extraction.schemas import Invoice, Party
 from app.shared.llm import LLMRequest, LLMResponse
 
 
@@ -11,3 +15,9 @@ class LLMProvider(Protocol):
 
 class FileStorage(Protocol):
     async def get(self, key: str) -> bytes: ...
+
+
+class SupplierExamples(Protocol):
+    async def __call__(self, session: AsyncSession, supplier: Party) -> Sequence[Invoice]:
+        """Approved invoices of the same supplier, newest first; empty when none or unknown."""
+        ...

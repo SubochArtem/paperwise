@@ -48,6 +48,7 @@ from app.shared.db import create_engine, create_session_factory
 from app.shared.events import Consumer, EventRegistry
 from app.shared.logging import configure_logging
 from app.shared.outbox import dispatch_pending, give_up_event, handle_event
+from app.supplier_examples import ApprovedSupplierExamples
 
 logger = structlog.get_logger(__name__)
 
@@ -64,7 +65,7 @@ def build_registry(
     sheets: SheetsClient | None = None,
     telegram: TelegramSender | None = None,
 ) -> EventRegistry:
-    extract_document = ExtractDocument(llm, storage, settings)
+    extract_document = ExtractDocument(llm, storage, settings, ApprovedSupplierExamples())
     run_export = RunExport(webhook, sheets)
     notify = Notify(telegram, settings.app_base_url)
     return EventRegistry(
