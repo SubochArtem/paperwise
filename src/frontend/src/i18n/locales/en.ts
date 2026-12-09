@@ -289,6 +289,16 @@ export const en = {
       manual: 'after review',
     },
   },
+  extractionSettings: {
+    title: 'Extraction',
+    description: 'How the model reads incoming documents.',
+    loading: 'Loading…',
+    loadError: 'Could not load extraction settings.',
+    saveError: 'Could not save the setting.',
+    supplierMemory: 'Supplier memory',
+    supplierMemoryHint:
+      'For a known supplier, read the document again with its previously approved invoices as examples. More accurate, but about twice the cost and time per document.',
+  },
   telegram: {
     title: 'Telegram',
     description:

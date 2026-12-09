@@ -25,6 +25,7 @@ import type {
 
 import type {
   ExtractionOut,
+  ExtractionSettingsOut,
   HTTPValidationError
 } from '../model';
 
@@ -33,6 +34,26 @@ import { apiFetch } from '../../client';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -283,4 +304,223 @@ export const useRerunExtraction = <TError = void | HTTPValidationError,
         TContext
       > => {
       return useMutation(getRerunExtractionMutationOptions(options), queryClient);
+    }
+    export type getExtractionSettingsResponse200 = {
+  data: ExtractionSettingsOut
+  status: 200
+}
+
+export type getExtractionSettingsResponse401 = {
+  data: void
+  status: 401
+}
+
+export type getExtractionSettingsResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type getExtractionSettingsResponseSuccess = (getExtractionSettingsResponse200) & {
+  headers: Headers;
+};
+export type getExtractionSettingsResponseError = (getExtractionSettingsResponse401 | getExtractionSettingsResponse422) & {
+  headers: Headers;
+};
+
+export type getExtractionSettingsResponse = (getExtractionSettingsResponseSuccess | getExtractionSettingsResponseError)
+
+export const getGetExtractionSettingsUrl = () => {
+
+
+
+
+  return `/api/extraction/settings`
+}
+
+/**
+ * @summary Get Extraction Settings
+ */
+export const getExtractionSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<getExtractionSettingsResponse> => {
+
+  return apiFetch<getExtractionSettingsResponse>(getGetExtractionSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetExtractionSettingsQueryKey = () => {
+    return [
+    `/api/extraction/settings`
+    ] as const;
+    }
+
+
+export const getGetExtractionSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getExtractionSettings>>, TError = void | HTTPValidationError>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExtractionSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetExtractionSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getExtractionSettings>>> = ({ signal }) => getExtractionSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getExtractionSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetExtractionSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getExtractionSettings>>>
+export type GetExtractionSettingsQueryError = void | HTTPValidationError
+
+
+/** @summary Get Extraction Settings */
+export function useGetExtractionSettings<TData = Awaited<ReturnType<typeof getExtractionSettings>>, TError = void | HTTPValidationError>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExtractionSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getExtractionSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getExtractionSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Extraction Settings */
+export function useGetExtractionSettings<TData = Awaited<ReturnType<typeof getExtractionSettings>>, TError = void | HTTPValidationError>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExtractionSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getExtractionSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getExtractionSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Extraction Settings */
+export function useGetExtractionSettings<TData = Awaited<ReturnType<typeof getExtractionSettings>>, TError = void | HTTPValidationError>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExtractionSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Extraction Settings */
+export function useGetExtractionSettings<TData = Awaited<ReturnType<typeof getExtractionSettings>>, TError = void | HTTPValidationError>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExtractionSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetExtractionSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type updateExtractionSettingsResponse200 = {
+  data: ExtractionSettingsOut
+  status: 200
+}
+
+export type updateExtractionSettingsResponse401 = {
+  data: void
+  status: 401
+}
+
+export type updateExtractionSettingsResponse422 = {
+  data: HTTPValidationError
+  status: 422
+}
+
+export type updateExtractionSettingsResponseSuccess = (updateExtractionSettingsResponse200) & {
+  headers: Headers;
+};
+export type updateExtractionSettingsResponseError = (updateExtractionSettingsResponse401 | updateExtractionSettingsResponse422) & {
+  headers: Headers;
+};
+
+export type updateExtractionSettingsResponse = (updateExtractionSettingsResponseSuccess | updateExtractionSettingsResponseError)
+
+export const getUpdateExtractionSettingsUrl = () => {
+
+
+
+
+  return `/api/extraction/settings`
+}
+
+/**
+ * @summary Update Extraction Settings
+ */
+export const updateExtractionSettings = async (extractionSettingsOut: ExtractionSettingsOut, options?: Parameters<typeof apiFetch>[1]): Promise<updateExtractionSettingsResponse> => {
+
+  return apiFetch<updateExtractionSettingsResponse>(getUpdateExtractionSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(extractionSettingsOut)
+  }
+);}
+
+
+
+
+
+export const getUpdateExtractionSettingsMutationKey = () => ['updateExtractionSettings'] as const;
+
+export const getUpdateExtractionSettingsMutationOptions = <TError = void | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateExtractionSettings>>, TError,UpdateExtractionSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateExtractionSettings>>, TError,UpdateExtractionSettingsMutationVariables, TContext> => {
+
+const mutationKey = getUpdateExtractionSettingsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateExtractionSettings>>, UpdateExtractionSettingsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateExtractionSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateExtractionSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateExtractionSettings>>>
+    export type UpdateExtractionSettingsMutationBody = ExtractionSettingsOut
+    export type UpdateExtractionSettingsMutationError = void | HTTPValidationError
+    export type UpdateExtractionSettingsMutationVariables = {data: ExtractionSettingsOut}
+
+    /** @summary Update Extraction Settings */
+export const useUpdateExtractionSettings = <TError = void | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateExtractionSettings>>, TError,UpdateExtractionSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateExtractionSettings>>,
+        TError,
+        UpdateExtractionSettingsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateExtractionSettingsMutationOptions(options), queryClient);
     }

@@ -34,3 +34,16 @@ class Extraction(Base):
     latency_ms: Mapped[int | None]
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ExtractionSettings(Base):
+    """A single row (id 1); no row means the defaults from the environment apply."""
+
+    __tablename__ = "settings"
+    __table_args__ = {"schema": "extraction"}  # noqa: RUF012
+
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    supplier_memory: Mapped[bool]
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
