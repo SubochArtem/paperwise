@@ -1,5 +1,6 @@
 import random
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -28,6 +29,8 @@ class InvoiceTemplate:
     name: str
     columns: tuple[LineColumn, ...]
     per_line_rate: bool  # the template prints a VAT rate per line, so rates may differ
+    doc_type: str = "invoice"
+    labels: Mapping[str, str] = field(default_factory=dict)  # overrides of LABELS["ru"]
 
 
 TEMPLATES: dict[str, InvoiceTemplate] = {
@@ -48,6 +51,69 @@ TEMPLATES: dict[str, InvoiceTemplate] = {
         ),
         InvoiceTemplate(
             "minimal", (_C.QUANTITY, _C.UNIT, _C.UNIT_PRICE, _C.VAT_RATE, _C.NET_AMOUNT), True
+        ),
+    )
+}
+
+_ALL_COLUMNS = (
+    _C.QUANTITY,
+    _C.UNIT,
+    _C.UNIT_PRICE,
+    _C.NET_AMOUNT,
+    _C.VAT_RATE,
+    _C.VAT_AMOUNT,
+    _C.GROSS_AMOUNT,
+)
+
+# Russian only: acts, UPDs and waybills are Russian-practice documents.
+DOCUMENT_TEMPLATES: dict[str, InvoiceTemplate] = {
+    t.name: t
+    for t in (
+        InvoiceTemplate(
+            "act",
+            (_C.QUANTITY, _C.UNIT, _C.UNIT_PRICE, _C.NET_AMOUNT),
+            False,
+            "act",
+            {
+                "title": "Акт № {number} от {date}",
+                "supplier": "Исполнитель",
+                "buyer": "Заказчик",
+                "description": "Наименование работ, услуг",
+                "thanks": "Вышеперечисленные услуги выполнены полностью и в срок. "
+                "Заказчик претензий по объёму, качеству и срокам оказания услуг не имеет.",
+                "director": "От исполнителя",
+                "accountant": "От заказчика",
+            },
+        ),
+        InvoiceTemplate(
+            "upd",
+            _ALL_COLUMNS,
+            True,
+            "upd",
+            {
+                "title": "Универсальный передаточный документ № {number} от {date}",
+                "supplier": "Продавец",
+                "buyer": "Покупатель",
+                "description": "Наименование товара (описание работ, услуг)",
+                "thanks": "Статус: 1 — счёт-фактура и передаточный документ (акт).",
+                "director": "Руководитель организации",
+                "accountant": "Главный бухгалтер",
+            },
+        ),
+        InvoiceTemplate(
+            "waybill",
+            (_C.QUANTITY, _C.UNIT, _C.UNIT_PRICE, _C.NET_AMOUNT, _C.VAT_RATE, _C.GROSS_AMOUNT),
+            True,
+            "waybill",
+            {
+                "title": "Товарная накладная № {number} от {date}",
+                "supplier": "Грузоотправитель",
+                "buyer": "Грузополучатель",
+                "description": "Наименование, характеристика, сорт, артикул товара",
+                "thanks": "Груз принял, претензий по количеству и внешнему виду товара не имею.",
+                "director": "Отпуск груза разрешил",
+                "accountant": "Груз получил",
+            },
         ),
     )
 }
@@ -208,7 +274,7 @@ def _cell(column: LineColumn, value: Any, profile: Profile) -> str:
 def invoice_context(
     invoice: Invoice, template: InvoiceTemplate, profile: Profile, rng: random.Random
 ) -> dict[str, Any]:
-    labels = LABELS[profile.language]
+    labels = LABELS[profile.language] | dict(template.labels)
     date_style = rng.randrange(2)
 
     def fmt_date(value: date) -> str:

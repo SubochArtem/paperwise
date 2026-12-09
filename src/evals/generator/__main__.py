@@ -8,8 +8,23 @@ import typer
 
 from generator.dataset import DEFAULT_VARIANTS, Options, generate
 from generator.model import Variant
+from generator.render import DOCUMENT_TEMPLATES
 
 DEFAULT_OUT = Path(__file__).resolve().parents[1] / "data" / "generated"
+
+
+def _parse_shares(raw: str | None) -> dict[str, float]:
+    shares: dict[str, float] = {}
+    for part in (raw or "").split(","):
+        if part.strip():
+            name, _, value = part.partition("=")
+            if name.strip() not in DOCUMENT_TEMPLATES:
+                raise typer.BadParameter(f"unknown document type {name!r}")
+            shares[name.strip()] = float(value)
+    if sum(shares.values()) > 1:
+        raise typer.BadParameter("shares must add up to at most 1")
+    return shares
+
 
 app = typer.Typer(add_completion=False)
 
@@ -32,6 +47,10 @@ def main(
     suppliers: Annotated[
         int, typer.Option(min=0, help="Reuse this many suppliers across samples (0: all unique)")
     ] = 0,
+    document_types: Annotated[
+        str | None,
+        typer.Option(help="Share of act,upd,waybill among Russian samples, e.g. act=0.1,upd=0.1"),
+    ] = None,
     workers: Annotated[int, typer.Option(min=1)] = max(1, (os.cpu_count() or 2) // 2),
     out: Annotated[Path, typer.Option(help="Base output directory")] = DEFAULT_OUT,
 ) -> None:
@@ -48,6 +67,7 @@ def main(
         defect_rate=defect_rate,
         other_rate=other_rate,
         supplier_pool=suppliers,
+        document_types=_parse_shares(document_types),
     )
     out_dir = out / name
     truths = generate(options, out_dir, workers)
