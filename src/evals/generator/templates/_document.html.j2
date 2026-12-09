@@ -1,0 +1,36 @@
+{% extends "base.html.j2" %}
+{% block style %}
+  h1 { font-size: 1.3em; margin: 6pt 0 8pt; color: {{ style.accent }}; }
+  .parties td { padding: 3pt 0; vertical-align: top; }
+  .parties td:first-child { width: 22%; font-weight: bold; }
+  .lines th, .lines td { border: 1px solid #000; }
+  .lines th { background: #eee; text-align: center; }
+{% endblock %}
+{% block body %}
+<h1>{{ title }}</h1>
+<table class="parties">
+  <tr><td>{{ labels.supplier }}:</td>
+      <td>{{ supplier.name }}, {{ tax_id_label }} {{ supplier.tax_id }}, {{ supplier.address }}</td></tr>
+  <tr><td>{{ labels.buyer }}:</td>
+      <td>{{ buyer.name }}{% if buyer.tax_id %}, {{ tax_id_label }} {{ buyer.tax_id }}{% endif %}, {{ buyer.address }}</td></tr>
+  {% block extra %}{% endblock %}
+</table>
+<table class="lines">
+  <thead><tr>
+    <th>{{ labels.row }}</th><th>{{ labels.description }}</th>
+    {% for c in columns %}<th>{{ labels[c] }}</th>{% endfor %}
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>{% for cell in row %}<td{% if loop.index0 != 1 and columns[loop.index0 - 2] != "unit" %} class="num"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+<table class="totals">
+  {% for label, value in totals %}<tr><td class="num">{{ label }}:</td><td class="num">{{ value }}</td></tr>{% endfor %}
+</table>
+<p class="muted">{{ labels.thanks }}</p>
+<table class="signatures">
+  <tr><td>{{ labels.director }} ______________</td><td>{{ labels.accountant }} ______________</td></tr>
+</table>
+{% endblock %}

@@ -206,3 +206,32 @@ def test_supplier_pool_repeats_suppliers_with_stable_details() -> None:
     for t in truths:
         by_supplier.setdefault(t["invoice"]["supplier"]["name"], set()).add(t["template"])
     assert all(len(templates) == 1 for templates in by_supplier.values())
+
+
+def test_document_types_render_and_keep_default_stream(tmp_path: Path) -> None:
+    base = Options(count=6, seed=4, reference_date=REFERENCE, variants={Variant.TEXT: 1})
+    assert [make_sample(i, base).truth for i in range(6)] == [
+        make_sample(i, Options(**{**base.__dict__, "document_types": {}})).truth for i in range(6)
+    ]
+
+    options = Options(
+        count=24,
+        seed=4,
+        reference_date=REFERENCE,
+        variants={Variant.TEXT: 1},
+        other_rate=0,
+        profiles={"ru": 1},
+        defect_rate=0.5,
+        document_types={"act": 0.3, "upd": 0.3, "waybill": 0.3},
+    )
+    truths = generate(options, tmp_path)
+    assert {t["doc_type"] for t in truths} == {"invoice", "act", "upd", "waybill"}
+    for truth in truths:
+        invoice = truth["invoice"]
+        assert truth["template"] == truth["doc_type"] or truth["doc_type"] == "invoice"
+        if truth["doc_type"] != "invoice":
+            assert invoice["due_date"] is None
+            assert "due_before_issue" not in truth["defects"]
+        text = _pdf_text(tmp_path / truth["file"])
+        for value in (invoice["number"], invoice["supplier"]["name"]):
+            assert value in text, (truth["id"], value)

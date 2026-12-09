@@ -3,7 +3,7 @@ import json
 import random
 from collections.abc import Iterator, Mapping
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from functools import partial
 from pathlib import Path
@@ -14,10 +14,16 @@ from faker import Faker
 from generator import noise
 from generator.model import EXPECTED_ISSUES, Defect, Party, Variant, invoice_truth
 from generator.profiles import PROFILES, Profile
-from generator.render import TEMPLATES, invoice_context, other_context, render_pdf
+from generator.render import (
+    DOCUMENT_TEMPLATES,
+    TEMPLATES,
+    invoice_context,
+    other_context,
+    render_pdf,
+)
 from generator.spec import make_invoice, make_party
 
-GENERATOR_VERSION = 1
+GENERATOR_VERSION = 2
 
 DEFAULT_PROFILES = {"ru": 0.45, "by": 0.15, "en": 0.2, "de": 0.2}
 DEFAULT_VARIANTS = {Variant.TEXT: 0.5, Variant.SCAN: 0.35, Variant.PHOTO: 0.15}
@@ -36,6 +42,9 @@ class Options:
     max_lines: int = 40
     # With a pool, suppliers repeat across samples and keep their profile, details and template.
     supplier_pool: int = 0
+    # Weights of document types besides "invoice" (act, upd, waybill); only Russian profiles
+    # have them. Empty keeps the random stream, and so existing datasets, unchanged.
+    document_types: Mapping[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -54,6 +63,12 @@ def sample_seed(seed: int, index: int) -> int:
 
 def _pick[T](rng: random.Random, weights: Mapping[T, float]) -> T:
     return rng.choices(list(weights), weights=list(weights.values()))[0]
+
+
+def _printed(truth: dict[str, Any], doc_type: str) -> dict[str, Any]:
+    if doc_type != "invoice":  # these layouts print no bank details
+        truth["supplier"]["bank_account"] = None
+    return truth
 
 
 def _output(pdf: bytes, variant: Variant, seed: int) -> tuple[Variant, bytes, str]:
@@ -114,9 +129,19 @@ def make_sample(index: int, options: Options) -> Sample:
         template = TEMPLATES[
             pool_supplier.template if pool_supplier else rng.choice(sorted(TEMPLATES))
         ]
+        if options.document_types and profile.language == "ru":
+            weights = {"invoice": max(0.0, 1 - sum(options.document_types.values()))}
+            doc_type = _pick(rng, weights | dict(options.document_types))
+            if doc_type != "invoice":
+                template = DOCUMENT_TEMPLATES[doc_type]
         defects: list[Defect] = []
         if rng.random() < options.defect_rate:
-            allowed = [d for d in Defect if d is not Defect.INVALID_TAX_ID or profile.has_checksum]
+            allowed = [
+                d
+                for d in Defect
+                if (d is not Defect.INVALID_TAX_ID or profile.has_checksum)
+                and (d is not Defect.DUE_BEFORE_ISSUE or template.doc_type == "invoice")
+            ]
             defects.append(rng.choice(allowed))
         invoice = make_invoice(
             fake,
@@ -128,11 +153,13 @@ def make_sample(index: int, options: Options) -> Sample:
             defects=defects,
             supplier=pool_supplier.party if pool_supplier else None,
         )
+        if template.doc_type != "invoice":
+            invoice = replace(invoice, due_date=None)
         pdf = render_pdf(template.name, invoice_context(invoice, template, profile, rng))
         variant, data, ext = _output(pdf, variant, seed)
         truth = {
-            "doc_type": "invoice",
-            "invoice": invoice_truth(invoice, template.columns),
+            "doc_type": template.doc_type,
+            "invoice": _printed(invoice_truth(invoice, template.columns), template.doc_type),
             "expected_issues": [EXPECTED_ISSUES[d] for d in defects],
             "template": template.name,
             "defects": [str(d) for d in defects],
@@ -184,6 +211,7 @@ def generate(options: Options, out_dir: Path, workers: int = 1) -> list[dict[str
         "defect_rate": options.defect_rate,
         "other_rate": options.other_rate,
         "supplier_pool": options.supplier_pool,
+        "document_types": dict(options.document_types),
     }
     (out_dir / "dataset.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     return truths
