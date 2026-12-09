@@ -8,7 +8,7 @@ from enum import StrEnum
 from uuid import UUID
 
 from app.modules.counterparties.public import CounterpartyMatch, MatchMethod
-from app.modules.extraction.public import DocType, Invoice, InvoiceLine, Party
+from app.modules.extraction.public import FINANCIAL_TYPES, DocType, Invoice, InvoiceLine, Party
 
 CENT = Decimal("0.01")
 # Unit prices are often printed rounded to cents while the line total is computed exactly.
@@ -62,6 +62,7 @@ class Issue:
 
 @dataclass(frozen=True)
 class InvoiceKey:
+    doc_type: str
     supplier_key: str | None
     number_key: str | None
     currency: str | None
@@ -91,11 +92,15 @@ def validate(
     `supplier_totals` holds the supplier's recent gross totals in the same currency;
     `amount_limits` maps a currency code to the largest gross total that may be auto-approved.
     """
-    if doc_type != DocType.INVOICE or invoice is None:
+    if doc_type not in FINANCIAL_TYPES or invoice is None:
         return [
-            Issue(Rule.NOT_INVOICE, Severity.ERROR, "The document is not recognized as an invoice")
+            Issue(
+                Rule.NOT_INVOICE,
+                Severity.ERROR,
+                "The document is not recognized as an invoice, act, UPD or waybill",
+            )
         ]
-    key = invoice_key(invoice)
+    key = invoice_key(invoice, doc_type)
     return [
         *check_required_fields(invoice),
         *check_lines(invoice.lines),
@@ -387,7 +392,8 @@ def check_duplicate(key: InvoiceKey, prior: Sequence[PriorInvoice]) -> list[Issu
         return []
     for other in prior:
         if (
-            other.key.supplier_key == key.supplier_key
+            other.key.doc_type == key.doc_type
+            and other.key.supplier_key == key.supplier_key
             and other.key.number_key == key.number_key
             and other.key.currency == key.currency
             and other.key.gross_total == key.gross_total
@@ -396,7 +402,7 @@ def check_duplicate(key: InvoiceKey, prior: Sequence[PriorInvoice]) -> list[Issu
                 Issue(
                     Rule.DUPLICATE,
                     Severity.ERROR,
-                    "An invoice with the same supplier, number and total already exists",
+                    "Same type, supplier, number and total as an existing document",
                     "number",
                     {"document_id": str(other.document_id)},
                 )
@@ -454,8 +460,9 @@ def check_amount_limit(
     ]
 
 
-def invoice_key(invoice: Invoice) -> InvoiceKey:
+def invoice_key(invoice: Invoice, doc_type: DocType) -> InvoiceKey:
     return InvoiceKey(
+        doc_type=doc_type.value,
         supplier_key=supplier_key(invoice.supplier),
         number_key=number_key(invoice.number),
         currency=invoice.currency.upper() if invoice.currency else None,

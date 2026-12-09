@@ -10,5 +10,8 @@ export type DocType = typeof DocType[keyof typeof DocType];
 
 export const DocType = {
   invoice: 'invoice',
+  act: 'act',
+  upd: 'upd',
+  waybill: 'waybill',
   other: 'other',
 } as const;

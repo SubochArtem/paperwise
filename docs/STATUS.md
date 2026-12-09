@@ -3,8 +3,8 @@
 ## Current
 
 - Milestone: **M7 — Evals & analytics**
-- Branch: `feat/extraction-supplier-memory` (done, ready to merge)
-- Next step: M8 remaining: GitHub + CI, CD to Azure (both wait for the user's go-ahead), more document types. Scan/photo accuracy is capped by OCR noise, see notes.
+- Branch: `feat/extraction-doc-types` (done, ready to merge)
+- Next step: M8 remaining: GitHub + CI, CD to Azure (both wait for the user's go-ahead), contract analysis; eval generator templates for act / UPD / waybill. Scan/photo accuracy is capped by OCR noise, see notes.
 
 ## Milestones
 
@@ -64,7 +64,8 @@ Each milestone ends with a user review checkpoint.
 - [ ] GitHub repo, CI (lint, typecheck, tests, quick eval)
 - [ ] CD to Azure VM on merge to `main` (Docker Compose + Caddy)
 - [x] Supplier memory (few-shot from approved documents)
-- [ ] More document types (act, UPD, waybill), contract analysis
+- [x] More document types (act, UPD, waybill)
+- [ ] Contract analysis
 - [x] Mailbox polling (IMAP): mailboxes managed in the UI (stored in DB), mailbox opened read-only, last processed UID tracked in DB, history not imported on first start
 
 ## Decisions
@@ -140,6 +141,8 @@ Each milestone ends with a user review checkpoint.
 - Supplier memory (user decision: second pass): after the normal call, if the extracted supplier matches a counterparty with ≥ 2 approved documents (no tax ID conflict), the call is repeated with the 2 newest approved invoices as JSON in the system prompt; the second answer replaces the first. Tokens, latency and cost of both calls are summed in one `extractions` row; `prompt_version` becomes `invoice-v2+supplier`. extraction cannot import counterparties/review (cycle), so `ExtractDocument` takes a `SupplierExamples` port implemented in `app/supplier_examples.py` (composition layer, wired in `worker.build_registry`); it is switched on the Settings page (`GET/PUT /api/extraction/settings`, single row in `extraction.settings`, read on every extraction so no restart is needed); `EXTRACTION_SUPPLIER_MEMORY` is only the default while no row exists (default on; it roughly doubles cost and latency per known supplier). Evals do not use it (no history). Examples are rendered with `null` fields kept: with `exclude_none` the model invented units for templates without a unit column (exact 83% → 80%).
 
 - Supplier memory eval: generator `--suppliers N` reuses N suppliers (stable details and template per supplier); `python -m app.eval run ... --supplier-memory` uses ground truth of the other defect-free samples of the same supplier as the history (≥ 2, 2 newest). Dataset `suppliers` (60 samples, 6 suppliers, `--seed 7 --other-rate 0 --reference-date 2026-12-08`): baseline exact 83.3% / 85.0% (two runs), unsafe auto 8 / 7; with memory exact 90.0%, unsafe auto 5, fields 99.5 → 99.7%; cost per document ×1.75 ($0.0005 → $0.0011), mean latency ×1.8. Single runs, n=60, noise about ±2 pp: a real but modest gain, with perfect supplier matching and clean history. Real-world effect depends on counterparty matching and on history that includes unreviewed auto-approvals.
+
+- Document types: `act`, `upd`, `waybill` are classified by the same single call (prompt `documents-v1`) and extracted into the `Invoice` shape (`FINANCIAL_TYPES`); validation rules, review and export are unchanged. Duplicate check is per type (`validation_runs.doc_type`; old rows count as `invoice`), so an invoice and an act with the same number do not clash. Eval on the invoice dataset after the prompt change: exact 80%, fields 99.4%, no regression. Not measured on real acts/UPDs yet: the generator has no such templates.
 
 ## Known issues / environment
 

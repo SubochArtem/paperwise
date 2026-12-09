@@ -10,7 +10,14 @@ from app.modules.extraction.domain import normalize_amount, normalize_rate
 
 class DocType(StrEnum):
     INVOICE = "invoice"
+    ACT = "act"
+    UPD = "upd"
+    WAYBILL = "waybill"
     OTHER = "other"
+
+
+# Types extracted into the `Invoice` shape and run through validation.
+FINANCIAL_TYPES = frozenset({DocType.INVOICE, DocType.ACT, DocType.UPD, DocType.WAYBILL})
 
 
 Amount = Annotated[Decimal | None, BeforeValidator(normalize_amount)]

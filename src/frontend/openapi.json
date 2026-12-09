@@ -2509,6 +2509,9 @@
         "type": "string",
         "enum": [
           "invoice",
+          "act",
+          "upd",
+          "waybill",
           "other"
         ],
         "title": "DocType"

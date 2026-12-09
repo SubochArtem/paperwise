@@ -74,6 +74,14 @@ def test_valid_invoice_has_no_issues() -> None:
     assert decide(issues) == Decision.AUTO
 
 
+@pytest.mark.parametrize("doc_type", [DocType.ACT, DocType.UPD, DocType.WAYBILL])
+def test_other_financial_types_are_validated(doc_type: DocType) -> None:
+    ok = validate(doc_type, make_invoice(), today=TODAY, counterparty=KNOWN)
+    bad = validate(doc_type, make_invoice(gross_total="1.00"), today=TODAY, counterparty=KNOWN)
+    assert ok == []
+    assert Rule.GROSS_TOTAL_MISMATCH in [i.rule for i in bad]
+
+
 @pytest.mark.parametrize(
     ("doc_type", "invoice"), [(DocType.OTHER, None), (None, None), (DocType.INVOICE, None)]
 )
@@ -210,17 +218,21 @@ def test_dates() -> None:
 def test_duplicate() -> None:
     invoice = make_invoice()
     other_id = uuid7()
-    same = PriorInvoice(other_id, invoice_key(make_invoice(number="inv 42")))
-    other_total = PriorInvoice(uuid7(), invoice_key(make_invoice(gross_total="1.00")))
+    same = PriorInvoice(other_id, invoice_key(make_invoice(number="inv 42"), DocType.INVOICE))
+    other_total = PriorInvoice(
+        uuid7(), invoice_key(make_invoice(gross_total="1.00"), DocType.INVOICE)
+    )
+    other_type = PriorInvoice(uuid7(), invoice_key(make_invoice(number="inv 42"), DocType.ACT))
     other_supplier = PriorInvoice(
-        uuid7(), invoice_key(make_invoice(supplier={"name": "X", "tax_id": "100582333"}))
+        uuid7(),
+        invoice_key(make_invoice(supplier={"name": "X", "tax_id": "100582333"}), DocType.INVOICE),
     )
 
     issues = check(invoice, prior=[other_total, other_supplier, same])
 
     assert rules(issues) == [(Rule.DUPLICATE, "number")]
     assert issues[0].params == {"document_id": str(other_id)}
-    assert check(invoice, prior=[other_total, other_supplier]) == []
+    assert check(invoice, prior=[other_total, other_supplier, other_type]) == []
 
 
 @pytest.mark.parametrize(
