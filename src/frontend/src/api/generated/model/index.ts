@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './analyticsSummary';
 export * from './approveRequest';
 export * from './bodyUploadDocument';
 export * from './correctionOut';
@@ -15,6 +16,7 @@ export * from './counterpartyList';
 export * from './counterpartyOut';
 export * from './csvRows';
 export * from './currentUser';
+export * from './dayVolume';
 export * from './decision';
 export * from './docType';
 export * from './documentDetails';
@@ -37,6 +39,7 @@ export * from './exportTargetIn';
 export * from './exportTargetOut';
 export * from './extractionOut';
 export * from './fieldError';
+export * from './getAnalyticsSummaryParams';
 export * from './getDocumentFileParams';
 export * from './googleSheetsAccount';
 export * from './googleSheetsConfigIn';
@@ -48,6 +51,7 @@ export * from './invoiceInput';
 export * from './invoiceLineInput';
 export * from './invoiceLineOutput';
 export * from './invoiceOutput';
+export * from './issueCount';
 export * from './issueOut';
 export * from './issueOutParams';
 export * from './jobStatus';
@@ -76,6 +80,7 @@ export * from './statusChange';
 export * from './telegramLinkCodeResponse';
 export * from './telegramLinkInfo';
 export * from './telegramStatus';
+export * from './totals';
 export * from './uploadDocumentResponse';
 export * from './validationError';
 export * from './validationErrorCtx';

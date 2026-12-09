@@ -1807,10 +1807,95 @@
           }
         }
       }
+    },
+    "/api/analytics/summary": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Get Analytics Summary",
+        "description": "Documents finished (approved or rejected) in the last `days` local days, today included.",
+        "operationId": "get_analytics_summary",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "default": 30,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "UTC",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "422": {
+            "description": "Unknown time zone"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AnalyticsSummary": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Totals"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/DayVolume"
+            },
+            "type": "array",
+            "title": "Daily"
+          },
+          "top_issues": {
+            "items": {
+              "$ref": "#/components/schemas/IssueCount"
+            },
+            "type": "array",
+            "title": "Top Issues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "totals",
+          "daily",
+          "top_issues"
+        ],
+        "title": "AnalyticsSummary"
+      },
       "ApproveRequest": {
         "properties": {
           "invoice": {
@@ -2134,6 +2219,35 @@
           "role"
         ],
         "title": "CurrentUser"
+      },
+      "DayVolume": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "auto_approved": {
+            "type": "integer",
+            "title": "Auto Approved"
+          },
+          "reviewed": {
+            "type": "integer",
+            "title": "Reviewed"
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "auto_approved",
+          "reviewed",
+          "rejected"
+        ],
+        "title": "DayVolume"
       },
       "Decision": {
         "type": "string",
@@ -3774,6 +3888,24 @@
         "type": "object",
         "title": "InvoiceLine"
       },
+      "IssueCount": {
+        "properties": {
+          "rule_code": {
+            "type": "string",
+            "title": "Rule Code"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule_code",
+          "count"
+        ],
+        "title": "IssueCount"
+      },
       "IssueOut": {
         "properties": {
           "rule": {
@@ -4592,6 +4724,99 @@
           "link"
         ],
         "title": "TelegramStatus"
+      },
+      "Totals": {
+        "properties": {
+          "finished": {
+            "type": "integer",
+            "title": "Finished"
+          },
+          "approved": {
+            "type": "integer",
+            "title": "Approved"
+          },
+          "auto_approved": {
+            "type": "integer",
+            "title": "Auto Approved"
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected"
+          },
+          "stp_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stp Rate"
+          },
+          "avg_corrections": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Corrections"
+          },
+          "cost_total": {
+            "type": "string",
+            "title": "Cost Total"
+          },
+          "cost_avg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Avg"
+          },
+          "median_seconds_auto": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Seconds Auto"
+          },
+          "median_seconds_reviewed": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Seconds Reviewed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "finished",
+          "approved",
+          "auto_approved",
+          "rejected",
+          "stp_rate",
+          "avg_corrections",
+          "cost_total",
+          "cost_avg",
+          "median_seconds_auto",
+          "median_seconds_reviewed"
+        ],
+        "title": "Totals"
       },
       "UploadDocumentResponse": {
         "properties": {
