@@ -302,6 +302,16 @@ export const ru: Translation = {
       manual: 'после проверки',
     },
   },
+  extractionSettings: {
+    title: 'Извлечение',
+    description: 'Как модель читает входящие документы.',
+    loading: 'Загрузка…',
+    loadError: 'Не удалось загрузить настройки извлечения.',
+    saveError: 'Не удалось сохранить настройку.',
+    supplierMemory: 'Память о поставщике',
+    supplierMemoryHint:
+      'Для известного поставщика документ читается повторно с его ранее утверждёнными счетами в качестве примеров. Точнее, но примерно вдвое дороже и дольше.',
+  },
   telegram: {
     title: 'Telegram',
     description:

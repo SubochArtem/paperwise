@@ -619,6 +619,82 @@
         }
       }
     },
+    "/api/extraction/settings": {
+      "get": {
+        "tags": [
+          "extraction"
+        ],
+        "summary": "Get Extraction Settings",
+        "operationId": "get_extraction_settings",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractionSettingsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "extraction"
+        ],
+        "summary": "Update Extraction Settings",
+        "operationId": "update_extraction_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtractionSettingsOut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractionSettingsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/documents/{document_id}/issues": {
       "get": {
         "tags": [
@@ -3451,6 +3527,19 @@
           "created_at"
         ],
         "title": "ExtractionOut"
+      },
+      "ExtractionSettingsOut": {
+        "properties": {
+          "supplier_memory": {
+            "type": "boolean",
+            "title": "Supplier Memory"
+          }
+        },
+        "type": "object",
+        "required": [
+          "supplier_memory"
+        ],
+        "title": "ExtractionSettingsOut"
       },
       "FieldError": {
         "properties": {

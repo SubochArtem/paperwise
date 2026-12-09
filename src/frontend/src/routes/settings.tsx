@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
+import { ExtractionSettings } from '@/extraction/extraction-settings'
 import { ExportTargets } from '@/export/export-targets'
 import { MailboxSettings } from '@/mailboxes/mailbox-settings'
 import { TelegramSettings } from '@/notifications/telegram-settings'
@@ -16,6 +17,7 @@ function SettingsPage() {
         <h1 className="text-2xl font-semibold">{t('nav.settings')}</h1>
         <p className="text-muted-foreground">{t('pages.settings')}</p>
       </header>
+      <ExtractionSettings />
       <TelegramSettings />
       <MailboxSettings />
       <ExportTargets />

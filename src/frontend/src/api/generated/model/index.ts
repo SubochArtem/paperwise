@@ -38,6 +38,7 @@ export * from './exportJobOut';
 export * from './exportTargetIn';
 export * from './exportTargetOut';
 export * from './extractionOut';
+export * from './extractionSettingsOut';
 export * from './fieldError';
 export * from './getAnalyticsSummaryParams';
 export * from './getDocumentFileParams';

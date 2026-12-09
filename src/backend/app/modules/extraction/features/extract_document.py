@@ -11,6 +11,7 @@ from app.modules.extraction.events import (
     ExtractionStarted,
 )
 from app.modules.extraction.extractor import extract_file
+from app.modules.extraction.features.extraction_settings import supplier_memory_enabled
 from app.modules.extraction.models import Extraction
 from app.modules.extraction.ports import FileStorage, LLMProvider, SupplierExamples
 from app.modules.extraction.prompt import PROMPT_VERSION
@@ -65,7 +66,9 @@ class ExtractDocument:
         self, session: AsyncSession, extraction: Extraction, event: ExtractionStarted
     ) -> None:
         data = await self.storage.get(event.file_key)
-        find_examples = partial(self.examples, session) if self.examples is not None else None
+        find_examples = None
+        if self.examples is not None and await supplier_memory_enabled(session, self.settings):
+            find_examples = partial(self.examples, session)
         attempt = await extract_file(self.llm, data, event.mime_type, self.settings, find_examples)
         extraction.prompt_version = attempt.prompt_version
         extraction.page_count = attempt.page_count

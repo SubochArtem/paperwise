@@ -13,7 +13,7 @@ from app.modules.extraction.events import (
     ExtractionStarted,
 )
 from app.modules.extraction.features.extract_document import ExtractDocument
-from app.modules.extraction.models import Extraction
+from app.modules.extraction.models import Extraction, ExtractionSettings
 from app.modules.extraction.prompt import PROMPT_VERSION
 from app.modules.extraction.schemas import Invoice, Party
 from app.modules.extraction.tests.fakes import FakeLLMProvider, InMemoryFileStorage
@@ -265,3 +265,13 @@ async def test_unknown_supplier_keeps_single_call(session: AsyncSession) -> None
     assert len(llm.requests) == 1
     [extraction] = await extractions(session)
     assert extraction.prompt_version == PROMPT_VERSION
+
+
+async def test_supplier_memory_setting_in_db_overrides_default(session: AsyncSession) -> None:
+    session.add(ExtractionSettings(supplier_memory=False))
+    await session.flush()
+    llm = FakeLLMProvider(json.dumps(INVOICE_OUTPUT))
+
+    await with_examples(llm, StubExamples([Invoice(number="7")]))(session, started())
+
+    assert len(llm.requests) == 1
