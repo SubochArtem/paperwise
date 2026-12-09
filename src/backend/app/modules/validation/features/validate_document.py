@@ -46,8 +46,9 @@ async def validate_document(
     if result is None:
         raise LookupError(f"Extraction {event.extraction_id} not found")
 
-    invoice = result.invoice if result.doc_type == extraction.DocType.INVOICE else None
-    key = invoice_key(invoice) if invoice is not None else None
+    financial = result.doc_type in extraction.FINANCIAL_TYPES
+    invoice = result.invoice if financial else None
+    key = invoice_key(invoice, result.doc_type) if invoice is not None and result.doc_type else None
     counterparty = (
         await counterparties.match(session, invoice.supplier.name, invoice.supplier.tax_id)
         if invoice is not None
@@ -74,6 +75,7 @@ async def validate_document(
         extraction_id=event.extraction_id,
         decision=decision,
         counterparty_id=counterparty.counterparty_id if counterparty else None,
+        doc_type=key.doc_type if key else None,
         supplier_key=key.supplier_key if key else None,
         number_key=key.number_key if key else None,
         currency=key.currency if key else None,
@@ -135,7 +137,13 @@ async def _same_number(
     return [
         PriorInvoice(
             document_id=r.document_id,
-            key=InvoiceKey(r.supplier_key, r.number_key, r.currency, r.gross_total),
+            key=InvoiceKey(
+                r.doc_type or extraction.DocType.INVOICE.value,
+                r.supplier_key,
+                r.number_key,
+                r.currency,
+                r.gross_total,
+            ),
         )
         for r in runs
         if r.document_id not in rejected

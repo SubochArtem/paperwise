@@ -9,7 +9,7 @@ from datetime import date
 from decimal import Decimal
 
 from app.modules.evals.schemas import FieldError, GroupMetrics, RunSummary
-from app.modules.extraction.public import DocType, Invoice
+from app.modules.extraction.public import FINANCIAL_TYPES, DocType, Invoice
 
 COST_QUANTUM = Decimal("0.000001")
 RATIO_DIGITS = 4
@@ -127,8 +127,8 @@ def score_sample(
     latency_ms: int | None = None,
 ) -> SampleScore:
     # Invoice data of a document classified as something else is never used downstream.
-    want = expected_invoice if expected_doc_type == DocType.INVOICE else None
-    got = invoice if doc_type == DocType.INVOICE else None
+    want = expected_invoice if expected_doc_type in FINANCIAL_TYPES else None
+    got = invoice if doc_type in FINANCIAL_TYPES else None
     total, errors = compare_invoices(want, got)
     return SampleScore(
         variant=variant,

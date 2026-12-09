@@ -20,6 +20,7 @@ class ValidationRun(Base):
     decision: Mapped[str] = mapped_column(String(20))
     counterparty_id: Mapped[UUID | None]
     # Normalized invoice key, kept for duplicate and amount-anomaly checks of later documents.
+    doc_type: Mapped[str | None] = mapped_column(String(50))
     supplier_key: Mapped[str | None] = mapped_column(String(300), index=True)
     number_key: Mapped[str | None] = mapped_column(String(100), index=True)
     currency: Mapped[str | None] = mapped_column(String(3))

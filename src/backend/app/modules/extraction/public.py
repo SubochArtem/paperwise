@@ -14,9 +14,10 @@ from app.modules.extraction.extractor import ExtractionAttempt, FindExamples, ex
 from app.modules.extraction.models import Extraction
 from app.modules.extraction.ports import LLMProvider
 from app.modules.extraction.prompt import PROMPT_VERSION
-from app.modules.extraction.schemas import DocType, Invoice, InvoiceLine, Party
+from app.modules.extraction.schemas import FINANCIAL_TYPES, DocType, Invoice, InvoiceLine, Party
 
 __all__ = [
+    "FINANCIAL_TYPES",
     "PROMPT_VERSION",
     "SUPPLIER_MEMORY_EXAMPLE_COUNT",
     "SUPPLIER_MEMORY_MIN_APPROVED",
