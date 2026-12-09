@@ -3,8 +3,8 @@
 ## Current
 
 - Milestone: **M7 — Evals & analytics**
-- Branch: none
-- Next step: Evals screens (runs list, run details, run comparison); scan/photo accuracy is a known weak spot, see notes. Last M7 feature, so ask the user for review before merging.
+- Branch: `feat/frontend-evals` (ready, awaiting user review: last M7 feature)
+- Next step: after merge, M7 review checkpoint, then M8. Scan/photo accuracy is a known weak spot, see notes.
 
 ## Milestones
 
@@ -58,7 +58,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Synthetic invoice generator (Jinja2, WeasyPrint, Faker, Augraphy)
 - [x] Eval CLI + results stored in DB (`python -m app.eval`, `evals` module, `GET /api/evals/runs*`)
 - [x] Analytics projection + dashboard (`GET /api/analytics/summary`, `/dashboard`)
-- [ ] Frontend: Evals screens
+- [x] Frontend: Evals screens (`/evals` runs list, `/evals/$runId`, `/evals/compare`)
 
 ### M8 — Post-MVP
 - [ ] GitHub repo, CI (lint, typecheck, tests, quick eval)
@@ -133,6 +133,8 @@ Each milestone ends with a user review checkpoint.
 - Document page `/documents/$id` (user decision: duplicates link here): file preview, history, review link (`GET /api/documents/{id}/review`), export jobs. The documents table and upload results link to it.
 
 - Analytics: `analytics.document_metrics` is one row per finished (approved/rejected) document, upserted by consumers of `DocumentApproved` / `DocumentRejected`; it is not backfilled, so documents finished before the migration are absent. `processing_ms` is wall time from receipt to the decision (includes the wait for a reviewer), so the dashboard shows medians separately for automatic and reviewed documents. Cost is USD, summed over all extraction attempts (`extraction.public.get_usage`). Days are local to the browser's `tz`. Top issues count all validation runs in the period (`validation.public.rule_counts`). Charts are plain CSS, no chart library.
+
+- Evals UI (`src/frontend/src/evals/`): runs list with two checkboxes → compare (older run = baseline); details show metric tiles, by-variant table, wrong fields / missed rules counts and a samples table (default filter: samples with problems, row expands to field diffs); compare shows metric deltas (percent in pp, green/red by direction) and samples whose wrong-field count changed. Pages poll every 3 s while a run is `running`. Read-only: runs are started from the CLI.
 
 ## Known issues / environment
 
