@@ -3,10 +3,10 @@
 ## Current
 
 - Milestone: **M7 — Evals & analytics**
-- Branch: `feat/identity-google-demo` (public demo: Google sign-in, quotas, per-owner isolation; stages 1–4 done, waiting for the user's review)
-- Next step: user review of stages 1–4 and a real Google sign-in check, then merge + deploy (set `DEMO_DAILY_DOCUMENT_LIMIT` in `/opt/paperwise/.env` if 200 is not right), then M8 remaining: GitHub + CI, CD to Azure (both wait for the user's go-ahead), contract analysis; grow `data/real` with real documents. Scan/photo accuracy is capped by OCR noise, see notes.
+- Branch: `main` (public demo merged and deployed: Google sign-in, quotas, per-owner isolation, daily cap)
+- Next step: README (en + ru) with screenshots taken on prod, then M8 remaining: contract analysis; grow `data/real` with real documents. Scan/photo accuracy is capped by OCR noise, see notes.
 
-## Demo access plan (in progress)
+## Demo access (done)
 
 Goal: friends sign in with any Google account and get 20 documents each. Decisions: Google OAuth (authorization code flow, no new deps: `google-auth` verifies the ID token, `httpx2` exchanges the code); IP limits rejected (NAT/VPN); full per-owner data isolation (user's choice), because today every logged-in user sees everything.
 Stages (separate commits, user review before merge: changes module boundaries; documents now imports `identity.public`):
