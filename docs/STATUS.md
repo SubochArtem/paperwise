@@ -3,7 +3,7 @@
 ## Current
 
 - Milestone: **M7 — Evals & analytics**
-- Branch: `chore/ci`
+- Branch: `feat/deploy-docker` (CD ready, waiting for the user's review before merge)
 - Next step: M8 remaining: GitHub + CI, CD to Azure (both wait for the user's go-ahead), contract analysis; grow `data/real` with real documents. Scan/photo accuracy is capped by OCR noise, see notes.
 
 ## Milestones
@@ -62,7 +62,7 @@ Each milestone ends with a user review checkpoint.
 
 ### M8 — Post-MVP
 - [ ] GitHub repo (not created yet), CI: workflow written in `.github/workflows/ci.yml` (backend, frontend, evals jobs); quick eval in CI not added (needs `DEEPSEEK_API_KEY` secret)
-- [ ] CD to Azure VM on merge to `main` (Docker Compose + Caddy)
+- [ ] CD to Azure VM on merge to `main`: Dockerfiles, `src/deploy/docker-compose.prod.yml`, Caddyfile and `.github/workflows/deploy.yml` written; VM bootstrapped; first deploy pending (needs `DEEPSEEK_API_KEY` in `/opt/paperwise/.env` on the VM)
 - [x] Supplier memory (few-shot from approved documents)
 - [x] More document types (act, UPD, waybill)
 - [ ] Contract analysis
@@ -143,6 +143,8 @@ Each milestone ends with a user review checkpoint.
 - Supplier memory eval: generator `--suppliers N` reuses N suppliers (stable details and template per supplier); `python -m app.eval run ... --supplier-memory` uses ground truth of the other defect-free samples of the same supplier as the history (≥ 2, 2 newest). Dataset `suppliers` (60 samples, 6 suppliers, `--seed 7 --other-rate 0 --reference-date 2026-12-08`): baseline exact 83.3% / 85.0% (two runs), unsafe auto 8 / 7; with memory exact 90.0%, unsafe auto 5, fields 99.5 → 99.7%; cost per document ×1.75 ($0.0005 → $0.0011), mean latency ×1.8. Single runs, n=60, noise about ±2 pp: a real but modest gain, with perfect supplier matching and clean history. Real-world effect depends on counterparty matching and on history that includes unreviewed auto-approvals.
 
 - Document types: `act`, `upd`, `waybill` are classified by the same single call (prompt `documents-v1`) and extracted into the `Invoice` shape (`FINANCIAL_TYPES`); validation rules, review and export are unchanged. Duplicate check is per type (`validation_runs.doc_type`; old rows count as `invoice`), so an invoice and an act with the same number do not clash. Eval on the invoice dataset after the prompt change: exact 80%, fields 99.4%, no regression. Real-document set `src/evals/data/real` (tracked, 3 files: UPD and ТОРГ-12 samples from the web, a handmade act; expected values taken from reviewed model output, addresses of the ТОРГ-12 trimmed by hand): `python -m app.eval run ../evals/data/real`. Prompt `documents-v2` adds "в том числе НДС" → `gross_total`, `net_total` null. The set is tiny, single runs are noisy (act `vat_total` flips between runs); the generator now has act/UPD/waybill templates (`--document-types`). Dataset `doctypes` (30 samples, `--seed 5 --reference-date 2026-12-08 --other-rate 0 --defect-rate 0 --variants text,scan --document-types act=0.25,upd=0.25,waybill=0.25`): doc type 100%, fields 97.9%, exact 73% (text 100%, scans 56%: OCR-like misreads), cost $0.0004/doc.
+
+- CD: after CI succeeds on `main`, `deploy.yml` builds `paperwise-backend` / `paperwise-web` into GHCR (tags `<sha>`, `latest`), copies compose + Caddyfile to `/opt/paperwise` on the VM over SSH and runs `compose pull && up -d --wait` (migrations run as a one-shot `migrate` service). Compose project `paperwise-prod` (must differ from the dev project `paperwise`: they share volume names otherwise). VM: `DenmarkVM4GiB` (resource group `AZUREVM`, user `artem`, the former citypulse stack was removed at the user's request), host `paperwise-app.denmarkeast.cloudapp.azure.com`; prod secrets live in `/opt/paperwise/.env` on the VM (template `src/deploy/.env.example`); GitHub secrets `DEPLOY_HOST/USER/SSH_KEY/KNOWN_HOSTS` (dedicated deploy key). Caddy terminates TLS (Let's Encrypt) and serves the built frontend. SeaweedFS in prod takes its credentials from `AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY`. Telegram bot runs with `COMPOSE_PROFILES=bot`. Backups are not set up yet.
 
 ## Known issues / environment
 
