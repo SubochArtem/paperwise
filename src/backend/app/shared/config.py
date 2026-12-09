@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     llm_price_output_per_mtok: Decimal | None = None
     extraction_max_pages: int = 20
     extraction_render_dpi: int = 220
+    extraction_supplier_memory: bool = True
     extraction_max_image_side_px: int = 2000
     # Currency code -> largest gross total that may be approved without review, as JSON:
     # {"RUB": 500000, "USD": 5000}. Empty means no limit; other currencies then go to review.

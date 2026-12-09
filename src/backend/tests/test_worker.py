@@ -12,6 +12,7 @@ from app.modules.documents.events import DocumentReceived
 from app.modules.export.events import ExportCompleted, ExportFailed, ExportRequested
 from app.modules.export.tests.fakes import FakeWebhookClient
 from app.modules.extraction.events import ExtractionCompleted, ExtractionFailed, ExtractionStarted
+from app.modules.extraction.features.extract_document import ExtractDocument
 from app.modules.extraction.tests.fakes import FakeLLMProvider, InMemoryFileStorage
 from app.modules.review.events import DocumentApproved, DocumentRejected, ReviewRequired
 from app.modules.validation.events import ValidationCompleted
@@ -178,3 +179,22 @@ def test_extraction_gives_up_with_a_failure() -> None:
     )
 
     assert registry.get("extraction.extract_document").on_give_up is not None
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_supplier_memory_can_be_disabled(enabled: bool) -> None:
+    registry = build_registry(
+        FakeLLMProvider(),
+        InMemoryFileStorage(),
+        FakeWebhookClient(),
+        Settings(app_env="test", extraction_supplier_memory=enabled),
+    )
+
+    [consumer] = [
+        c
+        for c in registry.consumers_for(ExtractionStarted.event_type)
+        if c.name == "extraction.extract_document"
+    ]
+    handler = consumer.handler
+    assert isinstance(handler, ExtractDocument)
+    assert (handler.examples is not None) is enabled
