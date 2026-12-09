@@ -68,9 +68,27 @@ The dashboard shows volume, straight-through rate, LLM cost per document, median
 
 ### Email intake
 
-Mailboxes are added on the Settings page. They are polled over IMAP every minute and opened read-only. Invoice attachments from new emails become documents with the source "Email".
+Point Paperwise at any IMAP mailbox, such as a shared `invoices@` address. For Gmail, use an app password. Mailboxes are added on the Settings page, polled every minute and opened read-only, so nothing is marked as read or deleted. Messages already in the folder when the mailbox is added are skipped. Only new mail is processed.
+
+![Add a mailbox](docs/screenshots/en/16-mailbox-form.png)
+
+Every PDF, PNG or JPEG attached to a new email becomes a document with the source "Email". It then goes through the same extraction, validation and review as an upload.
 
 ![Document received by email](docs/screenshots/en/15-email-document.png)
+
+### Google Sheets export
+
+Create a spreadsheet, share it with the service account shown in the form, then add it as an export target. Each approved invoice is appended as one row to the invoices sheet. Its line items go to an optional second sheet. Missing sheets are created with a header row.
+
+![Google Sheets target](docs/screenshots/en/17-google-sheets-target.png)
+
+Invoices sheet: document, file, approval time, number, dates, currency, supplier, buyer and totals.
+
+![Invoices in Google Sheets](docs/screenshots/google-sheets-invoices.png)
+
+Line items sheet: one row per invoice line with quantity, unit, price, net, VAT and gross amounts.
+
+![Line items in Google Sheets](docs/screenshots/google-sheets-lines.png)
 
 ### Telegram bot
 
