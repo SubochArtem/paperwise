@@ -65,7 +65,8 @@ def build_registry(
     sheets: SheetsClient | None = None,
     telegram: TelegramSender | None = None,
 ) -> EventRegistry:
-    extract_document = ExtractDocument(llm, storage, settings, ApprovedSupplierExamples())
+    examples = ApprovedSupplierExamples() if settings.extraction_supplier_memory else None
+    extract_document = ExtractDocument(llm, storage, settings, examples)
     run_export = RunExport(webhook, sheets)
     notify = Notify(telegram, settings.app_base_url)
     return EventRegistry(
