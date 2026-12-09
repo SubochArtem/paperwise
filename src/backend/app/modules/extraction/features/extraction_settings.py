@@ -36,4 +36,5 @@ async def update_extraction_settings(
         session.add(ExtractionSettings(id=SETTINGS_ID, supplier_memory=body.supplier_memory))
     else:
         row.supplier_memory = body.supplier_memory
+    await session.commit()
     return body
