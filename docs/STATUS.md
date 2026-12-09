@@ -3,18 +3,18 @@
 ## Current
 
 - Milestone: **M7 — Evals & analytics**
-- Branch: `feat/identity-google-demo` (public demo: Google sign-in, quotas, per-owner isolation; nothing coded yet, plan below)
-- Next step: stage 1 of the demo plan, then M8 remaining: GitHub + CI, CD to Azure (both wait for the user's go-ahead), contract analysis; grow `data/real` with real documents. Scan/photo accuracy is capped by OCR noise, see notes.
+- Branch: `feat/identity-google-demo` (public demo: Google sign-in, quotas, per-owner isolation; stage 1 done, waiting for the user's review)
+- Next step: stages 2–4 of the demo plan, then M8 remaining: GitHub + CI, CD to Azure (both wait for the user's go-ahead), contract analysis; grow `data/real` with real documents. Scan/photo accuracy is capped by OCR noise, see notes.
 
 ## Demo access plan (in progress)
 
 Goal: friends sign in with any Google account and get 20 documents each. Decisions: Google OAuth (authorization code flow, no new deps: `google-auth` verifies the ID token, `httpx2` exchanges the code); IP limits rejected (NAT/VPN); full per-owner data isolation (user's choice), because today every logged-in user sees everything.
-Stages (separate commits, user review before merge: changes module boundaries):
-1. `identity`: `GET /api/auth/google/login|callback` (`state` cookie), role `demo`, nullable `password_hash` + `google_sub`, quota table, `DEMO_DOCUMENT_QUOTA=20` checked on upload (admins exempt), login button + remaining counter in the UI. Tests use a fake Google adapter.
+Stages (separate commits, user review before merge: changes module boundaries; documents now imports `identity.public`):
+1. ✅ `identity`: Google login/callback, role `demo`, nullable `password_hash` + `google_sub`, quota as `users.documents_uploaded` (no separate table), `DEMO_DOCUMENT_QUOTA=20` on upload (403, duplicates free), login button + remaining counter in the dropzone. Details in ARCHITECTURE "Identity". Checked locally up to Google's account chooser; a real sign-in needs the user.
 2. Isolation: `documents.owner_id`, hash unique per `(owner_id, file_hash)` (now global: would leak duplicates), derived data reached through `documents.public`, `counterparties.owner_id`; admin sees all.
 3. Admin-only (403 for `demo`): export, mailboxes, Telegram, evals, extraction settings; analytics and SSE scoped by owner.
 4. Global daily LLM cap `DEMO_DAILY_LLM_LIMIT`.
-State: Google Cloud OAuth client is created; `GOOGLE_CLIENT_ID/SECRET` are in local `src/backend/.env` and in `/opt/paperwise/.env` on the VM (not yet read by code, `.env.example` and compose not updated). Redirect URIs: `https://vashsait.duckdns.org/api/auth/google/callback`, `http://localhost:5173/api/auth/google/callback`. Consent screen must be set to In production (Publish app) so any account can sign in.
+State: Google Cloud OAuth client is created; `GOOGLE_CLIENT_ID/SECRET` are in local `src/backend/.env` (plus `GOOGLE_REDIRECT_URI=http://localhost:5173/...`, because local `APP_BASE_URL` is `paperwise.localhost`) and in `/opt/paperwise/.env` on the VM (prod derives the redirect from `APP_BASE_URL`, compose passes `.env` through). Redirect URIs: `https://vashsait.duckdns.org/api/auth/google/callback`, `http://localhost:5173/api/auth/google/callback`. Consent screen must be set to In production (Publish app) so any account can sign in.
 
 ## Milestones
 

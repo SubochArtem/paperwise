@@ -318,7 +318,9 @@ Implementation:
 
 - Session: HS256 JWT (`sub` = user id, `exp`) in an httpOnly cookie `paperwise_session`, `Path=/api`, `SameSite=Lax` (CSRF protection for the same-origin SPA), `Secure` in production. Stateless; the user row is loaded on every request, so a deactivated user loses access immediately.
 - Every API route except health, login and logout requires a user (`main.py` wraps module routers with `Depends(identity.public.current_user)`; checked by `tests/test_auth.py`).
-- Users are created with a CLI (`python -m app.modules.identity.cli`); roles `admin` / `reviewer` are not enforced yet.
+- Users are created with a CLI (`python -m app.modules.identity.cli`); roles `admin` / `reviewer` / `demo` are not enforced yet.
+- Google sign-in (authorization code flow): `GET /api/auth/google/login?redirect=` sets a short-lived `paperwise_oauth_state` cookie (`<state>:<path>`, `Path=/api/auth/google/callback`) and redirects to Google; the callback checks the state, exchanges the code and verifies the ID token (`GoogleSignIn` port, adapter `infrastructure/google_sign_in.py`, google-auth + httpx2), then sets the normal session cookie. Users are found by `google_sub`, else by a verified email (links an existing account, e.g. an admin), else created with role `demo` and no password. Any failure redirects to `/login?error=google`. `GET /api/auth/options` tells the UI whether Google is configured (`GOOGLE_CLIENT_ID/SECRET`); the redirect URI is `GOOGLE_REDIRECT_URI` or `APP_BASE_URL` + `/api/auth/google/callback`.
+- Demo quota: `users.documents_uploaded` is incremented by `identity.public.use_document_quota()` inside the upload transaction, only for new files (duplicates are free) and only for `demo` users (atomic `UPDATE ... WHERE documents_uploaded < limit`); at `DEMO_DOCUMENT_QUOTA` the upload gets 403. `/api/auth/me` and login return `document_quota` (null for unlimited users).
 
 ## Security
 
