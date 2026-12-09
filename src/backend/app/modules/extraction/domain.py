@@ -104,3 +104,8 @@ def llm_cost(usage: LLMUsage, prices: TokenPrices) -> Decimal:
         + usage.output_tokens * prices.output
     )
     return (total / TOKENS_PER_PRICE_UNIT).quantize(COST_QUANTUM)
+
+
+# A supplier needs this many approved invoices before they are shown to the model.
+SUPPLIER_MEMORY_MIN_APPROVED = 2
+SUPPLIER_MEMORY_EXAMPLE_COUNT = 2

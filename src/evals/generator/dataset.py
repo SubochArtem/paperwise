@@ -12,10 +12,10 @@ from typing import Any
 from faker import Faker
 
 from generator import noise
-from generator.model import EXPECTED_ISSUES, Defect, Variant, invoice_truth
-from generator.profiles import PROFILES
+from generator.model import EXPECTED_ISSUES, Defect, Party, Variant, invoice_truth
+from generator.profiles import PROFILES, Profile
 from generator.render import TEMPLATES, invoice_context, other_context, render_pdf
-from generator.spec import make_invoice
+from generator.spec import make_invoice, make_party
 
 GENERATOR_VERSION = 1
 
@@ -34,6 +34,8 @@ class Options:
     other_rate: float = 0.05
     mixed_rate_share: float = 0.25
     max_lines: int = 40
+    # With a pool, suppliers repeat across samples and keep their profile, details and template.
+    supplier_pool: int = 0
 
 
 @dataclass(frozen=True)
@@ -66,10 +68,33 @@ def _output(pdf: bytes, variant: Variant, seed: int) -> tuple[Variant, bytes, st
             return variant, noise.photo_jpeg(pdf, seed), "jpg"
 
 
+@dataclass(frozen=True)
+class PoolSupplier:
+    profile: Profile
+    party: Party
+    template: str
+
+
+def make_pool_supplier(options: Options, index: int) -> PoolSupplier:
+    seed = sample_seed(options.seed, -1 - index)
+    rng = random.Random(seed)
+    profile = PROFILES[_pick(rng, options.profiles)]
+    fake = Faker(profile.faker_locale)
+    fake.seed_instance(seed)
+    return PoolSupplier(
+        profile, make_party(fake, rng, profile, supplier=True), rng.choice(sorted(TEMPLATES))
+    )
+
+
 def make_sample(index: int, options: Options) -> Sample:
     seed = sample_seed(options.seed, index)
     rng = random.Random(seed)
-    profile = PROFILES[_pick(rng, options.profiles)]
+    pool_supplier: PoolSupplier | None = None
+    if options.supplier_pool:
+        pool_supplier = make_pool_supplier(options, rng.randrange(options.supplier_pool))
+        profile = pool_supplier.profile
+    else:
+        profile = PROFILES[_pick(rng, options.profiles)]
     fake = Faker(profile.faker_locale)
     fake.seed_instance(seed)
     variant = _pick(rng, options.variants)
@@ -86,7 +111,9 @@ def make_sample(index: int, options: Options) -> Sample:
             "defects": [],
         }
     else:
-        template = TEMPLATES[rng.choice(sorted(TEMPLATES))]
+        template = TEMPLATES[
+            pool_supplier.template if pool_supplier else rng.choice(sorted(TEMPLATES))
+        ]
         defects: list[Defect] = []
         if rng.random() < options.defect_rate:
             allowed = [d for d in Defect if d is not Defect.INVALID_TAX_ID or profile.has_checksum]
@@ -99,6 +126,7 @@ def make_sample(index: int, options: Options) -> Sample:
             max_lines=options.max_lines,
             mixed_rates=template.per_line_rate and rng.random() < options.mixed_rate_share,
             defects=defects,
+            supplier=pool_supplier.party if pool_supplier else None,
         )
         pdf = render_pdf(template.name, invoice_context(invoice, template, profile, rng))
         variant, data, ext = _output(pdf, variant, seed)
@@ -155,6 +183,7 @@ def generate(options: Options, out_dir: Path, workers: int = 1) -> list[dict[str
         "variants": {str(k): v for k, v in options.variants.items()},
         "defect_rate": options.defect_rate,
         "other_rate": options.other_rate,
+        "supplier_pool": options.supplier_pool,
     }
     (out_dir / "dataset.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     return truths
