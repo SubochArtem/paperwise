@@ -1,5 +1,6 @@
 from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import select
@@ -40,6 +41,7 @@ class DocumentInfo:
     source: DocumentSource
     status: DocumentStatus
     source_ref: str | None
+    created_at: datetime
 
 
 async def get_document(session: AsyncSession, document_id: UUID) -> DocumentInfo | None:
@@ -63,6 +65,7 @@ def _info(document: Document) -> DocumentInfo:
         source=DocumentSource(document.source),
         status=DocumentStatus(document.status),
         source_ref=document.source_ref,
+        created_at=document.created_at,
     )
 
 

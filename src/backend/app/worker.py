@@ -13,6 +13,7 @@ from app.infrastructure.google_sheets import open_google_sheets_client
 from app.infrastructure.s3 import open_s3_storage
 from app.infrastructure.telegram import open_telegram_sender
 from app.infrastructure.webhook import open_webhook_client
+from app.modules.analytics.features import record_metrics as analytics
 from app.modules.counterparties.features.learn_from_approval import learn_from_approval
 from app.modules.documents.events import DocumentReceived
 from app.modules.documents.features.track_export import on_export_completed
@@ -100,6 +101,12 @@ def build_registry(
             Consumer("notifications.on_export_failed", ExportFailed, notify.on_export_failed),
             Consumer(
                 "notifications.on_document_approved", DocumentApproved, notify.on_document_approved
+            ),
+            Consumer(
+                "analytics.on_document_approved", DocumentApproved, analytics.on_document_approved
+            ),
+            Consumer(
+                "analytics.on_document_rejected", DocumentRejected, analytics.on_document_rejected
             ),
             Consumer(
                 "notifications.on_document_rejected", DocumentRejected, notify.on_document_rejected

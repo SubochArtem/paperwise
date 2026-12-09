@@ -8,13 +8,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.extraction.public import Invoice
 from app.modules.review.domain import SYSTEM_APPROVER, ReviewStatus
-from app.modules.review.models import ApprovedDocument, ReviewTask
+from app.modules.review.models import ApprovedDocument, FieldCorrection, ReviewTask
 
 __all__ = [
     "SYSTEM_APPROVER",
     "ApprovedInvoice",
     "approved_documents_between",
     "approved_documents_for_counterparty",
+    "corrections_count",
     "get_approved_document",
     "rejected_documents",
 ]
@@ -89,3 +90,19 @@ async def rejected_documents(session: AsyncSession, document_ids: Collection[UUI
         )
     )
     return set(rejected)
+
+
+async def corrections_count(session: AsyncSession, document_id: UUID) -> int:
+    """Fields changed by the reviewer in the document's latest task."""
+    task_id = await session.scalar(
+        select(ReviewTask.id)
+        .where(ReviewTask.document_id == document_id)
+        .order_by(ReviewTask.created_at.desc(), ReviewTask.id.desc())
+        .limit(1)
+    )
+    if task_id is None:
+        return 0
+    count = await session.scalar(
+        select(func.count()).select_from(FieldCorrection).where(FieldCorrection.task_id == task_id)
+    )
+    return count or 0

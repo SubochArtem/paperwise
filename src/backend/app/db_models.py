@@ -1,5 +1,6 @@
 """Imports every module's ORM models so Alembic autogenerate sees the full metadata."""
 
+from app.modules.analytics import models as _analytics  # noqa: F401
 from app.modules.counterparties import models as _counterparties  # noqa: F401
 from app.modules.documents import models as _documents  # noqa: F401
 from app.modules.evals import models as _evals  # noqa: F401

@@ -4,7 +4,7 @@
 
 - Milestone: **M7 — Evals & analytics**
 - Branch: none
-- Next step: analytics projection + dashboard (extraction fixes from the baseline eval are done; scan/photo accuracy is a known weak spot, see notes).
+- Next step: Evals screens (runs list, run details, run comparison); scan/photo accuracy is a known weak spot, see notes. Last M7 feature, so ask the user for review before merging.
 
 ## Milestones
 
@@ -57,8 +57,8 @@ Each milestone ends with a user review checkpoint.
 ### M7 — Evals & analytics
 - [x] Synthetic invoice generator (Jinja2, WeasyPrint, Faker, Augraphy)
 - [x] Eval CLI + results stored in DB (`python -m app.eval`, `evals` module, `GET /api/evals/runs*`)
-- [ ] Analytics projection + dashboard
-- [ ] Frontend: Dashboard, Evals screens
+- [x] Analytics projection + dashboard (`GET /api/analytics/summary`, `/dashboard`)
+- [ ] Frontend: Evals screens
 
 ### M8 — Post-MVP
 - [ ] GitHub repo, CI (lint, typecheck, tests, quick eval)
@@ -131,6 +131,8 @@ Each milestone ends with a user review checkpoint.
 - Evals live in a separate uv project `src/evals` (Augraphy pulls opencv, scikit-learn, numba: ~800 MB). Generator details in ARCHITECTURE "Evals"; ground truth = printed values only.
 - Eval runner lives in the backend (`python -m app.eval`), not in `src/evals`: it must use the production prompt, parsing and rules; `src/evals` only generates datasets. Details in ARCHITECTURE "Evals". New public functions: `extraction.public.extract_file()` (also used by `ExtractDocument`), `validation.public.check_document()` (no registry/history rules).
 - Document page `/documents/$id` (user decision: duplicates link here): file preview, history, review link (`GET /api/documents/{id}/review`), export jobs. The documents table and upload results link to it.
+
+- Analytics: `analytics.document_metrics` is one row per finished (approved/rejected) document, upserted by consumers of `DocumentApproved` / `DocumentRejected`; it is not backfilled, so documents finished before the migration are absent. `processing_ms` is wall time from receipt to the decision (includes the wait for a reviewer), so the dashboard shows medians separately for automatic and reviewed documents. Cost is USD, summed over all extraction attempts (`extraction.public.get_usage`). Days are local to the browser's `tz`. Top issues count all validation runs in the period (`validation.public.rule_counts`). Charts are plain CSS, no chart library.
 
 ## Known issues / environment
 

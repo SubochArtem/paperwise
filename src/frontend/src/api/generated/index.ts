@@ -1,3 +1,4 @@
+export * from './analytics/analytics';
 export * from './counterparties/counterparties';
 export * from './documents/documents';
 export * from './evals/evals';
