@@ -3,7 +3,7 @@
 ## Current
 
 - Milestone: **M7 — Evals & analytics**
-- Branch: `feat/evals-doc-type-templates` (done, ready to merge)
+- Branch: `chore/ci`
 - Next step: M8 remaining: GitHub + CI, CD to Azure (both wait for the user's go-ahead), contract analysis; grow `data/real` with real documents. Scan/photo accuracy is capped by OCR noise, see notes.
 
 ## Milestones
@@ -61,7 +61,7 @@ Each milestone ends with a user review checkpoint.
 - [x] Frontend: Evals screens (`/evals` runs list, `/evals/$runId`, `/evals/compare`)
 
 ### M8 — Post-MVP
-- [ ] GitHub repo, CI (lint, typecheck, tests, quick eval)
+- [ ] GitHub repo (not created yet), CI: workflow written in `.github/workflows/ci.yml` (backend, frontend, evals jobs); quick eval in CI not added (needs `DEEPSEEK_API_KEY` secret)
 - [ ] CD to Azure VM on merge to `main` (Docker Compose + Caddy)
 - [x] Supplier memory (few-shot from approved documents)
 - [x] More document types (act, UPD, waybill)
