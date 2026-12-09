@@ -165,6 +165,7 @@ POST /api/documents
 - PDF with a text layer → send text (cheaper, more accurate). Scans → page images to the vision model. Optional OCR fallback.
 - All pages of a document go in one request.
 - Extraction is two outbox steps: `ExtractionStarted` is published first, so `EXTRACTING` is committed and visible before the slow LLM call.
+- Supplier memory: for a known supplier (≥ 2 approved documents) a second LLM call adds that supplier's latest approved invoices to the prompt (`SupplierExamples` port, adapter in `app/supplier_examples.py`).
 - Rerun (`POST /api/documents/{id}/extraction/rerun`, failed documents only): `documents.public.start_rerun()` locks the document and moves it `FAILED → EXTRACTING`, and extraction publishes `ExtractionStarted` in the same transaction; a concurrent second rerun gets `409`.
 - One LLM call classifies the document (`invoice` / `other`) and extracts the invoice. Every attempt is a row in `extractions` (`attempt` = 1, 2, …), failed ones included.
 - Retryable LLM errors are raised so the outbox retries; unreadable files, invalid model output and non-retryable LLM errors publish `ExtractionFailed`. When retries are exhausted, the give-up handler records a failed attempt and publishes `ExtractionFailed`.

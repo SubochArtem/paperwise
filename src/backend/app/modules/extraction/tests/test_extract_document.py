@@ -15,7 +15,7 @@ from app.modules.extraction.events import (
 from app.modules.extraction.features.extract_document import ExtractDocument
 from app.modules.extraction.models import Extraction
 from app.modules.extraction.prompt import PROMPT_VERSION
-from app.modules.extraction.schemas import Invoice
+from app.modules.extraction.schemas import Invoice, Party
 from app.modules.extraction.tests.fakes import FakeLLMProvider, InMemoryFileStorage
 from app.modules.extraction.tests.pdfs import INVOICE_TEXT, make_pdf
 from app.shared.config import Settings
@@ -219,3 +219,48 @@ async def test_cost_is_stored_when_prices_are_configured(session: AsyncSession) 
     [extraction] = await extractions(session)
     # 100 input tokens * 0.30 + 50 output tokens * 1.20, per million tokens
     assert extraction.cost == Decimal("0.000090")
+
+
+class StubExamples:
+    def __init__(self, examples: list[Invoice]) -> None:
+        self.examples = examples
+        self.suppliers: list[str | None] = []
+
+    async def __call__(self, session: AsyncSession, supplier: Party) -> list[Invoice]:
+        self.suppliers.append(supplier.name)
+        return self.examples
+
+
+def with_examples(llm: FakeLLMProvider, examples: StubExamples) -> ExtractDocument:
+    storage = InMemoryFileStorage({FILE_KEY: make_pdf(INVOICE_TEXT)})
+    return ExtractDocument(llm, storage, Settings(app_env="test"), examples)
+
+
+async def test_known_supplier_gets_second_call_with_examples(session: AsyncSession) -> None:
+    corrected = {**INVOICE_OUTPUT, "invoice": {**INVOICE_OUTPUT["invoice"], "number": "42-A"}}
+    llm = FakeLLMProvider(json.dumps(INVOICE_OUTPUT), json.dumps(corrected))
+    examples = StubExamples([Invoice(number="7", supplier=Party(name="Acme LLC"))])
+
+    await with_examples(llm, examples)(session, started())
+
+    first, second = llm.requests
+    assert "seen before" not in first.system
+    assert "seen before" in second.system
+    assert '"number":"7"' in second.system
+    assert examples.suppliers == ["Acme LLC"]
+    [extraction] = await extractions(session)
+    assert extraction.prompt_version == f"{PROMPT_VERSION}+supplier"
+    assert extraction.data is not None
+    assert extraction.data["number"] == "42-A"
+    assert extraction.tokens_in == 200
+    assert extraction.latency_ms == 20
+
+
+async def test_unknown_supplier_keeps_single_call(session: AsyncSession) -> None:
+    llm = FakeLLMProvider(json.dumps(INVOICE_OUTPUT))
+
+    await with_examples(llm, StubExamples([]))(session, started())
+
+    assert len(llm.requests) == 1
+    [extraction] = await extractions(session)
+    assert extraction.prompt_version == PROMPT_VERSION

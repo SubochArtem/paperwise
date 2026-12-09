@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from functools import partial
 
 import structlog
 from sqlalchemy import func, select
@@ -11,7 +12,7 @@ from app.modules.extraction.events import (
 )
 from app.modules.extraction.extractor import extract_file
 from app.modules.extraction.models import Extraction
-from app.modules.extraction.ports import FileStorage, LLMProvider
+from app.modules.extraction.ports import FileStorage, LLMProvider, SupplierExamples
 from app.modules.extraction.prompt import PROMPT_VERSION
 from app.shared.config import Settings
 from app.shared.outbox import publish
@@ -24,10 +25,11 @@ class ExtractDocument:
     llm: LLMProvider
     storage: FileStorage
     settings: Settings
+    examples: SupplierExamples | None = None
 
     async def __call__(self, session: AsyncSession, event: ExtractionStarted) -> None:
         extraction = await _new_attempt(session, event)
-        await self._extract(extraction, event)
+        await self._extract(session, extraction, event)
         await session.flush()
 
         if extraction.error is not None:
@@ -59,9 +61,13 @@ class ExtractDocument:
         await session.flush()
         _publish_failure(session, extraction)
 
-    async def _extract(self, extraction: Extraction, event: ExtractionStarted) -> None:
+    async def _extract(
+        self, session: AsyncSession, extraction: Extraction, event: ExtractionStarted
+    ) -> None:
         data = await self.storage.get(event.file_key)
-        attempt = await extract_file(self.llm, data, event.mime_type, self.settings)
+        find_examples = partial(self.examples, session) if self.examples is not None else None
+        attempt = await extract_file(self.llm, data, event.mime_type, self.settings, find_examples)
+        extraction.prompt_version = attempt.prompt_version
         extraction.page_count = attempt.page_count
         extraction.input_mode = attempt.input_mode
         extraction.model = attempt.model
