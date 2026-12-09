@@ -1,0 +1,102 @@
+name: paperwise-prod
+
+x-backend: &backend
+  image: ghcr.io/subochartem/paperwise-backend:${IMAGE_TAG:-latest}
+  build: ../backend
+  env_file: .env
+  environment:
+    APP_ENV: production
+    LOG_JSON: "true"
+    DATABASE_URL: postgresql+asyncpg://paperwise:${POSTGRES_PASSWORD}@postgres:5432/paperwise
+    REDIS_URL: redis://redis:6379/0
+    S3_ENDPOINT_URL: http://s3:8333
+    S3_ACCESS_KEY: paperwise
+    S3_SECRET_KEY: ${S3_SECRET_KEY}
+    APP_BASE_URL: https://${SITE_ADDRESS}
+  restart: unless-stopped
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    migrate: {condition: service_completed_successfully}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: paperwise
+      POSTGRES_USER: paperwise
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paperwise -d paperwise"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  s3:
+    image: chrislusf/seaweedfs:4.56
+    command: server -dir=/data -s3 -s3.port=8333
+    environment:
+      AWS_ACCESS_KEY_ID: paperwise
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+    volumes:
+      - s3-data:/data
+    restart: unless-stopped
+
+  migrate:
+    <<: *backend
+    command: alembic upgrade head
+    restart: "no"
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  api:
+    <<: *backend
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    <<: *backend
+    command: arq app.worker.WorkerSettings
+
+  bot:
+    <<: *backend
+    command: python -m app.bot
+    profiles: [bot]
+
+  web:
+    image: ghcr.io/subochartem/paperwise-web:${IMAGE_TAG:-latest}
+    build: ../frontend
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  postgres-data:
+  redis-data:
+  s3-data:
+  caddy-data:

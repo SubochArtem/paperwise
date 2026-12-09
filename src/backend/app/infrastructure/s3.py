@@ -1,11 +1,14 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import TYPE_CHECKING
 
 from aiobotocore.session import get_session
 from botocore.exceptions import ClientError
-from types_aiobotocore_s3 import S3Client
 
 from app.shared.config import Settings
+
+if TYPE_CHECKING:
+    from types_aiobotocore_s3 import S3Client
 
 
 class S3FileStorage:
