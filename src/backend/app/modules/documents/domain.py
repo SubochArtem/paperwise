@@ -93,3 +93,10 @@ def clean_filename(filename: str | None) -> str:
         else:
             name = name[:MAX_FILENAME_LENGTH]
     return name or DEFAULT_FILENAME
+
+
+MAX_SOURCE_REF_LENGTH = 500
+
+
+def email_source_ref(sender: str, subject: str) -> str:
+    return f"{sender}: {subject}".strip()[:MAX_SOURCE_REF_LENGTH]
