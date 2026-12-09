@@ -4,10 +4,12 @@
  * Paperwise
  * OpenAPI spec version: 0.1.0
  */
+import type { DocumentQuota } from './documentQuota';
 import type { Role } from './role';
 
-export interface CurrentUser {
+export interface Me {
   id: string;
   email: string;
   role: Role;
+  document_quota: DocumentQuota | null;
 }
