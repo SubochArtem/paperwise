@@ -3,7 +3,7 @@
 ## Current
 
 - Milestone: **M7 — Evals & analytics**
-- Branch: `feat/deploy-docker` (CD ready, waiting for the user's review before merge)
+- Branch: `main` (CI/CD live)
 - Next step: M8 remaining: GitHub + CI, CD to Azure (both wait for the user's go-ahead), contract analysis; grow `data/real` with real documents. Scan/photo accuracy is capped by OCR noise, see notes.
 
 ## Milestones
@@ -61,8 +61,8 @@ Each milestone ends with a user review checkpoint.
 - [x] Frontend: Evals screens (`/evals` runs list, `/evals/$runId`, `/evals/compare`)
 
 ### M8 — Post-MVP
-- [ ] GitHub repo (not created yet), CI: workflow written in `.github/workflows/ci.yml` (backend, frontend, evals jobs); quick eval in CI not added (needs `DEEPSEEK_API_KEY` secret)
-- [ ] CD to Azure VM on merge to `main`: Dockerfiles, `src/deploy/docker-compose.prod.yml`, Caddyfile and `.github/workflows/deploy.yml` written; VM bootstrapped; first deploy pending (needs `DEEPSEEK_API_KEY` in `/opt/paperwise/.env` on the VM)
+- [x] GitHub repo (public `SubochArtem/paperwise`, HTTPS remote), CI: workflow written in `.github/workflows/ci.yml` (backend, frontend, evals jobs); quick eval in CI not added (needs `DEEPSEEK_API_KEY` secret)
+- [x] CD to Azure VM on merge to `main` (live at https://paperwise-app.denmarkeast.cloudapp.azure.com, first deploy done): Dockerfiles, `src/deploy/docker-compose.prod.yml`, Caddyfile and `.github/workflows/deploy.yml` written; VM bootstrapped, secrets copied from the local `.env`, admin `admin@paperwise.local` created. The local bot and the server bot share one Telegram token: run only one at a time
 - [x] Supplier memory (few-shot from approved documents)
 - [x] More document types (act, UPD, waybill)
 - [ ] Contract analysis
