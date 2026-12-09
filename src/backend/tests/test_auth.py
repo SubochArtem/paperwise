@@ -7,7 +7,13 @@ from httpx import ASGITransport, AsyncClient
 from app.main import create_app
 from app.shared.config import Settings
 
-PUBLIC = {("GET", "/api/health"), ("POST", "/api/auth/login"), ("POST", "/api/auth/logout")}
+PUBLIC = {
+    ("GET", "/api/health"),
+    ("POST", "/api/auth/login"),
+    ("POST", "/api/auth/logout"),
+    ("GET", "/api/auth/options"),
+    ("GET", "/api/auth/google/login"),
+}
 # Excluded from OpenAPI, so not discovered from the schema.
 HIDDEN = {("GET", "/api/documents/stream")}
 

@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -15,6 +16,11 @@ from app.modules.documents.models import Document, StatusHistory
 from app.modules.documents.notifications import notify_status_changed
 from app.modules.documents.ports import FileStorage
 from app.modules.documents.schemas import DocumentSummary
+from app.modules.identity.public import (
+    CurrentUserDep,
+    DocumentQuotaExceededError,
+    use_document_quota,
+)
 from app.shared.config import SettingsDep
 from app.shared.db import SessionDep
 from app.shared.outbox import publish
@@ -46,8 +52,12 @@ async def receive_document(
     filename: str | None,
     source: DocumentSource,
     source_ref: str | None = None,
+    before_store: Callable[[], Awaitable[None]] | None = None,
 ) -> IntakeResult:
-    """Stores a new document, or returns the existing one if the same file was received before."""
+    """Stores a new document, or returns the existing one if the same file was received before.
+
+    `before_store` runs in the same transaction only for a new file (e.g. to count a quota).
+    """
     if not data:
         raise EmptyFileError
     mime_type = domain.detect_mime_type(data)
@@ -58,6 +68,8 @@ async def receive_document(
     existing = await _find_by_hash(session, sha256)
     if existing is not None:
         return IntakeResult(existing, duplicate=True)
+    if before_store is not None:
+        await before_store()
 
     # Keys are content-addressed, so a retry or a concurrent duplicate rewrites the same object.
     key = domain.file_key(sha256)
@@ -111,6 +123,7 @@ class UploadDocumentResponse(DocumentSummary):
             "model": UploadDocumentResponse,
             "description": "The same file was uploaded before; the existing document is returned",
         },
+        status.HTTP_403_FORBIDDEN: {"description": "Demo document quota is used up"},
         status.HTTP_413_CONTENT_TOO_LARGE: {"description": "File is too large"},
         status.HTTP_415_UNSUPPORTED_MEDIA_TYPE: {"description": "Not a PDF, PNG or JPEG"},
         status.HTTP_422_UNPROCESSABLE_CONTENT: {"description": "File is empty"},
@@ -118,18 +131,31 @@ class UploadDocumentResponse(DocumentSummary):
 )
 async def upload_document(
     file: Annotated[UploadFile, File()],
+    *,
     response: Response,
     session: SessionDep,
     storage: FileStorageDep,
     settings: SettingsDep,
+    user: CurrentUserDep,
 ) -> UploadDocumentResponse:
     data = await file.read(settings.max_upload_bytes + 1)
     if len(data) > settings.max_upload_bytes:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "File is too large")
+
+    async def count_quota() -> None:
+        await use_document_quota(session, user, settings.demo_document_quota)
+
     try:
         result = await receive_document(
-            session, storage, data, filename=file.filename, source=DocumentSource.UPLOAD
+            session,
+            storage,
+            data,
+            filename=file.filename,
+            source=DocumentSource.UPLOAD,
+            before_store=count_quota,
         )
+    except DocumentQuotaExceededError:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Document quota is used up") from None
     except EmptyFileError:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "File is empty") from None
     except UnsupportedFileTypeError:

@@ -5,11 +5,11 @@ from fastapi import APIRouter, HTTPException, Response, status
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 
-from app.modules.identity.dependencies import SESSION_COOKIE, token_settings
-from app.modules.identity.domain import issue_token, normalize_email
+from app.modules.identity.dependencies import set_session_cookie
+from app.modules.identity.domain import normalize_email
 from app.modules.identity.models import User
 from app.modules.identity.passwords import verify_password
-from app.modules.identity.schemas import CurrentUser
+from app.modules.identity.schemas import Me
 from app.shared.config import SettingsDep
 from app.shared.db import SessionDep
 
@@ -28,7 +28,7 @@ class LoginRequest(BaseModel):
 )
 async def login(
     body: LoginRequest, response: Response, session: SessionDep, settings: SettingsDep
-) -> CurrentUser:
+) -> Me:
     email = normalize_email(body.email)
     user = await session.scalar(select(User).where(User.email == email))
     password_ok = await verify_password(user.password_hash if user else None, body.password)
@@ -36,15 +36,6 @@ async def login(
         logger.info("login_failed", email=email)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password")
 
-    tokens = token_settings(settings)
-    response.set_cookie(
-        SESSION_COOKIE,
-        issue_token(user.id, tokens),
-        max_age=int(tokens.ttl.total_seconds()),
-        path="/api",
-        httponly=True,
-        secure=settings.app_env == "production",
-        samesite="lax",
-    )
+    set_session_cookie(response, user.id, settings)
     logger.info("login_succeeded", user_id=str(user.id))
-    return CurrentUser.from_model(user)
+    return Me.build(user, settings.demo_document_quota)

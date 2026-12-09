@@ -1,10 +1,12 @@
 from datetime import timedelta
-from typing import Annotated
+from typing import Annotated, cast
+from uuid import UUID
 
-from fastapi import Cookie, Depends, HTTPException, status
+from fastapi import Cookie, Depends, HTTPException, Request, Response, status
 
-from app.modules.identity.domain import TokenSettings, read_token
+from app.modules.identity.domain import TokenSettings, issue_token, read_token
 from app.modules.identity.models import User
+from app.modules.identity.ports import GoogleSignIn
 from app.modules.identity.schemas import CurrentUser
 from app.shared.config import Settings, SettingsDep
 from app.shared.db import SessionDep
@@ -18,16 +20,41 @@ def token_settings(settings: Settings) -> TokenSettings:
     )
 
 
-async def current_user(
+def set_session_cookie(response: Response, user_id: UUID, settings: Settings) -> None:
+    tokens = token_settings(settings)
+    response.set_cookie(
+        SESSION_COOKIE,
+        issue_token(user_id, tokens),
+        max_age=int(tokens.ttl.total_seconds()),
+        path="/api",
+        httponly=True,
+        secure=settings.app_env == "production",
+        samesite="lax",
+    )
+
+
+async def load_current_user(
     session: SessionDep,
     settings: SettingsDep,
     token: Annotated[str | None, Cookie(alias=SESSION_COOKIE, include_in_schema=False)] = None,
-) -> CurrentUser:
+) -> User:
     user_id = read_token(token, token_settings(settings)) if token else None
     user = await session.get(User, user_id) if user_id else None
     if user is None or not user.is_active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
+    return user
+
+
+async def current_user(user: Annotated[User, Depends(load_current_user)]) -> CurrentUser:
     return CurrentUser.from_model(user)
 
 
 CurrentUserDep = Annotated[CurrentUser, Depends(current_user)]
+UserModelDep = Annotated[User, Depends(load_current_user)]
+
+
+def get_google_sign_in(request: Request) -> GoogleSignIn | None:
+    return cast(GoogleSignIn | None, getattr(request.app.state, "google_sign_in", None))
+
+
+GoogleSignInDep = Annotated[GoogleSignIn | None, Depends(get_google_sign_in)]

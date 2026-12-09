@@ -2,7 +2,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from app.modules.identity.domain import Role
+from app.modules.identity.domain import Role, has_document_quota
 from app.modules.identity.models import User
 
 
@@ -14,3 +14,24 @@ class CurrentUser(BaseModel):
     @classmethod
     def from_model(cls, user: User) -> CurrentUser:
         return cls(id=user.id, email=user.email, role=Role(user.role))
+
+
+class DocumentQuota(BaseModel):
+    limit: int
+    used: int
+    remaining: int
+
+
+class Me(CurrentUser):
+    # Null for users without a limit.
+    document_quota: DocumentQuota | None
+
+    @classmethod
+    def build(cls, user: User, quota_limit: int) -> Me:
+        quota = None
+        if has_document_quota(Role(user.role)):
+            used = user.documents_uploaded
+            quota = DocumentQuota(
+                limit=quota_limit, used=used, remaining=max(quota_limit - used, 0)
+            )
+        return cls(**CurrentUser.from_model(user).model_dump(), document_quota=quota)

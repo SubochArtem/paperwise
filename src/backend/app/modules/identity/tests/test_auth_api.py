@@ -50,7 +50,12 @@ async def test_login_sets_session_cookie_and_me_returns_user(
     )
 
     assert response.status_code == 200
-    assert response.json() == {"id": str(user.id), "email": "anna@example.com", "role": "admin"}
+    assert response.json() == {
+        "id": str(user.id),
+        "email": "anna@example.com",
+        "role": "admin",
+        "document_quota": None,
+    }
     cookie = response.headers["set-cookie"]
     assert cookie.startswith(f"{SESSION_COOKIE}=")
     assert "HttpOnly" in cookie

@@ -4,6 +4,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.routing import APIRoute
 
+from app.infrastructure.google_sign_in import open_google_sign_in
 from app.infrastructure.s3 import open_s3_storage
 from app.modules.analytics.router import router as analytics_router
 from app.modules.counterparties.router import router as counterparties_router
@@ -38,6 +39,13 @@ def create_app(
         async with AsyncExitStack() as stack:
             if file_storage is None:
                 app.state.file_storage = await stack.enter_async_context(open_s3_storage(settings))
+            if settings.google_client_id and settings.google_client_secret:
+                app.state.google_sign_in = await stack.enter_async_context(
+                    open_google_sign_in(
+                        settings.google_client_id,
+                        settings.google_client_secret.get_secret_value(),
+                    )
+                )
             await pg_listener.start()
             stack.push_async_callback(pg_listener.stop)
             yield
@@ -53,6 +61,7 @@ def create_app(
     app.state.session_factory = create_session_factory(engine)
     app.state.file_storage = file_storage
     app.state.pg_listener = pg_listener
+    app.state.google_sign_in = None
 
     api = APIRouter(prefix="/api")
     api.include_router(health.router)
