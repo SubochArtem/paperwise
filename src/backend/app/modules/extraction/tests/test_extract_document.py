@@ -247,6 +247,7 @@ async def test_known_supplier_gets_second_call_with_examples(session: AsyncSessi
     assert "seen before" not in first.system
     assert "seen before" in second.system
     assert '"number":"7"' in second.system
+    assert '"due_date":null' in second.system
     assert examples.suppliers == ["Acme LLC"]
     [extraction] = await extractions(session)
     assert extraction.prompt_version == f"{PROMPT_VERSION}+supplier"

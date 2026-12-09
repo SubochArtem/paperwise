@@ -187,3 +187,22 @@ def test_noisy_variants(tmp_path: Path) -> None:
         if truth["doc_type"] == "other":
             assert truth["invoice"] is None
             assert truth["expected_issues"] == ["not_invoice"]
+
+
+def test_supplier_pool_repeats_suppliers_with_stable_details() -> None:
+    options = Options(
+        count=12,
+        seed=3,
+        reference_date=REFERENCE,
+        variants={Variant.TEXT: 1},
+        defect_rate=0,
+        other_rate=0,
+        supplier_pool=2,
+    )
+    truths = [make_sample(i, options).truth for i in range(options.count)]
+    suppliers = {json.dumps(t["invoice"]["supplier"], sort_keys=True) for t in truths}
+    assert len(suppliers) == 2
+    by_supplier: dict[str, set[str]] = {}
+    for t in truths:
+        by_supplier.setdefault(t["invoice"]["supplier"]["name"], set()).add(t["template"])
+    assert all(len(templates) == 1 for templates in by_supplier.values())

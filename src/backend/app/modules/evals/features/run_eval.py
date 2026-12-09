@@ -11,6 +11,7 @@ from app.modules.evals.dataset import Dataset, Sample
 from app.modules.evals.domain import SampleScore, score_sample, summarize
 from app.modules.evals.models import EvalResult, EvalRun
 from app.modules.evals.schemas import RunStatus
+from app.modules.evals.supplier_history import SupplierHistory
 from app.modules.extraction import public as extraction
 from app.modules.validation import public as validation
 from app.shared.config import Settings
@@ -25,6 +26,8 @@ class EvalOptions:
     concurrency: int = 4
     max_tries: int = 3
     retry_delay_seconds: float = 2.0
+    # Shows other samples of the same supplier (ground truth) to the model, like supplier memory.
+    supplier_memory: bool = False
 
 
 type ResultCallback = Callable[[EvalResult], None]
@@ -52,6 +55,7 @@ async def run_eval(
     session.add(run)
     await session.commit()
 
+    history = SupplierHistory(dataset.samples) if options.supplier_memory else None
     today = dataset.reference_date or datetime.now(UTC).date()
     semaphore = asyncio.Semaphore(options.concurrency)
     # AsyncSession must not be used concurrently; only the LLM calls run in parallel.
@@ -60,7 +64,7 @@ async def run_eval(
 
     async def evaluate(sample: Sample) -> None:
         async with semaphore:
-            result, score = await _evaluate(sample, llm, settings, today, options)
+            result, score = await _evaluate(sample, llm, settings, today, options, history=history)
         result.run_id = run.id
         async with lock:
             session.add(result)
@@ -94,9 +98,11 @@ async def _evaluate(
     settings: Settings,
     today: date,
     options: EvalOptions,
+    *,
+    history: SupplierHistory | None,
 ) -> tuple[EvalResult, SampleScore]:
     data = await asyncio.to_thread(sample.path.read_bytes)
-    attempt = await _extract(llm, data, sample, settings, options)
+    attempt = await _extract(llm, data, sample, settings, options, history=history)
     expected = validation.check_document(sample.doc_type, sample.invoice, today=today)
     checked = (
         validation.check_document(attempt.doc_type, attempt.invoice, today=today)
@@ -161,10 +167,15 @@ async def _extract(
     sample: Sample,
     settings: Settings,
     options: EvalOptions,
+    *,
+    history: SupplierHistory | None,
 ) -> extraction.ExtractionAttempt:
+    find_examples = history.finder(sample) if history is not None else None
     for attempt in range(1, options.max_tries + 1):
         try:
-            return await extraction.extract_file(llm, data, sample.mime_type, settings)
+            return await extraction.extract_file(
+                llm, data, sample.mime_type, settings, find_examples
+            )
         except LLMError as e:
             if attempt == options.max_tries:
                 return extraction.ExtractionAttempt(error=f"Gave up after {attempt} tries: {e}")

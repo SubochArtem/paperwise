@@ -29,6 +29,9 @@ def main(
     ] = None,
     defect_rate: Annotated[float, typer.Option(min=0, max=1)] = 0.25,
     other_rate: Annotated[float, typer.Option(min=0, max=1)] = 0.05,
+    suppliers: Annotated[
+        int, typer.Option(min=0, help="Reuse this many suppliers across samples (0: all unique)")
+    ] = 0,
     workers: Annotated[int, typer.Option(min=1)] = max(1, (os.cpu_count() or 2) // 2),
     out: Annotated[Path, typer.Option(help="Base output directory")] = DEFAULT_OUT,
 ) -> None:
@@ -44,6 +47,7 @@ def main(
         variants=selected,
         defect_rate=defect_rate,
         other_rate=other_rate,
+        supplier_pool=suppliers,
     )
     out_dir = out / name
     truths = generate(options, out_dir, workers)

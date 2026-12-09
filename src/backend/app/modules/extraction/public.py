@@ -6,7 +6,11 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.extraction.extractor import ExtractionAttempt, extract_file
+from app.modules.extraction.domain import (
+    SUPPLIER_MEMORY_EXAMPLE_COUNT,
+    SUPPLIER_MEMORY_MIN_APPROVED,
+)
+from app.modules.extraction.extractor import ExtractionAttempt, FindExamples, extract_file
 from app.modules.extraction.models import Extraction
 from app.modules.extraction.ports import LLMProvider
 from app.modules.extraction.prompt import PROMPT_VERSION
@@ -14,10 +18,13 @@ from app.modules.extraction.schemas import DocType, Invoice, InvoiceLine, Party
 
 __all__ = [
     "PROMPT_VERSION",
+    "SUPPLIER_MEMORY_EXAMPLE_COUNT",
+    "SUPPLIER_MEMORY_MIN_APPROVED",
     "DocType",
     "ExtractionAttempt",
     "ExtractionResult",
     "ExtractionUsage",
+    "FindExamples",
     "Invoice",
     "InvoiceLine",
     "LLMProvider",

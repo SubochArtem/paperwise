@@ -64,7 +64,7 @@ def build_request(pages: Sequence[ContentPart], examples: Sequence[Invoice] = ()
 def _examples_section(examples: Sequence[Invoice]) -> str:
     if not examples:
         return ""
-    rendered = "\n".join(e.model_dump_json(exclude_none=True) for e in examples)
+    rendered = "\n".join(e.model_dump_json() for e in examples)
     return (
         "\nThe supplier of this document was seen before. These are invoices from the same "
         "supplier that a human has verified (one JSON object per line):\n"

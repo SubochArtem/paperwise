@@ -71,6 +71,7 @@ def make_invoice(
     max_lines: int,
     mixed_rates: bool,
     defects: list[Defect],
+    supplier: Party | None = None,
 ) -> Invoice:
     issued = reference_date - timedelta(days=rng.randint(0, 180))
     due: date | None = None
@@ -83,7 +84,7 @@ def make_invoice(
     )
     count = rng.choice((1, 1, 2, 3, 3, 4, 5, 6, 8, 10, 15, 25, 40))
     lines = make_lines(rng, profile, min(count, max_lines), rates)
-    supplier = make_party(fake, rng, profile, supplier=True)
+    supplier = supplier or make_party(fake, rng, profile, supplier=True)
     buyer = make_party(fake, rng, profile, supplier=False)
 
     net_total = sum((line.net_amount for line in lines), Decimal("0.00"))

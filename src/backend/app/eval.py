@@ -53,7 +53,11 @@ async def run(args: argparse.Namespace) -> None:
             open_deepseek_provider(settings) as llm,
             create_session_factory(engine)() as session,
         ):
-            options = EvalOptions(label=args.label, concurrency=args.concurrency)
+            options = EvalOptions(
+                label=args.label,
+                concurrency=args.concurrency,
+                supplier_memory=args.supplier_memory,
+            )
             eval_run = await run_eval(
                 session, llm, settings, dataset, options=options, on_result=progress
             )
@@ -137,6 +141,11 @@ def main(argv: list[str] | None = None) -> None:
     run_parser.add_argument("--limit", type=int, help="only the first N samples")
     run_parser.add_argument("--sample", action="append", help="sample id (repeatable)")
     run_parser.add_argument("--concurrency", type=int, default=4)
+    run_parser.add_argument(
+        "--supplier-memory",
+        action="store_true",
+        help="show other samples of the same supplier to the model (needs repeated suppliers)",
+    )
     run_parser.add_argument("--model", help="override LLM_MODEL")
     run_parser.add_argument("--label", help="free-text note stored with the run")
     list_parser = commands.add_parser("list", help="show recent runs")
