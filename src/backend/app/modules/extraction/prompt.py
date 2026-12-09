@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from app.modules.extraction.schemas import Invoice
 from app.shared.llm import ContentPart, LLMRequest, TextPart
 
-PROMPT_VERSION = "documents-v1"
+PROMPT_VERSION = "documents-v2"
 SUPPLIER_MEMORY_SUFFIX = "+supplier"
 
 SYSTEM_PROMPT = """\
@@ -53,6 +53,9 @@ that is not in the document.
 - Line fields come only from the line's own row: when the table has no VAT rate or VAT amount \
 column, leave them null even if the totals block shows a rate.
 - net_* amounts exclude VAT, gross_* amounts include it.
+- "в том числе НДС" / "including VAT" means the printed total already contains that VAT: put it \
+in gross_total and leave net_total null, even if the row is labelled "Итого", unless a separate \
+total without VAT is printed.
 - tax_id is the taxpayer number (INN, UNP, VAT ID) without labels or spaces.
 - One entry in "lines" per row of the goods or services table, in document order; skip \
 subtotal rows.

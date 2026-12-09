@@ -4,7 +4,7 @@
 
 - Milestone: **M7 — Evals & analytics**
 - Branch: `feat/extraction-doc-types` (done, ready to merge)
-- Next step: M8 remaining: GitHub + CI, CD to Azure (both wait for the user's go-ahead), contract analysis; eval generator templates for act / UPD / waybill. Scan/photo accuracy is capped by OCR noise, see notes.
+- Next step: M8 remaining: GitHub + CI, CD to Azure (both wait for the user's go-ahead), contract analysis; eval generator templates for act / UPD / waybill; grow `data/real` with real documents. Scan/photo accuracy is capped by OCR noise, see notes.
 
 ## Milestones
 
@@ -142,7 +142,7 @@ Each milestone ends with a user review checkpoint.
 
 - Supplier memory eval: generator `--suppliers N` reuses N suppliers (stable details and template per supplier); `python -m app.eval run ... --supplier-memory` uses ground truth of the other defect-free samples of the same supplier as the history (≥ 2, 2 newest). Dataset `suppliers` (60 samples, 6 suppliers, `--seed 7 --other-rate 0 --reference-date 2026-12-08`): baseline exact 83.3% / 85.0% (two runs), unsafe auto 8 / 7; with memory exact 90.0%, unsafe auto 5, fields 99.5 → 99.7%; cost per document ×1.75 ($0.0005 → $0.0011), mean latency ×1.8. Single runs, n=60, noise about ±2 pp: a real but modest gain, with perfect supplier matching and clean history. Real-world effect depends on counterparty matching and on history that includes unreviewed auto-approvals.
 
-- Document types: `act`, `upd`, `waybill` are classified by the same single call (prompt `documents-v1`) and extracted into the `Invoice` shape (`FINANCIAL_TYPES`); validation rules, review and export are unchanged. Duplicate check is per type (`validation_runs.doc_type`; old rows count as `invoice`), so an invoice and an act with the same number do not clash. Eval on the invoice dataset after the prompt change: exact 80%, fields 99.4%, no regression. Not measured on real acts/UPDs yet: the generator has no such templates.
+- Document types: `act`, `upd`, `waybill` are classified by the same single call (prompt `documents-v1`) and extracted into the `Invoice` shape (`FINANCIAL_TYPES`); validation rules, review and export are unchanged. Duplicate check is per type (`validation_runs.doc_type`; old rows count as `invoice`), so an invoice and an act with the same number do not clash. Eval on the invoice dataset after the prompt change: exact 80%, fields 99.4%, no regression. Real-document set `src/evals/data/real` (tracked, 3 files: UPD and ТОРГ-12 samples from the web, a handmade act; expected values taken from reviewed model output, addresses of the ТОРГ-12 trimmed by hand): `python -m app.eval run ../evals/data/real`. Prompt `documents-v2` adds "в том числе НДС" → `gross_total`, `net_total` null. The set is tiny, single runs are noisy (act `vat_total` flips between runs); the generator still has no act/UPD/waybill templates.
 
 ## Known issues / environment
 
