@@ -329,6 +329,8 @@ Implementation:
 - Duplicates are unique per `(owner_id, file_hash)` (`NULLS NOT DISTINCT`). Counterparty matching, registry learning, supplier memory and validation history (duplicates, anomalies) work within the owner of the document being processed (`documents.public.document_ids_owned_by(owner_id)`); a tax ID is unique per registry.
 - Counterparties API: staff list the organization's registry, a demo user their own; get/edit by id is allowed for staff on any registry. An approval that links an entry of another registry does not teach it.
 - Demo documents are never exported: `export.queue_exports` skips them and the download covers only the organization's documents.
+- Administration is staff-only: `identity.public.require_staff` (403 for `demo`, documented as `STAFF_ONLY`) guards export, mailboxes, Telegram, evals and extraction settings; `tests/test_demo_access.py` checks that exactly these routes are guarded. The UI hides Exports, Evals and Settings for demo users and redirects those paths to `/`.
+- Analytics covers the user's own scope (`owner_scope`: a demo user's documents, the organization's for staff). The status SSE payload carries `owner_id`; a demo user's stream skips other owners' events.
 
 
 - Secrets only in `.env` (git-ignored); `.env.example` lists names.

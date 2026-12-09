@@ -25,6 +25,8 @@ export interface NavItem {
     | '/settings'
   page: PageKey
   icon: LucideIcon
+  // Administration pages; the API answers 403 to demo users there.
+  staffOnly?: boolean
 }
 
 export const navItems: readonly NavItem[] = [
@@ -32,8 +34,14 @@ export const navItems: readonly NavItem[] = [
   { to: '/documents', page: 'documents', icon: FileText },
   { to: '/review', page: 'review', icon: ClipboardCheck },
   { to: '/counterparties', page: 'counterparties', icon: Building2 },
-  { to: '/exports', page: 'exports', icon: Send },
+  { to: '/exports', page: 'exports', icon: Send, staffOnly: true },
   { to: '/dashboard', page: 'dashboard', icon: LayoutDashboard },
-  { to: '/evals', page: 'evals', icon: FlaskConical },
-  { to: '/settings', page: 'settings', icon: Settings },
+  { to: '/evals', page: 'evals', icon: FlaskConical, staffOnly: true },
+  { to: '/settings', page: 'settings', icon: Settings, staffOnly: true },
 ]
+
+export function isStaffOnlyPath(pathname: string): boolean {
+  return navItems.some(
+    ({ to, staffOnly }) => staffOnly && (pathname === to || pathname.startsWith(`${to}/`)),
+  )
+}

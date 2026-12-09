@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.export.features import download_approved
 from app.modules.export.router import router
 from app.modules.export.tests.factories import add_approved_document, add_counterparty
+from app.modules.identity.public import CurrentUser, Role, current_user
 from app.shared.db import get_session
 
 INVOICE: dict[str, Any] = {
@@ -23,6 +24,8 @@ INVOICE: dict[str, Any] = {
     "lines": [{"description": "Бумага", "gross_amount": "100.00"}],
     "gross_total": "100.00",
 }
+
+STAFF = CurrentUser(id=uuid7(), email="staff@example.com", role=Role.ADMIN)
 
 
 @pytest.fixture
@@ -34,6 +37,7 @@ async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
         yield session
 
     app.dependency_overrides[get_session] = test_session
+    app.dependency_overrides[current_user] = lambda: STAFF
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
 

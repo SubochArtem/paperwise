@@ -1,6 +1,7 @@
 import asyncio
 import json
 from collections.abc import AsyncIterator
+from uuid import uuid7
 
 import pytest
 from fastapi.sse import ServerSentEvent
@@ -15,8 +16,12 @@ from app.modules.documents.models import Document
 from app.modules.documents.notifications import STATUS_CHANNEL
 from app.modules.documents.tests.factories import PDF
 from app.modules.documents.tests.fakes import InMemoryFileStorage
+from app.modules.identity.public import CurrentUser, Role
 from app.shared.outbox import OutboxMessage
 from app.shared.pg_notify import PgListener
+
+STAFF = CurrentUser(id=uuid7(), email="staff@example.com", role=Role.REVIEWER)
+DEMO = CurrentUser(id=uuid7(), email="demo@example.com", role=Role.DEMO)
 
 
 @pytest.fixture
@@ -48,7 +53,7 @@ async def next_event(events: AsyncIterator[ServerSentEvent]) -> ServerSentEvent:
 async def test_streams_status_changes_after_commit(
     listener: PgListener, committed_session: AsyncSession
 ) -> None:
-    events = status_events(listener)
+    events = status_events(listener, STAFF)
     ready = await next_event(events)
     assert ready.event == "ready"
 
@@ -73,12 +78,36 @@ async def test_streams_status_changes_after_commit(
     assert received.raw_data is not None
     assert json.loads(received.raw_data) == {
         "document_id": str(document_id),
+        "owner_id": None,
         "status": "received",
         "previous_status": None,
     }
     assert failed.raw_data is not None
     assert json.loads(failed.raw_data) == {
         "document_id": str(document_id),
+        "owner_id": None,
         "status": "failed",
         "previous_status": "received",
     }
+
+
+async def test_demo_user_gets_only_own_documents(
+    listener: PgListener, committed_session: AsyncSession
+) -> None:
+    events = status_events(listener, DEMO)
+    assert (await next_event(events)).event == "ready"
+
+    for owner_id, data in ((None, PDF), (DEMO.id, PDF + b"own")):
+        await receive_document(
+            committed_session,
+            InMemoryFileStorage(),
+            data,
+            filename="invoice.pdf",
+            source=DocumentSource.UPLOAD,
+            owner_id=owner_id,
+        )
+
+    own = await next_event(events)
+    await events.aclose()
+    assert own.raw_data is not None
+    assert json.loads(own.raw_data)["owner_id"] == str(DEMO.id)

@@ -4,12 +4,18 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.identity.dependencies import CurrentUserDep, current_user
+from app.modules.identity.dependencies import (
+    STAFF_ONLY,
+    CurrentUserDep,
+    current_user,
+    require_staff,
+)
 from app.modules.identity.domain import Role, has_document_quota
 from app.modules.identity.models import User
 from app.modules.identity.schemas import CurrentUser
 
 __all__ = [
+    "STAFF_ONLY",
     "CurrentUser",
     "CurrentUserDep",
     "DocumentQuotaExceededError",
@@ -17,6 +23,7 @@ __all__ = [
     "active_user_ids",
     "current_user",
     "owner_scope",
+    "require_staff",
     "sees_all_data",
     "use_document_quota",
 ]

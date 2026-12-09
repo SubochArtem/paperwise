@@ -448,6 +448,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -489,6 +492,9 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Not available to demo users"
           },
           "422": {
             "description": "Password is required"
@@ -539,6 +545,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "404": {
             "description": "Mailbox not found"
           },
@@ -578,6 +587,9 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Not available to demo users"
           },
           "404": {
             "description": "Mailbox not found"
@@ -710,6 +722,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -751,6 +766,9 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Not available to demo users"
           },
           "422": {
             "description": "Validation Error",
@@ -1472,6 +1490,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1514,6 +1535,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1548,6 +1572,9 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Not available to demo users"
           },
           "422": {
             "description": "Validation Error",
@@ -1605,6 +1632,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "404": {
             "description": "Export target not found"
           },
@@ -1644,6 +1674,9 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Not available to demo users"
           },
           "404": {
             "description": "Export target not found"
@@ -1758,6 +1791,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1854,6 +1890,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1900,6 +1939,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "404": {
             "description": "Export job not found"
           },
@@ -1940,6 +1982,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1975,6 +2020,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "409": {
             "description": "The Telegram bot is not configured"
           },
@@ -2004,6 +2052,9 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Not available to demo users"
           },
           "422": {
             "description": "Validation Error",
@@ -2064,6 +2115,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -2110,6 +2164,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "404": {
             "description": "Eval run not found"
           },
@@ -2132,7 +2189,7 @@
           "analytics"
         ],
         "summary": "Get Analytics Summary",
-        "description": "Documents finished (approved or rejected) in the last `days` local days, today included.",
+        "description": "Documents finished (approved or rejected) in the last `days` local days, today included.\n\nCovers the user's own documents: a demo user's, or the organization's for staff.",
         "operationId": "get_analytics_summary",
         "parameters": [
           {

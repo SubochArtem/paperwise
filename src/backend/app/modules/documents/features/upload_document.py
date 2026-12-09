@@ -100,7 +100,9 @@ async def receive_document(
         return IntakeResult(existing, duplicate=True)
 
     session.add(StatusHistory(document_id=document.id, to_status=DocumentStatus.RECEIVED))
-    await notify_status_changed(session, document.id, DocumentStatus.RECEIVED, None)
+    await notify_status_changed(
+        session, document.id, DocumentStatus.RECEIVED, None, owner_id=owner_id
+    )
     publish(
         session,
         DocumentReceived(document_id=document.id, file_key=key, mime_type=mime_type, source=source),

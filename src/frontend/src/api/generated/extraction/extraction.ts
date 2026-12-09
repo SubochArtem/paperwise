@@ -315,6 +315,11 @@ export type getExtractionSettingsResponse401 = {
   status: 401
 }
 
+export type getExtractionSettingsResponse403 = {
+  data: void
+  status: 403
+}
+
 export type getExtractionSettingsResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -323,7 +328,7 @@ export type getExtractionSettingsResponse422 = {
 export type getExtractionSettingsResponseSuccess = (getExtractionSettingsResponse200) & {
   headers: Headers;
 };
-export type getExtractionSettingsResponseError = (getExtractionSettingsResponse401 | getExtractionSettingsResponse422) & {
+export type getExtractionSettingsResponseError = (getExtractionSettingsResponse401 | getExtractionSettingsResponse403 | getExtractionSettingsResponse422) & {
   headers: Headers;
 };
 
@@ -439,6 +444,11 @@ export type updateExtractionSettingsResponse401 = {
   status: 401
 }
 
+export type updateExtractionSettingsResponse403 = {
+  data: void
+  status: 403
+}
+
 export type updateExtractionSettingsResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -447,7 +457,7 @@ export type updateExtractionSettingsResponse422 = {
 export type updateExtractionSettingsResponseSuccess = (updateExtractionSettingsResponse200) & {
   headers: Headers;
 };
-export type updateExtractionSettingsResponseError = (updateExtractionSettingsResponse401 | updateExtractionSettingsResponse422) & {
+export type updateExtractionSettingsResponseError = (updateExtractionSettingsResponse401 | updateExtractionSettingsResponse403 | updateExtractionSettingsResponse422) & {
   headers: Headers;
 };
 

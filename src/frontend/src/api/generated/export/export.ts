@@ -86,6 +86,11 @@ export type listExportTargetsResponse401 = {
   status: 401
 }
 
+export type listExportTargetsResponse403 = {
+  data: void
+  status: 403
+}
+
 export type listExportTargetsResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -94,7 +99,7 @@ export type listExportTargetsResponse422 = {
 export type listExportTargetsResponseSuccess = (listExportTargetsResponse200) & {
   headers: Headers;
 };
-export type listExportTargetsResponseError = (listExportTargetsResponse401 | listExportTargetsResponse422) & {
+export type listExportTargetsResponseError = (listExportTargetsResponse401 | listExportTargetsResponse403 | listExportTargetsResponse422) & {
   headers: Headers;
 };
 
@@ -210,6 +215,11 @@ export type createExportTargetResponse401 = {
   status: 401
 }
 
+export type createExportTargetResponse403 = {
+  data: void
+  status: 403
+}
+
 export type createExportTargetResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -218,7 +228,7 @@ export type createExportTargetResponse422 = {
 export type createExportTargetResponseSuccess = (createExportTargetResponse201) & {
   headers: Headers;
 };
-export type createExportTargetResponseError = (createExportTargetResponse401 | createExportTargetResponse422) & {
+export type createExportTargetResponseError = (createExportTargetResponse401 | createExportTargetResponse403 | createExportTargetResponse422) & {
   headers: Headers;
 };
 
@@ -305,6 +315,11 @@ export type getGoogleSheetsAccountResponse401 = {
   status: 401
 }
 
+export type getGoogleSheetsAccountResponse403 = {
+  data: void
+  status: 403
+}
+
 export type getGoogleSheetsAccountResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -313,7 +328,7 @@ export type getGoogleSheetsAccountResponse422 = {
 export type getGoogleSheetsAccountResponseSuccess = (getGoogleSheetsAccountResponse200) & {
   headers: Headers;
 };
-export type getGoogleSheetsAccountResponseError = (getGoogleSheetsAccountResponse401 | getGoogleSheetsAccountResponse422) & {
+export type getGoogleSheetsAccountResponseError = (getGoogleSheetsAccountResponse401 | getGoogleSheetsAccountResponse403 | getGoogleSheetsAccountResponse422) & {
   headers: Headers;
 };
 
@@ -442,6 +457,11 @@ export type updateExportTargetResponse401 = {
   status: 401
 }
 
+export type updateExportTargetResponse403 = {
+  data: void
+  status: 403
+}
+
 export type updateExportTargetResponse404 = {
   data: void
   status: 404
@@ -455,7 +475,7 @@ export type updateExportTargetResponse422 = {
 export type updateExportTargetResponseSuccess = (updateExportTargetResponse200) & {
   headers: Headers;
 };
-export type updateExportTargetResponseError = (updateExportTargetResponse401 | updateExportTargetResponse404 | updateExportTargetResponse422) & {
+export type updateExportTargetResponseError = (updateExportTargetResponse401 | updateExportTargetResponse403 | updateExportTargetResponse404 | updateExportTargetResponse422) & {
   headers: Headers;
 };
 
@@ -543,6 +563,11 @@ export type deleteExportTargetResponse401 = {
   status: 401
 }
 
+export type deleteExportTargetResponse403 = {
+  data: void
+  status: 403
+}
+
 export type deleteExportTargetResponse404 = {
   data: void
   status: 404
@@ -561,7 +586,7 @@ export type deleteExportTargetResponse422 = {
 export type deleteExportTargetResponseSuccess = (deleteExportTargetResponse204) & {
   headers: Headers;
 };
-export type deleteExportTargetResponseError = (deleteExportTargetResponse401 | deleteExportTargetResponse404 | deleteExportTargetResponse409 | deleteExportTargetResponse422) & {
+export type deleteExportTargetResponseError = (deleteExportTargetResponse401 | deleteExportTargetResponse403 | deleteExportTargetResponse404 | deleteExportTargetResponse409 | deleteExportTargetResponse422) & {
   headers: Headers;
 };
 
@@ -653,6 +678,11 @@ export type downloadApprovedInvoicesResponse401 = {
   status: 401
 }
 
+export type downloadApprovedInvoicesResponse403 = {
+  data: void
+  status: 403
+}
+
 export type downloadApprovedInvoicesResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -661,7 +691,7 @@ export type downloadApprovedInvoicesResponse422 = {
 export type downloadApprovedInvoicesResponseSuccess = (downloadApprovedInvoicesResponse200ApplicationVndOpenxmlformatsOfficedocumentSpreadsheetmlSheet | downloadApprovedInvoicesResponse200TextCsv) & {
   headers: Headers;
 };
-export type downloadApprovedInvoicesResponseError = (downloadApprovedInvoicesResponse401 | downloadApprovedInvoicesResponse422) & {
+export type downloadApprovedInvoicesResponseError = (downloadApprovedInvoicesResponse401 | downloadApprovedInvoicesResponse403 | downloadApprovedInvoicesResponse422) & {
   headers: Headers;
 };
 
@@ -802,6 +832,11 @@ export type listExportsResponse401 = {
   status: 401
 }
 
+export type listExportsResponse403 = {
+  data: void
+  status: 403
+}
+
 export type listExportsResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -810,7 +845,7 @@ export type listExportsResponse422 = {
 export type listExportsResponseSuccess = (listExportsResponse200) & {
   headers: Headers;
 };
-export type listExportsResponseError = (listExportsResponse401 | listExportsResponse422) & {
+export type listExportsResponseError = (listExportsResponse401 | listExportsResponse403 | listExportsResponse422) & {
   headers: Headers;
 };
 
@@ -954,6 +989,11 @@ export type retryExportResponse401 = {
   status: 401
 }
 
+export type retryExportResponse403 = {
+  data: void
+  status: 403
+}
+
 export type retryExportResponse404 = {
   data: void
   status: 404
@@ -972,7 +1012,7 @@ export type retryExportResponse422 = {
 export type retryExportResponseSuccess = (retryExportResponse202) & {
   headers: Headers;
 };
-export type retryExportResponseError = (retryExportResponse401 | retryExportResponse404 | retryExportResponse409 | retryExportResponse422) & {
+export type retryExportResponseError = (retryExportResponse401 | retryExportResponse403 | retryExportResponse404 | retryExportResponse409 | retryExportResponse422) & {
   headers: Headers;
 };
 

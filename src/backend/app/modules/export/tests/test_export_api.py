@@ -15,9 +15,12 @@ from app.modules.export.events import ExportRequested
 from app.modules.export.models import ExportTarget
 from app.modules.export.router import router
 from app.modules.export.tests.factories import add_approved_document, add_job, add_target
+from app.modules.identity.public import CurrentUser, Role, current_user
 from app.shared.config import Settings
 from app.shared.db import get_session
 from app.shared.outbox import OutboxMessage
+
+STAFF = CurrentUser(id=uuid7(), email="staff@example.com", role=Role.ADMIN)
 
 
 @pytest.fixture
@@ -30,6 +33,7 @@ async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
         yield session
 
     app.dependency_overrides[get_session] = test_session
+    app.dependency_overrides[current_user] = lambda: STAFF
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
 

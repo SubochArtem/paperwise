@@ -63,6 +63,29 @@ describe('auth', () => {
     expect(screen.queryByRole('link', { name: 'Sign in with Google' })).not.toBeInTheDocument()
   })
 
+  it('hides administration pages from demo users', async () => {
+    stubApi((url) => {
+      if (url.pathname === '/api/auth/me') {
+        return meResponse({
+          ...testUser,
+          role: 'demo',
+          document_quota: { limit: 20, used: 0, remaining: 20 },
+        })
+      }
+      if (url.pathname === '/api/documents') return documentList([])
+      return undefined
+    })
+    const { router } = renderApp('/settings')
+
+    expect(await screen.findByRole('link', { name: 'Documents' })).toBeInTheDocument()
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/')
+    })
+    for (const name of ['Settings', 'Exports', 'Evals']) {
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
+    }
+  })
+
   it('logs out and returns to the login page', async () => {
     stubApi((url, init) => {
       if (url.pathname === '/api/auth/logout' && init.method === 'POST') {

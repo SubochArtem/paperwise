@@ -51,7 +51,9 @@ async def change_status(
         )
     )
     await session.flush()
-    await notify_status_changed(session, document_id, to_status, from_status)
+    await notify_status_changed(
+        session, document_id, to_status, from_status, owner_id=document.owner_id
+    )
     logger.info(
         "status_changed", document_id=str(document_id), from_status=from_status, to_status=to_status
     )

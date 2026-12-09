@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useCurrentUser } from '@/auth/session'
 import { UserMenu } from '@/auth/user-menu'
 import { ApiStatus } from '@/components/api-status'
 import { LanguageSwitcher } from '@/components/language-switcher'
@@ -9,12 +10,14 @@ import { ThemeToggle } from '@/components/theme-toggle'
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
+  const isDemo = useCurrentUser()?.role === 'demo'
+  const items = isDemo ? navItems.filter((item) => !item.staffOnly) : navItems
   return (
     <div className="flex min-h-svh">
       <aside className="flex w-56 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground">
         <div className="px-4 py-5 text-lg font-semibold">{t('app.name')}</div>
         <nav className="flex flex-1 flex-col gap-1 px-2">
-          {navItems.map(({ to, page, icon: Icon }) => (
+          {items.map(({ to, page, icon: Icon }) => (
             <Link
               key={to}
               to={to}

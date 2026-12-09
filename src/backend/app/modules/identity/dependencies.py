@@ -1,10 +1,10 @@
 from datetime import timedelta
-from typing import Annotated, cast
+from typing import Annotated, Any, cast
 from uuid import UUID
 
 from fastapi import Cookie, Depends, HTTPException, Request, Response, status
 
-from app.modules.identity.domain import TokenSettings, issue_token, read_token
+from app.modules.identity.domain import Role, TokenSettings, issue_token, read_token
 from app.modules.identity.models import User
 from app.modules.identity.ports import GoogleSignIn
 from app.modules.identity.schemas import CurrentUser
@@ -50,6 +50,17 @@ async def current_user(user: Annotated[User, Depends(load_current_user)]) -> Cur
 
 
 CurrentUserDep = Annotated[CurrentUser, Depends(current_user)]
+
+
+async def require_staff(user: CurrentUserDep) -> CurrentUser:
+    if user.role == Role.DEMO:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not available in the demo")
+    return user
+
+
+STAFF_ONLY: dict[int | str, dict[str, Any]] = {
+    status.HTTP_403_FORBIDDEN: {"description": "Not available to demo users"}
+}
 UserModelDep = Annotated[User, Depends(load_current_user)]
 
 

@@ -17,6 +17,7 @@ const REFETCH_DELAY_MS = 300
 // Mirrors `DocumentStatusChanged` in backend `documents/notifications.py`; the stream is not in OpenAPI.
 export interface DocumentStatusChanged {
   document_id: string
+  owner_id: string | null
   status: DocumentStatus
   previous_status: DocumentStatus | null
 }
