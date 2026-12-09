@@ -70,6 +70,11 @@ export type uploadDocumentResponse401 = {
   status: 401
 }
 
+export type uploadDocumentResponse403 = {
+  data: void
+  status: 403
+}
+
 export type uploadDocumentResponse413 = {
   data: void
   status: 413
@@ -85,10 +90,15 @@ export type uploadDocumentResponse422 = {
   status: 422
 }
 
+export type uploadDocumentResponse429 = {
+  data: void
+  status: 429
+}
+
 export type uploadDocumentResponseSuccess = (uploadDocumentResponse200 | uploadDocumentResponse201) & {
   headers: Headers;
 };
-export type uploadDocumentResponseError = (uploadDocumentResponse401 | uploadDocumentResponse413 | uploadDocumentResponse415 | uploadDocumentResponse422) & {
+export type uploadDocumentResponseError = (uploadDocumentResponse401 | uploadDocumentResponse403 | uploadDocumentResponse413 | uploadDocumentResponse415 | uploadDocumentResponse422 | uploadDocumentResponse429) & {
   headers: Headers;
 };
 

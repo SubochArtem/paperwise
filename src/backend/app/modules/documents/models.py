@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID, uuid7
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, String, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.shared.db import Base
@@ -9,11 +9,22 @@ from app.shared.db import Base
 
 class Document(Base):
     __tablename__ = "documents"
-    __table_args__ = {"schema": "documents"}  # noqa: RUF012
+    __table_args__ = (
+        # Duplicates are detected per owner, so one user's upload reveals nothing about another's.
+        UniqueConstraint(
+            "owner_id",
+            "file_hash",
+            name="uq_documents_owner_id_file_hash",
+            postgresql_nulls_not_distinct=True,
+        ),
+        {"schema": "documents"},
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
+    # Demo user (identity) who uploaded the document; null for the organization's documents.
+    owner_id: Mapped[UUID | None] = mapped_column(index=True)
     file_key: Mapped[str] = mapped_column(String(200))
-    file_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    file_hash: Mapped[str] = mapped_column(String(64))
     filename: Mapped[str] = mapped_column(String(255))
     mime_type: Mapped[str] = mapped_column(String(100))
     size_bytes: Mapped[int] = mapped_column(BigInteger)

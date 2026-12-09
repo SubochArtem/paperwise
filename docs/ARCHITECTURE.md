@@ -318,9 +318,21 @@ Implementation:
 
 - Session: HS256 JWT (`sub` = user id, `exp`) in an httpOnly cookie `paperwise_session`, `Path=/api`, `SameSite=Lax` (CSRF protection for the same-origin SPA), `Secure` in production. Stateless; the user row is loaded on every request, so a deactivated user loses access immediately.
 - Every API route except health, login and logout requires a user (`main.py` wraps module routers with `Depends(identity.public.current_user)`; checked by `tests/test_auth.py`).
-- Users are created with a CLI (`python -m app.modules.identity.cli`); roles `admin` / `reviewer` are not enforced yet.
+- Users are created with a CLI (`python -m app.modules.identity.cli`); roles `admin` / `reviewer` / `demo` are not enforced yet.
+- Google sign-in (authorization code flow): `GET /api/auth/google/login?redirect=` sets a short-lived `paperwise_oauth_state` cookie (`<state>:<path>`, `Path=/api/auth/google/callback`) and redirects to Google; the callback checks the state, exchanges the code and verifies the ID token (`GoogleSignIn` port, adapter `infrastructure/google_sign_in.py`, google-auth + httpx2), then sets the normal session cookie. Users are found by `google_sub`, else by a verified email (links an existing account, e.g. an admin), else created with role `demo` and no password. Any failure redirects to `/login?error=google`. `GET /api/auth/options` tells the UI whether Google is configured (`GOOGLE_CLIENT_ID/SECRET`); the redirect URI is `GOOGLE_REDIRECT_URI` or `APP_BASE_URL` + `/api/auth/google/callback`.
+- Demo quota: `users.documents_uploaded` is incremented by `identity.public.use_document_quota()` inside the upload transaction, only for new files (duplicates are free) and only for `demo` users (atomic `UPDATE ... WHERE documents_uploaded < limit`); at `DEMO_DOCUMENT_QUOTA` the upload gets 403. `/api/auth/me` and login return `document_quota` (null for unlimited users).
+- Demo daily limit (bounds LLM spend): new demo documents across all demo users per UTC day are capped by `DEMO_DAILY_DOCUMENT_LIMIT` (default 200, about $0.2/day); the upload slice counts `documents` with an owner since UTC midnight under a transaction advisory lock and answers 429. Staff uploads, duplicates and reruns are not counted (reruns are possible only after a failure).
 
-## Security
+## Data ownership (demo isolation)
+
+- `documents.owner_id` and `counterparties.owner_id` hold the demo user's id; null is the organization (all staff share it). `identity.public.owner_scope(user)` gives the owner of new data, `sees_all_data(user)` is true for staff.
+- Visibility: staff see every document, a demo user only their own; someone else's document is a 404. Other modules check through `documents.public.get_visible_document()` and filter lists with `documents.public.visible_document_ids(user)` (a subquery, None = all), so no module copies the owner.
+- Duplicates are unique per `(owner_id, file_hash)` (`NULLS NOT DISTINCT`). Counterparty matching, registry learning, supplier memory and validation history (duplicates, anomalies) work within the owner of the document being processed (`documents.public.document_ids_owned_by(owner_id)`); a tax ID is unique per registry.
+- Counterparties API: staff list the organization's registry, a demo user their own; get/edit by id is allowed for staff on any registry. An approval that links an entry of another registry does not teach it.
+- Demo documents are never exported: `export.queue_exports` skips them and the download covers only the organization's documents.
+- Administration is staff-only: `identity.public.require_staff` (403 for `demo`, documented as `STAFF_ONLY`) guards export, mailboxes, Telegram, evals and extraction settings; `tests/test_demo_access.py` checks that exactly these routes are guarded. The UI hides Exports, Evals and Settings for demo users and redirects those paths to `/`.
+- Analytics covers the user's own scope (`owner_scope`: a demo user's documents, the organization's for staff). The status SSE payload carries `owner_id`; a demo user's stream skips other owners' events.
+
 
 - Secrets only in `.env` (git-ignored); `.env.example` lists names.
 - Synthetic data only for the public demo. For real clients: masking, self-hosted model option, retention policy.

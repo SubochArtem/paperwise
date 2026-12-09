@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.documents import public as documents
 from app.modules.extraction import public as extraction
 from app.modules.extraction.public import Invoice
+from app.modules.identity.public import CurrentUser
 from app.modules.review.domain import ReviewStatus
 from app.modules.review.models import ApprovedDocument, FieldCorrection, ReviewTask
 from app.modules.review.schemas import CorrectionOut, ReviewDetail, ReviewSummary
@@ -91,8 +92,15 @@ async def _details(
     return details
 
 
-async def lock_task(session: AsyncSession, task_id: UUID) -> ReviewTask | None:
-    task: ReviewTask | None = await session.scalar(
-        select(ReviewTask).where(ReviewTask.id == task_id).with_for_update()
-    )
+async def get_visible_task(
+    session: AsyncSession, user: CurrentUser, task_id: UUID, *, lock: bool = False
+) -> ReviewTask | None:
+    """None if the task does not exist or its document is not visible to the user."""
+    query = select(ReviewTask).where(ReviewTask.id == task_id)
+    task: ReviewTask | None = await session.scalar(query.with_for_update() if lock else query)
+    if (
+        task is None
+        or await documents.get_visible_document(session, user, task.document_id) is None
+    ):
+        return None
     return task

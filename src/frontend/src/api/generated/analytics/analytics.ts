@@ -87,6 +87,8 @@ export const getGetAnalyticsSummaryUrl = (params?: GetAnalyticsSummaryParams,) =
 
 /**
  * Documents finished (approved or rejected) in the last `days` local days, today included.
+ *
+ * Covers the user's own documents: a demo user's, or the organization's for staff.
  * @summary Get Analytics Summary
  */
 export const getAnalyticsSummary = async (params?: GetAnalyticsSummaryParams, options?: Parameters<typeof apiFetch>[1]): Promise<getAnalyticsSummaryResponse> => {
@@ -135,6 +137,8 @@ export type GetAnalyticsSummaryQueryError = void
 
 /**
  * Documents finished (approved or rejected) in the last `days` local days, today included.
+ *
+ * Covers the user's own documents: a demo user's, or the organization's for staff.
  * @summary Get Analytics Summary
  */
 export function useGetAnalyticsSummary<TData = Awaited<ReturnType<typeof getAnalyticsSummary>>, TError = void>(
@@ -149,6 +153,8 @@ export function useGetAnalyticsSummary<TData = Awaited<ReturnType<typeof getAnal
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Documents finished (approved or rejected) in the last `days` local days, today included.
+ *
+ * Covers the user's own documents: a demo user's, or the organization's for staff.
  * @summary Get Analytics Summary
  */
 export function useGetAnalyticsSummary<TData = Awaited<ReturnType<typeof getAnalyticsSummary>>, TError = void>(
@@ -163,6 +169,8 @@ export function useGetAnalyticsSummary<TData = Awaited<ReturnType<typeof getAnal
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Documents finished (approved or rejected) in the last `days` local days, today included.
+ *
+ * Covers the user's own documents: a demo user's, or the organization's for staff.
  * @summary Get Analytics Summary
  */
 export function useGetAnalyticsSummary<TData = Awaited<ReturnType<typeof getAnalyticsSummary>>, TError = void>(
@@ -171,6 +179,8 @@ export function useGetAnalyticsSummary<TData = Awaited<ReturnType<typeof getAnal
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Documents finished (approved or rejected) in the last `days` local days, today included.
+ *
+ * Covers the user's own documents: a demo user's, or the organization's for staff.
  * @summary Get Analytics Summary
  */
 export function useGetAnalyticsSummary<TData = Awaited<ReturnType<typeof getAnalyticsSummary>>, TError = void>(

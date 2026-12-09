@@ -3,8 +3,18 @@
 ## Current
 
 - Milestone: **M7 — Evals & analytics**
-- Branch: `main` (CI/CD live)
-- Next step: M8 remaining: GitHub + CI, CD to Azure (both wait for the user's go-ahead), contract analysis; grow `data/real` with real documents. Scan/photo accuracy is capped by OCR noise, see notes.
+- Branch: `main` (public demo merged and deployed: Google sign-in, quotas, per-owner isolation, daily cap)
+- Next step: README (en + ru) with screenshots taken on prod, then M8 remaining: contract analysis; grow `data/real` with real documents. Scan/photo accuracy is capped by OCR noise, see notes.
+
+## Demo access (done)
+
+Goal: friends sign in with any Google account and get 20 documents each. Decisions: Google OAuth (authorization code flow, no new deps: `google-auth` verifies the ID token, `httpx2` exchanges the code); IP limits rejected (NAT/VPN); full per-owner data isolation (user's choice), because today every logged-in user sees everything.
+Stages (separate commits, user review before merge: changes module boundaries; documents now imports `identity.public`):
+1. ✅ `identity`: Google login/callback, role `demo`, nullable `password_hash` + `google_sub`, quota as `users.documents_uploaded` (no separate table), `DEMO_DOCUMENT_QUOTA=20` on upload (403, duplicates free), login button + remaining counter in the dropzone. Details in ARCHITECTURE "Identity". Checked locally up to Google's account chooser; a real sign-in needs the user.
+2. ✅ Isolation: `owner_id` on documents and counterparties (null = organization), visibility through `documents.public`, dedup/registry/history per owner, demo documents never exported. Details in ARCHITECTURE "Data ownership". Admins reviewing a demo document get the organization's registry in the picker; the link is kept but not learned.
+3. ✅ Admin-only (403 for `demo`): export, mailboxes, Telegram, evals, extraction settings; UI hides them; analytics and SSE scoped by owner. Local test user `demo-check@example.com` (role demo) exists in the dev DB.
+4. ✅ Global daily cap `DEMO_DAILY_DOCUMENT_LIMIT=200` new demo documents per UTC day (all demo users together), 429 on upload; counts documents, not LLM calls (one document = 1–2 calls). Details in ARCHITECTURE "Identity".
+State: Google Cloud OAuth client is created; `GOOGLE_CLIENT_ID/SECRET` are in local `src/backend/.env` (plus `GOOGLE_REDIRECT_URI=http://localhost:5173/...`, because local `APP_BASE_URL` is `paperwise.localhost`) and in `/opt/paperwise/.env` on the VM (prod derives the redirect from `APP_BASE_URL`, compose passes `.env` through). Redirect URIs: `https://vashsait.duckdns.org/api/auth/google/callback`, `http://localhost:5173/api/auth/google/callback`. Consent screen must be set to In production (Publish app) so any account can sign in.
 
 ## Milestones
 

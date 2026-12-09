@@ -11,7 +11,7 @@ from app.modules.review.dependencies import ReviewerDep
 from app.modules.review.domain import Correction, ReviewStatus, clean_strings, diff_fields
 from app.modules.review.events import DocumentApproved
 from app.modules.review.models import ApprovedDocument, FieldCorrection
-from app.modules.review.queries import lock_task, review_detail
+from app.modules.review.queries import get_visible_task, review_detail
 from app.modules.review.schemas import ReviewDetail
 from app.shared.db import SessionDep
 from app.shared.outbox import publish
@@ -38,7 +38,7 @@ class ApproveRequest(BaseModel):
 async def approve_review(
     review_id: UUID, body: ApproveRequest, session: SessionDep, reviewer: ReviewerDep
 ) -> ReviewDetail:
-    task = await lock_task(session, review_id)
+    task = await get_visible_task(session, reviewer, review_id, lock=True)
     if task is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Review not found")
     if task.status != ReviewStatus.PENDING:
@@ -63,7 +63,7 @@ async def approve_review(
         )
 
     task.status = ReviewStatus.APPROVED
-    task.completed_by = reviewer
+    task.completed_by = str(reviewer.id)
     task.completed_at = func.now()
     task.counterparty_id = counterparty_id
     session.add_all(
@@ -83,13 +83,15 @@ async def approve_review(
             extraction_id=task.extraction_id,
             data=approved.model_dump(mode="json"),
             counterparty_id=counterparty_id,
-            approved_by=reviewer,
+            approved_by=str(reviewer.id),
         )
     )
     publish(
         session,
         DocumentApproved(
-            document_id=task.document_id, extraction_id=task.extraction_id, approved_by=reviewer
+            document_id=task.document_id,
+            extraction_id=task.extraction_id,
+            approved_by=str(reviewer.id),
         ),
     )
     await session.flush()

@@ -13,6 +13,7 @@ from app.modules.counterparties.domain import (
 )
 from app.modules.counterparties.models import Counterparty
 from app.modules.counterparties.queries import candidates
+from app.modules.documents import public as documents
 from app.modules.review import public as review
 from app.modules.review.events import DocumentApproved
 
@@ -24,6 +25,10 @@ async def learn_from_approval(session: AsyncSession, event: DocumentApproved) ->
     approved = await review.get_approved_document(session, event.document_id)
     if approved is None:
         raise LookupError(f"Approved document {event.document_id} not found")
+    document = await documents.get_document(session, event.document_id)
+    if document is None:
+        raise LookupError(f"Document {event.document_id} not found")
+    owner_id = document.owner_id
     supplier = approved.invoice.supplier
     name = " ".join(supplier.name.split()) if supplier.name else None
     tax_id = supplier.tax_id.strip() if supplier.tax_id else None
@@ -35,15 +40,17 @@ async def learn_from_approval(session: AsyncSession, event: DocumentApproved) ->
     # Two approvals of a new supplier at once must not create two entries.
     await session.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-        {"key": f"counterparties:{lock_key}"},
+        {"key": f"counterparties:{owner_id}:{lock_key}"},
     )
 
-    counterparty = await _counterparty_for(session, name, tax_id, approved.counterparty_id)
+    counterparty = await _counterparty_for(
+        session, owner_id, name, tax_id, approved.counterparty_id
+    )
     if counterparty is None:
         if name is None:
             log.info("counterparty_learning_skipped_no_name")
             return
-        counterparty = Counterparty()
+        counterparty = Counterparty(owner_id=owner_id)
         counterparty.set_identity(name, tax_id, [])
         session.add(counterparty)
         await session.flush()
@@ -69,17 +76,25 @@ async def learn_from_approval(session: AsyncSession, event: DocumentApproved) ->
 
 
 async def _counterparty_for(
-    session: AsyncSession, name: str | None, tax_id: str | None, approved_id: UUID | None
+    session: AsyncSession,
+    owner_id: UUID | None,
+    name: str | None,
+    tax_id: str | None,
+    approved_id: UUID | None,
 ) -> Counterparty | None:
-    found = match_counterparty(name, tax_id, await candidates(session, tax_id))
+    found = match_counterparty(name, tax_id, await candidates(session, owner_id, tax_id))
     if found is not None and found.method == MatchMethod.TAX_ID:
         return await session.get(Counterparty, found.counterparty_id)
     # The entry matched during validation was confirmed by the approval.
     if approved_id is not None:
         approved = await session.get(Counterparty, approved_id)
         tax_key = tax_id_key(tax_id)
-        if approved is not None and not (
-            tax_key and approved.tax_id_key and approved.tax_id_key != tax_key
+        # A reviewer may link an entry of another registry (staff reviewing a demo document);
+        # it is not taught, so registries never change each other.
+        if (
+            approved is not None
+            and approved.owner_id == owner_id
+            and not (tax_key and approved.tax_id_key and approved.tax_id_key != tax_key)
         ):
             return approved
     if found is not None and not found.tax_id_conflict:

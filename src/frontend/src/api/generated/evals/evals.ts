@@ -58,6 +58,11 @@ export type listEvalRunsResponse401 = {
   status: 401
 }
 
+export type listEvalRunsResponse403 = {
+  data: void
+  status: 403
+}
+
 export type listEvalRunsResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -66,7 +71,7 @@ export type listEvalRunsResponse422 = {
 export type listEvalRunsResponseSuccess = (listEvalRunsResponse200) & {
   headers: Headers;
 };
-export type listEvalRunsResponseError = (listEvalRunsResponse401 | listEvalRunsResponse422) & {
+export type listEvalRunsResponseError = (listEvalRunsResponse401 | listEvalRunsResponse403 | listEvalRunsResponse422) & {
   headers: Headers;
 };
 
@@ -189,6 +194,11 @@ export type getEvalRunResponse401 = {
   status: 401
 }
 
+export type getEvalRunResponse403 = {
+  data: void
+  status: 403
+}
+
 export type getEvalRunResponse404 = {
   data: void
   status: 404
@@ -202,7 +212,7 @@ export type getEvalRunResponse422 = {
 export type getEvalRunResponseSuccess = (getEvalRunResponse200) & {
   headers: Headers;
 };
-export type getEvalRunResponseError = (getEvalRunResponse401 | getEvalRunResponse404 | getEvalRunResponse422) & {
+export type getEvalRunResponseError = (getEvalRunResponse401 | getEvalRunResponse403 | getEvalRunResponse404 | getEvalRunResponse422) & {
   headers: Headers;
 };
 

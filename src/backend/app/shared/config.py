@@ -10,6 +10,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # Local development only, like the other committed dev defaults; production must override it.
 DEV_AUTH_SECRET_KEY = "paperwise-local-auth-secret-do-not-use-in-production"
 MIN_AUTH_SECRET_LENGTH = 32
+GOOGLE_CALLBACK_PATH = "/api/auth/google/callback"
 
 
 class Settings(BaseSettings):
@@ -47,6 +48,15 @@ class Settings(BaseSettings):
     auth_token_ttl_minutes: int = 12 * 60
     # Service account key (JSON) for the Google Sheets export target; unset disables it.
     google_service_account_file: Path | None = None
+    # Google sign-in for demo users; both unset disable it. The redirect URI defaults to
+    # APP_BASE_URL + GOOGLE_CALLBACK_PATH and must be registered in the Google OAuth client.
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+    google_redirect_uri: str | None = None
+    # Documents a demo user may upload in total; admins and reviewers are not limited.
+    demo_document_quota: int = 20
+    # New demo documents accepted per UTC day across all demo users: bounds daily LLM spend.
+    demo_daily_document_limit: int = 200
     # Telegram bot (intake and notifications); both unset disable it.
     telegram_bot_token: SecretStr | None = None
     telegram_bot_username: str | None = None
@@ -56,6 +66,9 @@ class Settings(BaseSettings):
 
     @field_validator(
         "google_service_account_file",
+        "google_client_id",
+        "google_client_secret",
+        "google_redirect_uri",
         "telegram_bot_token",
         "telegram_bot_username",
         mode="before",
@@ -79,6 +92,10 @@ class Settings(BaseSettings):
     @property
     def telegram_enabled(self) -> bool:
         return self.telegram_bot_token is not None and self.telegram_bot_username is not None
+
+    @property
+    def google_callback_url(self) -> str:
+        return self.google_redirect_uri or self.app_base_url.rstrip("/") + GOOGLE_CALLBACK_PATH
 
     @property
     def auth_secret(self) -> str:

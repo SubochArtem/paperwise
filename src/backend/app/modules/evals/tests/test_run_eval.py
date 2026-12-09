@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from uuid import uuid7
 
 import pytest
 from fastapi import FastAPI
@@ -15,6 +16,7 @@ from app.modules.evals.features.run_eval import EvalOptions, run_eval
 from app.modules.evals.models import EvalResult, EvalRun
 from app.modules.evals.router import router
 from app.modules.evals.schemas import RunStatus, RunSummary
+from app.modules.identity.public import CurrentUser, Role, current_user
 from app.shared.config import Settings
 from app.shared.db import get_session
 from app.shared.llm import ImagePart, LLMError, LLMRequest, LLMResponse, LLMUsage
@@ -29,6 +31,8 @@ INVOICE: dict[str, Any] = {
     "gross_total": "10.00",
 }
 OPTIONS = EvalOptions(retry_delay_seconds=0)
+
+STAFF = CurrentUser(id=uuid7(), email="staff@example.com", role=Role.ADMIN)
 
 
 class FileKeyedLLM:
@@ -171,6 +175,7 @@ async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
         yield session
 
     app.dependency_overrides[get_session] = test_session
+    app.dependency_overrides[current_user] = lambda: STAFF
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
 

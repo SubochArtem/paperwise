@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from app.modules.counterparties.queries import get_or_404
 from app.modules.documents import public as documents
+from app.modules.identity.public import CurrentUserDep
 from app.modules.review import public as review
 from app.shared.db import SessionDep
 
@@ -39,10 +40,11 @@ class CounterpartyDocumentList(BaseModel):
 async def list_counterparty_documents(
     counterparty_id: UUID,
     session: SessionDep,
+    user: CurrentUserDep,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> CounterpartyDocumentList:
-    await get_or_404(session, counterparty_id)
+    await get_or_404(session, user, counterparty_id)
     approved, total = await review.approved_documents_for_counterparty(
         session, counterparty_id, limit, offset
     )

@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import pytest
 from fastapi import FastAPI
@@ -11,7 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.analytics.models import DocumentMetric
 from app.modules.analytics.router import router
+from app.modules.identity.public import CurrentUser, Role, current_user
 from app.shared.db import get_session
+from app.shared.testing import insert_document
+
+STAFF = CurrentUser(id=uuid7(), email="staff@example.com", role=Role.ADMIN)
 
 
 @pytest.fixture
@@ -23,11 +27,12 @@ async def client(session: AsyncSession) -> AsyncIterator[AsyncClient]:
         yield session
 
     app.dependency_overrides[get_session] = test_session
+    app.dependency_overrides[current_user] = lambda: STAFF
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
 
 
-def add_metric(
+async def add_metric(
     session: AsyncSession,
     finished_at: datetime,
     *,
@@ -36,10 +41,11 @@ def add_metric(
     seconds: int = 10,
     corrections: int = 0,
     cost: str | None = "0.001",
+    owner_id: UUID | None = None,
 ) -> None:
     session.add(
         DocumentMetric(
-            document_id=uuid7(),
+            document_id=await insert_document(session, owner_id=owner_id),
             outcome=outcome,
             auto_approved=auto,
             received_at=finished_at - timedelta(seconds=seconds),
@@ -67,11 +73,11 @@ async def test_summary_aggregates_finished_documents(
     client: AsyncClient, session: AsyncSession
 ) -> None:
     now = datetime.now(UTC)
-    add_metric(session, now, seconds=4)
-    add_metric(session, now, seconds=8)
-    add_metric(session, now, auto=False, seconds=600, corrections=2, cost="0.003")
-    add_metric(session, now, outcome="rejected", auto=False, seconds=60, cost=None)
-    add_metric(session, now - timedelta(days=40))
+    await add_metric(session, now, seconds=4)
+    await add_metric(session, now, seconds=8)
+    await add_metric(session, now, auto=False, seconds=600, corrections=2, cost="0.003")
+    await add_metric(session, now, outcome="rejected", auto=False, seconds=60, cost=None)
+    await add_metric(session, now - timedelta(days=40))
     await session.flush()
 
     response = await client.get("/api/analytics/summary", params={"days": 7})
@@ -91,7 +97,7 @@ async def test_summary_aggregates_finished_documents(
 
 async def test_days_are_local_to_the_time_zone(client: AsyncClient, session: AsyncSession) -> None:
     # 23:30 UTC on Dec 1 is already Dec 2 in Tokyo.
-    add_metric(session, datetime(2026, 12, 1, 23, 30, tzinfo=UTC))
+    await add_metric(session, datetime(2026, 12, 1, 23, 30, tzinfo=UTC))
     await session.flush()
 
     response = await client.get("/api/analytics/summary", params={"days": 365, "tz": "Asia/Tokyo"})
@@ -113,7 +119,7 @@ async def test_top_issues_come_from_validation(client: AsyncClient, session: Asy
             "INSERT INTO validation.validation_runs (id, document_id, extraction_id, decision)"
             " VALUES (:id, :document_id, :extraction_id, 'review')"
         ),
-        {"id": run_id, "document_id": uuid7(), "extraction_id": uuid7()},
+        {"id": run_id, "document_id": await insert_document(session), "extraction_id": uuid7()},
     )
     for rule in ["total_mismatch", "total_mismatch", "missing_field"]:
         await session.execute(
@@ -131,3 +137,16 @@ async def test_top_issues_come_from_validation(client: AsyncClient, session: Asy
         {"rule_code": "total_mismatch", "count": 2},
         {"rule_code": "missing_field", "count": 1},
     ]
+
+
+async def test_summary_covers_only_the_users_own_documents(
+    client: AsyncClient, session: AsyncSession
+) -> None:
+    now = datetime.now(UTC)
+    await add_metric(session, now)
+    await add_metric(session, now, owner_id=uuid7())
+    await session.flush()
+
+    response = await client.get("/api/analytics/summary", params={"days": 1})
+
+    assert response.json()["totals"]["finished"] == 1

@@ -11,6 +11,18 @@ TOKEN_ALGORITHM = "HS256"
 class Role(StrEnum):
     ADMIN = "admin"
     REVIEWER = "reviewer"
+    DEMO = "demo"
+
+
+def has_document_quota(role: Role) -> bool:
+    return role == Role.DEMO
+
+
+def safe_redirect(target: str | None) -> str:
+    """Only same-origin paths, so a crafted redirect cannot send the user to another site."""
+    if target and target.startswith("/") and not target.startswith(("//", "/\\")):
+        return target
+    return "/"
 
 
 def normalize_email(email: str) -> str:

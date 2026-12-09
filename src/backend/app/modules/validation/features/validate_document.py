@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.modules.counterparties import public as counterparties
+from app.modules.documents import public as documents
 from app.modules.extraction import public as extraction
 from app.modules.extraction.events import ExtractionCompleted
 from app.modules.review import public as review
@@ -45,18 +46,31 @@ async def validate_document(
     result = await extraction.get_extraction(session, event.extraction_id)
     if result is None:
         raise LookupError(f"Extraction {event.extraction_id} not found")
+    document = await documents.get_document(session, event.document_id)
+    if document is None:
+        raise LookupError(f"Document {event.document_id} not found")
+    # Registry, duplicates and anomalies are judged within the owner's data only.
+    owner_id = document.owner_id
 
     financial = result.doc_type in extraction.FINANCIAL_TYPES
     invoice = result.invoice if financial else None
     key = invoice_key(invoice, result.doc_type) if invoice is not None and result.doc_type else None
     counterparty = (
-        await counterparties.match(session, invoice.supplier.name, invoice.supplier.tax_id)
+        await counterparties.match(
+            session, owner_id, invoice.supplier.name, invoice.supplier.tax_id
+        )
         if invoice is not None
         else None
     )
-    prior = await _same_number(session, key, event.document_id) if key and key.number_key else []
+    prior = (
+        await _same_number(session, key, event.document_id, owner_id)
+        if key and key.number_key
+        else []
+    )
     totals = (
-        await _supplier_totals(session, key, event.document_id) if key and key.supplier_key else []
+        await _supplier_totals(session, key, event.document_id, owner_id)
+        if key and key.supplier_key
+        else []
     )
 
     issues = validate(
@@ -113,12 +127,17 @@ async def validate_document(
     )
 
 
-def _latest_runs_of_other_documents(document_id: UUID) -> type[ValidationRun]:
+def _latest_runs_of_other_documents(
+    document_id: UUID, owner_id: UUID | None
+) -> type[ValidationRun]:
     # A rerun adds a new run; only the latest one per document describes its current data,
     # so filters must apply on top of this, not inside it.
     latest = (
         select(ValidationRun)
-        .where(ValidationRun.document_id != document_id)
+        .where(
+            ValidationRun.document_id != document_id,
+            ValidationRun.document_id.in_(documents.document_ids_owned_by(owner_id)),
+        )
         .ext(distinct_on(ValidationRun.document_id))
         .order_by(
             ValidationRun.document_id, ValidationRun.created_at.desc(), ValidationRun.id.desc()
@@ -129,9 +148,9 @@ def _latest_runs_of_other_documents(document_id: UUID) -> type[ValidationRun]:
 
 
 async def _same_number(
-    session: AsyncSession, key: InvoiceKey, document_id: UUID
+    session: AsyncSession, key: InvoiceKey, document_id: UUID, owner_id: UUID | None
 ) -> list[PriorInvoice]:
-    run = _latest_runs_of_other_documents(document_id)
+    run = _latest_runs_of_other_documents(document_id, owner_id)
     runs = list(await session.scalars(select(run).where(run.number_key == key.number_key)))
     rejected = await review.rejected_documents(session, {r.document_id for r in runs})
     return [
@@ -151,9 +170,9 @@ async def _same_number(
 
 
 async def _supplier_totals(
-    session: AsyncSession, key: InvoiceKey, document_id: UUID
+    session: AsyncSession, key: InvoiceKey, document_id: UUID, owner_id: UUID | None
 ) -> list[Decimal]:
-    run = _latest_runs_of_other_documents(document_id)
+    run = _latest_runs_of_other_documents(document_id, owner_id)
     rows = (
         await session.execute(
             select(run.document_id, run.gross_total)

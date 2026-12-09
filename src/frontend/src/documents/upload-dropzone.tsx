@@ -6,11 +6,20 @@ import { type DragEvent, useEffect, useEffectEvent, useRef, useState } from 'rea
 import { useTranslation } from 'react-i18next'
 import { getListDocumentsQueryKey, uploadDocument } from '@/api/generated/documents/documents'
 import { ApiError } from '@/api/client'
+import { currentUserKey, useCurrentUser } from '@/auth/session'
 import { Button } from '@/components/ui/button'
 
 const ACCEPT = 'application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg'
 
-type UploadState = 'uploading' | 'done' | 'duplicate' | 'tooLarge' | 'unsupported' | 'failed'
+type UploadState =
+  | 'uploading'
+  | 'done'
+  | 'duplicate'
+  | 'tooLarge'
+  | 'unsupported'
+  | 'quotaExceeded'
+  | 'dailyLimit'
+  | 'failed'
 
 interface UploadItem {
   key: number
@@ -23,6 +32,8 @@ interface UploadItem {
 function failureState(error: unknown): UploadState {
   if (error instanceof ApiError && error.status === 413) return 'tooLarge'
   if (error instanceof ApiError && error.status === 415) return 'unsupported'
+  if (error instanceof ApiError && error.status === 403) return 'quotaExceeded'
+  if (error instanceof ApiError && error.status === 429) return 'dailyLimit'
   return 'failed'
 }
 
@@ -33,6 +44,7 @@ export function UploadDropzone() {
   const nextKey = useRef(0)
   const [items, setItems] = useState<UploadItem[]>([])
   const [dragging, setDragging] = useState(false)
+  const quota = useCurrentUser()?.document_quota
 
   const setState = (key: number, state: UploadState, documentId?: string) => {
     setItems((current) =>
@@ -61,7 +73,10 @@ export function UploadDropzone() {
       ...current,
     ])
     await Promise.all(added.map(({ file, key }) => upload(file, key)))
-    await queryClient.invalidateQueries({ queryKey: getListDocumentsQueryKey() })
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: getListDocumentsQueryKey() }),
+      quota && queryClient.invalidateQueries({ queryKey: currentUserKey }),
+    ])
   }
 
   // Ctrl+V anywhere on the page uploads pasted files (screenshots, copied images or files).
@@ -111,6 +126,13 @@ export function UploadDropzone() {
         >
           {t('upload.choose')}
         </Button>
+        {quota && (
+          <p className="text-xs text-muted-foreground">
+            {quota.remaining > 0
+              ? t('upload.quota', { remaining: quota.remaining, limit: quota.limit })
+              : t('upload.quotaUsed', { limit: quota.limit })}
+          </p>
+        )}
         <input
           ref={inputRef}
           type="file"

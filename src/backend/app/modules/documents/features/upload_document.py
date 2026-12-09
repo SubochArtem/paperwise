@@ -1,9 +1,11 @@
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated
+from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +17,12 @@ from app.modules.documents.models import Document, StatusHistory
 from app.modules.documents.notifications import notify_status_changed
 from app.modules.documents.ports import FileStorage
 from app.modules.documents.schemas import DocumentSummary
+from app.modules.identity.public import (
+    CurrentUserDep,
+    DocumentQuotaExceededError,
+    owner_scope,
+    use_document_quota,
+)
 from app.shared.config import SettingsDep
 from app.shared.db import SessionDep
 from app.shared.outbox import publish
@@ -46,8 +54,13 @@ async def receive_document(
     filename: str | None,
     source: DocumentSource,
     source_ref: str | None = None,
+    owner_id: UUID | None = None,
+    before_store: Callable[[], Awaitable[None]] | None = None,
 ) -> IntakeResult:
-    """Stores a new document, or returns the existing one if the same file was received before."""
+    """Stores a new document, or returns the existing one if the same file was received before.
+
+    `before_store` runs in the same transaction only for a new file (e.g. to count a quota).
+    """
     if not data:
         raise EmptyFileError
     mime_type = domain.detect_mime_type(data)
@@ -55,15 +68,18 @@ async def receive_document(
         raise UnsupportedFileTypeError
 
     sha256 = domain.file_hash(data)
-    existing = await _find_by_hash(session, sha256)
+    existing = await _find_by_hash(session, owner_id, sha256)
     if existing is not None:
         return IntakeResult(existing, duplicate=True)
+    if before_store is not None:
+        await before_store()
 
     # Keys are content-addressed, so a retry or a concurrent duplicate rewrites the same object.
     key = domain.file_key(sha256)
     await storage.put(key, data, mime_type)
 
     document = Document(
+        owner_id=owner_id,
         file_key=key,
         file_hash=sha256,
         filename=domain.clean_filename(filename),
@@ -78,13 +94,15 @@ async def receive_document(
         await session.flush()
     except IntegrityError:
         await session.rollback()
-        existing = await _find_by_hash(session, sha256)
+        existing = await _find_by_hash(session, owner_id, sha256)
         if existing is None:
             raise
         return IntakeResult(existing, duplicate=True)
 
     session.add(StatusHistory(document_id=document.id, to_status=DocumentStatus.RECEIVED))
-    await notify_status_changed(session, document.id, DocumentStatus.RECEIVED, None)
+    await notify_status_changed(
+        session, document.id, DocumentStatus.RECEIVED, None, owner_id=owner_id
+    )
     publish(
         session,
         DocumentReceived(document_id=document.id, file_key=key, mime_type=mime_type, source=source),
@@ -95,8 +113,34 @@ async def receive_document(
     return IntakeResult(document, duplicate=False)
 
 
-async def _find_by_hash(session: AsyncSession, sha256: str) -> Document | None:
-    return await session.scalar(select(Document).where(Document.file_hash == sha256))
+async def _find_by_hash(
+    session: AsyncSession, owner_id: UUID | None, sha256: str
+) -> Document | None:
+    return await session.scalar(
+        select(Document).where(
+            Document.owner_id.is_not_distinct_from(owner_id), Document.file_hash == sha256
+        )
+    )
+
+
+class DemoDailyLimitError(Exception):
+    pass
+
+
+# Serializes demo uploads while counting, so parallel uploads cannot overshoot the limit.
+_DEMO_DAILY_LIMIT_LOCK = 7_301_202_601
+
+
+async def _check_demo_daily_limit(session: AsyncSession, limit: int) -> None:
+    await session.execute(select(func.pg_advisory_xact_lock(_DEMO_DAILY_LIMIT_LOCK)))
+    utc_midnight = func.timezone("UTC", func.date_trunc("day", func.timezone("UTC", func.now())))
+    accepted = await session.scalar(
+        select(func.count())
+        .select_from(Document)
+        .where(Document.owner_id.is_not(None), Document.created_at >= utc_midnight)
+    )
+    if (accepted or 0) >= limit:
+        raise DemoDailyLimitError
 
 
 class UploadDocumentResponse(DocumentSummary):
@@ -111,25 +155,49 @@ class UploadDocumentResponse(DocumentSummary):
             "model": UploadDocumentResponse,
             "description": "The same file was uploaded before; the existing document is returned",
         },
+        status.HTTP_403_FORBIDDEN: {"description": "Demo document quota is used up"},
         status.HTTP_413_CONTENT_TOO_LARGE: {"description": "File is too large"},
+        status.HTTP_429_TOO_MANY_REQUESTS: {"description": "Demo daily limit is reached"},
         status.HTTP_415_UNSUPPORTED_MEDIA_TYPE: {"description": "Not a PDF, PNG or JPEG"},
         status.HTTP_422_UNPROCESSABLE_CONTENT: {"description": "File is empty"},
     },
 )
 async def upload_document(
     file: Annotated[UploadFile, File()],
+    *,
     response: Response,
     session: SessionDep,
     storage: FileStorageDep,
     settings: SettingsDep,
+    user: CurrentUserDep,
 ) -> UploadDocumentResponse:
     data = await file.read(settings.max_upload_bytes + 1)
     if len(data) > settings.max_upload_bytes:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "File is too large")
+
+    owner_id = owner_scope(user)
+
+    async def count_quota() -> None:
+        if owner_id is not None:
+            await _check_demo_daily_limit(session, settings.demo_daily_document_limit)
+        await use_document_quota(session, user, settings.demo_document_quota)
+
     try:
         result = await receive_document(
-            session, storage, data, filename=file.filename, source=DocumentSource.UPLOAD
+            session,
+            storage,
+            data,
+            filename=file.filename,
+            source=DocumentSource.UPLOAD,
+            owner_id=owner_id,
+            before_store=count_quota,
         )
+    except DocumentQuotaExceededError:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Document quota is used up") from None
+    except DemoDailyLimitError:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, "Demo daily limit is reached, try tomorrow"
+        ) from None
     except EmptyFileError:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "File is empty") from None
     except UnsupportedFileTypeError:

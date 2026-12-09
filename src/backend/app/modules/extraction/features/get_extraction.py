@@ -6,8 +6,10 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import select
 
+from app.modules.documents import public as documents
 from app.modules.extraction.models import Extraction
 from app.modules.extraction.schemas import DocType, Invoice
+from app.modules.identity.public import CurrentUserDep
 from app.shared.db import SessionDep
 
 router = APIRouter(tags=["extraction"])
@@ -35,7 +37,11 @@ class ExtractionOut(BaseModel):
     "/documents/{document_id:uuid}/extraction",
     responses={status.HTTP_404_NOT_FOUND: {"description": "Document has no extraction"}},
 )
-async def get_document_extraction(document_id: UUID, session: SessionDep) -> ExtractionOut:
+async def get_document_extraction(
+    document_id: UUID, session: SessionDep, user: CurrentUserDep
+) -> ExtractionOut:
+    if await documents.get_visible_document(session, user, document_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document has no extraction")
     extraction = await session.scalar(
         select(Extraction)
         .where(Extraction.document_id == document_id)

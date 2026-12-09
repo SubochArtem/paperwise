@@ -1,5 +1,6 @@
 from collections.abc import Sequence
 from typing import Protocol
+from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +19,9 @@ class FileStorage(Protocol):
 
 
 class SupplierExamples(Protocol):
-    async def __call__(self, session: AsyncSession, supplier: Party) -> Sequence[Invoice]:
-        """Approved invoices of the same supplier, newest first; empty when none or unknown."""
+    async def __call__(
+        self, session: AsyncSession, document_id: UUID, supplier: Party
+    ) -> Sequence[Invoice]:
+        """Approved invoices of the same supplier from the registry of the document's owner,
+        newest first; empty when none or unknown."""
         ...

@@ -72,16 +72,19 @@ async def add_approved_document(
     counterparty_id: UUID | None = None,
     approved_by: str = "system",
     approved_at: datetime | None = None,
+    owner_id: UUID | None = None,
 ) -> UUID:
     document_id = uuid7()
     await session.execute(
         text(
             "INSERT INTO documents.documents"
-            " (id, file_key, file_hash, filename, mime_type, size_bytes, source, status)"
-            " VALUES (:id, :key, :hash, :filename, 'application/pdf', 1, 'upload', 'approved')"
+            " (id, owner_id, file_key, file_hash, filename, mime_type, size_bytes, source, status)"
+            " VALUES (:id, :owner_id, :key, :hash, :filename, 'application/pdf', 1, 'upload',"
+            " 'approved')"
         ),
         {
             "id": document_id,
+            "owner_id": owner_id,
             "key": f"k/{document_id}",
             "hash": str(document_id),
             "filename": filename,

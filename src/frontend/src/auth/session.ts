@@ -1,13 +1,13 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'
 import { getMe } from '@/api/generated/identity/identity'
-import type { CurrentUser } from '@/api/generated/model'
+import type { Me } from '@/api/generated/model'
 import { ApiError } from '@/api/client'
 
 export const currentUserKey = ['auth', 'me'] as const
 
 // null = not logged in; any other failure (API down) propagates.
-async function fetchCurrentUser(): Promise<CurrentUser | null> {
+async function fetchCurrentUser(): Promise<Me | null> {
   try {
     const response = await getMe()
     return response.status === 200 ? response.data : null
@@ -24,11 +24,11 @@ export const currentUserQuery = {
   retry: false,
 } as const
 
-export function loadCurrentUser(queryClient: QueryClient): Promise<CurrentUser | null> {
+export function loadCurrentUser(queryClient: QueryClient): Promise<Me | null> {
   return queryClient.query({ ...currentUserQuery, staleTime: 'static' })
 }
 
-export function useCurrentUser(): CurrentUser | null {
+export function useCurrentUser(): Me | null {
   return useQuery(currentUserQuery).data ?? null
 }
 

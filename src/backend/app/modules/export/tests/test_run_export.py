@@ -26,6 +26,7 @@ from app.modules.review.events import DocumentApproved
 from app.shared.events import Event
 from app.shared.google_sheets import SheetsApiError
 from app.shared.outbox import OutboxMessage
+from app.shared.testing import insert_document
 from app.shared.webhook import WebhookError
 
 
@@ -61,7 +62,7 @@ async def test_queue_creates_a_job_per_enabled_target(session: AsyncSession) -> 
     first = await add_target(session, name="A")
     second = await add_target(session, name="B")
     await add_target(session, name="Off", enabled=False)
-    document_id = uuid7()
+    document_id = await insert_document(session)
 
     await queue_exports(session, approved(document_id))
     await queue_exports(session, approved(document_id))
@@ -74,12 +75,21 @@ async def test_queue_creates_a_job_per_enabled_target(session: AsyncSession) -> 
 
 
 async def test_queue_without_targets_does_nothing(session: AsyncSession) -> None:
-    document_id = uuid7()
+    document_id = await insert_document(session)
 
     await queue_exports(session, approved(document_id))
 
     assert await jobs_of(session, document_id) == []
     assert await published(session, ExportRequested) == []
+
+
+async def test_demo_documents_are_not_exported(session: AsyncSession) -> None:
+    await add_target(session, name="A")
+    document_id = await insert_document(session, owner_id=uuid7())
+
+    await queue_exports(session, approved(document_id))
+
+    assert await jobs_of(session, document_id) == []
 
 
 async def test_delivers_signed_payload(session: AsyncSession, webhook: FakeWebhookClient) -> None:

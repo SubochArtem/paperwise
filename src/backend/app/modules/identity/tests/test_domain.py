@@ -3,7 +3,13 @@ from uuid import uuid7
 
 import jwt
 
-from app.modules.identity.domain import TokenSettings, issue_token, normalize_email, read_token
+from app.modules.identity.domain import (
+    TokenSettings,
+    issue_token,
+    normalize_email,
+    read_token,
+    safe_redirect,
+)
 
 SETTINGS = TokenSettings(secret="s" * 32, ttl=timedelta(hours=1))
 
@@ -39,3 +45,9 @@ def test_malformed_tokens_are_rejected() -> None:
 
 def test_normalize_email() -> None:
     assert normalize_email("  Anna@Example.COM ") == "anna@example.com"
+
+
+def test_safe_redirect_keeps_only_same_origin_paths() -> None:
+    assert safe_redirect("/review?status=pending") == "/review?status=pending"
+    for target in (None, "", "https://evil.example", "//evil.example", "/\\evil.example", "x"):
+        assert safe_redirect(target) == "/"

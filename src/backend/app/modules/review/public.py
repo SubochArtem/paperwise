@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.documents import public as documents
 from app.modules.extraction.public import Invoice
 from app.modules.review.domain import SYSTEM_APPROVER, ReviewStatus
 from app.modules.review.models import ApprovedDocument, FieldCorrection, ReviewTask
@@ -58,9 +59,13 @@ async def approved_documents_between(
     approved_from: datetime | None,
     approved_before: datetime | None,
     limit: int,
+    owner_id: UUID | None = None,
 ) -> list[ApprovedInvoice]:
-    """Oldest first; `approved_from` is inclusive, `approved_before` exclusive."""
-    query = select(ApprovedDocument)
+    """One owner's documents (None: the organization's), oldest first; `approved_from` is
+    inclusive, `approved_before` exclusive."""
+    query = select(ApprovedDocument).where(
+        ApprovedDocument.document_id.in_(documents.document_ids_owned_by(owner_id))
+    )
     if approved_from is not None:
         query = query.where(ApprovedDocument.approved_at >= approved_from)
     if approved_before is not None:

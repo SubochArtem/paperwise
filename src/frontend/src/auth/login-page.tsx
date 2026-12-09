@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { type SubmitEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLogin } from '@/api/generated/identity/identity'
+import { getGoogleLoginUrl, useGetAuthOptions, useLogin } from '@/api/generated/identity/identity'
 import { currentUserKey, isUnauthorized, safeRedirect } from '@/auth/session'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { ThemeToggle } from '@/components/theme-toggle'
@@ -10,12 +10,20 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-export function LoginPage({ redirectTo }: { redirectTo?: string }) {
+export function LoginPage({
+  redirectTo,
+  googleFailed = false,
+}: {
+  redirectTo?: string
+  googleFailed?: boolean
+}) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const options = useGetAuthOptions({ query: { staleTime: Infinity, retry: false } })
+  const googleEnabled = options.data?.status === 200 && options.data.data.google
   const login = useLogin({
     mutation: {
       onSuccess: async (response) => {
@@ -35,7 +43,9 @@ export function LoginPage({ redirectTo }: { redirectTo?: string }) {
     ? isUnauthorized(login.error)
       ? t('login.wrongCredentials')
       : t('login.failed')
-    : null
+    : googleFailed
+      ? t('login.googleFailed')
+      : null
 
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-6 p-4">
@@ -47,6 +57,21 @@ export function LoginPage({ redirectTo }: { redirectTo?: string }) {
           <h1 className="text-2xl font-semibold">{t('app.name')}</h1>
           <p className="text-sm text-muted-foreground">{t('login.subtitle')}</p>
         </header>
+        {googleEnabled && (
+          <>
+            <Button asChild size="lg" variant="outline">
+              {/* A full page load: the API redirects to Google and back. */}
+              <a href={getGoogleLoginUrl({ redirect: safeRedirect(redirectTo) })}>
+                {t('login.google')}
+              </a>
+            </Button>
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              {t('login.or')}
+              <span className="h-px flex-1 bg-border" />
+            </div>
+          </>
+        )}
         <div className="flex flex-col gap-2">
           <Label htmlFor="email">{t('login.email')}</Label>
           <Input

@@ -4,6 +4,8 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 from sqlalchemy import func, select
 
+from app.modules.documents import public as documents
+from app.modules.identity.public import CurrentUserDep
 from app.modules.review.domain import ReviewStatus
 from app.modules.review.models import ReviewTask
 from app.modules.review.queries import review_summaries
@@ -23,11 +25,14 @@ class ReviewList(BaseModel):
 @router.get("/reviews")
 async def list_reviews(
     session: SessionDep,
+    user: CurrentUserDep,
     status: ReviewStatus = ReviewStatus.PENDING,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> ReviewList:
     query = select(ReviewTask).where(ReviewTask.status == status)
+    if (visible := documents.visible_document_ids(user)) is not None:
+        query = query.where(ReviewTask.document_id.in_(visible))
     total = await session.scalar(select(func.count()).select_from(query.subquery()))
     # The queue is worked oldest first; completed tasks are browsed newest first.
     order = (

@@ -1,6 +1,6 @@
 import { vi } from 'vitest'
 import type {
-  CurrentUser,
+  Me,
   DocumentList,
   DocumentSummary,
   InvoiceOutput,
@@ -13,17 +13,19 @@ import type {
 
 type Handler = (url: URL, init: RequestInit) => Response | undefined
 
-export const testUser: CurrentUser = {
+export const testUser: Me = {
   id: '00000000-0000-0000-0000-0000000000aa',
   email: 'anna@example.com',
   role: 'reviewer',
+  document_quota: null,
 }
 
 export const telegramDisabled = { enabled: false, bot_username: null, link: null }
 
-// Every stub answers /api/auth/me with testUser (and /api/telegram with a disabled bot) unless
+// Every stub answers /api/auth/me with testUser (/api/telegram with a disabled bot,
+// /api/auth/options without Google) unless
 // the handler handles it first.
-export function meResponse(user: CurrentUser | null = testUser): Response {
+export function meResponse(user: Me | null = testUser): Response {
   return user
     ? Response.json(user)
     : Response.json({ detail: 'Not authenticated' }, { status: 401 })
@@ -45,6 +47,7 @@ export function stubApi(handler: Handler) {
 function defaultResponse(url: URL): Response | undefined {
   if (url.pathname === '/api/auth/me') return meResponse()
   if (url.pathname === '/api/telegram') return Response.json(telegramDisabled)
+  if (url.pathname === '/api/auth/options') return Response.json({ google: false })
   return undefined
 }
 

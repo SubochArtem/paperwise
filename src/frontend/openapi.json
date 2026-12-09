@@ -49,7 +49,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CurrentUser"
+                  "$ref": "#/components/schemas/Me"
                 }
               }
             }
@@ -97,13 +97,80 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CurrentUser"
+                  "$ref": "#/components/schemas/Me"
                 }
               }
             }
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/options": {
+      "get": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Get Auth Options",
+        "operationId": "get_auth_options",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthOptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/google/login": {
+      "get": {
+        "tags": [
+          "identity"
+        ],
+        "summary": "Google Login",
+        "operationId": "google_login",
+        "parameters": [
+          {
+            "name": "redirect",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Redirect"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Google sign-in is not configured"
           },
           "422": {
             "description": "Validation Error",
@@ -159,8 +226,14 @@
               }
             }
           },
+          "403": {
+            "description": "Demo document quota is used up"
+          },
           "413": {
             "description": "File is too large"
+          },
+          "429": {
+            "description": "Demo daily limit is reached"
           },
           "415": {
             "description": "Not a PDF, PNG or JPEG"
@@ -378,6 +451,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -419,6 +495,9 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Not available to demo users"
           },
           "422": {
             "description": "Password is required"
@@ -469,6 +548,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "404": {
             "description": "Mailbox not found"
           },
@@ -508,6 +590,9 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Not available to demo users"
           },
           "404": {
             "description": "Mailbox not found"
@@ -640,6 +725,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -681,6 +769,9 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Not available to demo users"
           },
           "422": {
             "description": "Validation Error",
@@ -1402,6 +1493,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1444,6 +1538,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1478,6 +1575,9 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Not available to demo users"
           },
           "422": {
             "description": "Validation Error",
@@ -1535,6 +1635,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "404": {
             "description": "Export target not found"
           },
@@ -1574,6 +1677,9 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Not available to demo users"
           },
           "404": {
             "description": "Export target not found"
@@ -1688,6 +1794,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1784,6 +1893,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1830,6 +1942,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "404": {
             "description": "Export job not found"
           },
@@ -1870,6 +1985,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -1905,6 +2023,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "409": {
             "description": "The Telegram bot is not configured"
           },
@@ -1934,6 +2055,9 @@
           },
           "401": {
             "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Not available to demo users"
           },
           "422": {
             "description": "Validation Error",
@@ -1994,6 +2118,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -2040,6 +2167,9 @@
           "401": {
             "description": "Not authenticated"
           },
+          "403": {
+            "description": "Not available to demo users"
+          },
           "404": {
             "description": "Eval run not found"
           },
@@ -2062,7 +2192,7 @@
           "analytics"
         ],
         "summary": "Get Analytics Summary",
-        "description": "Documents finished (approved or rejected) in the last `days` local days, today included.",
+        "description": "Documents finished (approved or rejected) in the last `days` local days, today included.\n\nCovers the user's own documents: a demo user's, or the organization's for staff.",
         "operationId": "get_analytics_summary",
         "parameters": [
           {
@@ -2167,6 +2297,19 @@
           "invoice"
         ],
         "title": "ApproveRequest"
+      },
+      "AuthOptions": {
+        "properties": {
+          "google": {
+            "type": "boolean",
+            "title": "Google"
+          }
+        },
+        "type": "object",
+        "required": [
+          "google"
+        ],
+        "title": "AuthOptions"
       },
       "Body_upload_document": {
         "properties": {
@@ -2445,29 +2588,6 @@
         ],
         "title": "CsvRows"
       },
-      "CurrentUser": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Id"
-          },
-          "email": {
-            "type": "string",
-            "title": "Email"
-          },
-          "role": {
-            "$ref": "#/components/schemas/Role"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "email",
-          "role"
-        ],
-        "title": "CurrentUser"
-      },
       "DayVolume": {
         "properties": {
           "date": {
@@ -2629,6 +2749,29 @@
           "total"
         ],
         "title": "DocumentList"
+      },
+      "DocumentQuota": {
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used"
+          },
+          "remaining": {
+            "type": "integer",
+            "title": "Remaining"
+          }
+        },
+        "type": "object",
+        "required": [
+          "limit",
+          "used",
+          "remaining"
+        ],
+        "title": "DocumentQuota"
       },
       "DocumentSource": {
         "type": "string",
@@ -4387,6 +4530,40 @@
         ],
         "title": "MailboxOut"
       },
+      "Me": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "document_quota": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentQuota"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "role",
+          "document_quota"
+        ],
+        "title": "Me"
+      },
       "Party": {
         "properties": {
           "name": {
@@ -4817,7 +4994,8 @@
         "type": "string",
         "enum": [
           "admin",
-          "reviewer"
+          "reviewer",
+          "demo"
         ],
         "title": "Role"
       },

@@ -1,3 +1,5 @@
+from uuid import UUID
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import func, select
@@ -96,10 +98,10 @@ async def test_concurrent_duplicate_returns_the_winner(
     calls = 0
 
     # The first lookup misses, as if the other upload committed right after it.
-    async def racing_find(s: AsyncSession, sha256: str) -> Document | None:
+    async def racing_find(s: AsyncSession, owner_id: UUID | None, sha256: str) -> Document | None:
         nonlocal calls
         calls += 1
-        return None if calls == 1 else await find_by_hash(s, sha256)
+        return None if calls == 1 else await find_by_hash(s, owner_id, sha256)
 
     monkeypatch.setattr(upload_document, "_find_by_hash", racing_find)
 

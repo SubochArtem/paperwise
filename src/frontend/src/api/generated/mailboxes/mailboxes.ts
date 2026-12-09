@@ -81,6 +81,11 @@ export type listMailboxesResponse401 = {
   status: 401
 }
 
+export type listMailboxesResponse403 = {
+  data: void
+  status: 403
+}
+
 export type listMailboxesResponse422 = {
   data: HTTPValidationError
   status: 422
@@ -89,7 +94,7 @@ export type listMailboxesResponse422 = {
 export type listMailboxesResponseSuccess = (listMailboxesResponse200) & {
   headers: Headers;
 };
-export type listMailboxesResponseError = (listMailboxesResponse401 | listMailboxesResponse422) & {
+export type listMailboxesResponseError = (listMailboxesResponse401 | listMailboxesResponse403 | listMailboxesResponse422) & {
   headers: Headers;
 };
 
@@ -205,6 +210,11 @@ export type createMailboxResponse401 = {
   status: 401
 }
 
+export type createMailboxResponse403 = {
+  data: void
+  status: 403
+}
+
 export type createMailboxResponse422 = {
   data: void
   status: 422
@@ -213,7 +223,7 @@ export type createMailboxResponse422 = {
 export type createMailboxResponseSuccess = (createMailboxResponse201) & {
   headers: Headers;
 };
-export type createMailboxResponseError = (createMailboxResponse401 | createMailboxResponse422) & {
+export type createMailboxResponseError = (createMailboxResponse401 | createMailboxResponse403 | createMailboxResponse422) & {
   headers: Headers;
 };
 
@@ -300,6 +310,11 @@ export type updateMailboxResponse401 = {
   status: 401
 }
 
+export type updateMailboxResponse403 = {
+  data: void
+  status: 403
+}
+
 export type updateMailboxResponse404 = {
   data: void
   status: 404
@@ -313,7 +328,7 @@ export type updateMailboxResponse422 = {
 export type updateMailboxResponseSuccess = (updateMailboxResponse200) & {
   headers: Headers;
 };
-export type updateMailboxResponseError = (updateMailboxResponse401 | updateMailboxResponse404 | updateMailboxResponse422) & {
+export type updateMailboxResponseError = (updateMailboxResponse401 | updateMailboxResponse403 | updateMailboxResponse404 | updateMailboxResponse422) & {
   headers: Headers;
 };
 
@@ -401,6 +416,11 @@ export type deleteMailboxResponse401 = {
   status: 401
 }
 
+export type deleteMailboxResponse403 = {
+  data: void
+  status: 403
+}
+
 export type deleteMailboxResponse404 = {
   data: void
   status: 404
@@ -414,7 +434,7 @@ export type deleteMailboxResponse422 = {
 export type deleteMailboxResponseSuccess = (deleteMailboxResponse204) & {
   headers: Headers;
 };
-export type deleteMailboxResponseError = (deleteMailboxResponse401 | deleteMailboxResponse404 | deleteMailboxResponse422) & {
+export type deleteMailboxResponseError = (deleteMailboxResponse401 | deleteMailboxResponse403 | deleteMailboxResponse404 | deleteMailboxResponse422) & {
   headers: Headers;
 };
 

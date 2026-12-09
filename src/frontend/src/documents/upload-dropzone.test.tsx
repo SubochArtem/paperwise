@@ -1,7 +1,7 @@
 import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { documentList, makeDocument, stubApi } from '@/test/api'
+import { documentList, makeDocument, meResponse, stubApi, testUser } from '@/test/api'
 import { renderApp } from '@/test/render'
 
 function pdf(name: string) {
@@ -78,5 +78,45 @@ describe('upload dropzone', () => {
 
     expect(await screen.findByText('Uploaded')).toBeInTheDocument()
     expect(names).toEqual(['image.png'])
+  })
+
+  it('shows the demo quota, refreshes it after uploads and reports the limit', async () => {
+    let used = 19
+    stubApi((url, init) => {
+      if (url.pathname === '/api/auth/me') {
+        return meResponse({
+          ...testUser,
+          role: 'demo',
+          document_quota: { limit: 20, used, remaining: 20 - used },
+        })
+      }
+      if (url.pathname !== '/api/documents') return undefined
+      if (init.method !== 'POST') return documentList([])
+      if (used === 20) return Response.json({ detail: 'quota' }, { status: 403 })
+      used += 1
+      return Response.json({ ...makeDocument(), duplicate: false }, { status: 201 })
+    })
+    renderApp()
+    expect(await screen.findByText('1 of 20 demo documents left')).toBeInTheDocument()
+
+    await userEvent.upload(screen.getByLabelText('Choose files'), pdf('last.pdf'))
+    expect(await screen.findByText('All 20 demo documents are used.')).toBeInTheDocument()
+
+    await userEvent.upload(screen.getByLabelText('Choose files'), pdf('extra.pdf'))
+    expect(await screen.findByText('Demo document limit reached')).toBeInTheDocument()
+  })
+
+  it('reports the demo daily limit', async () => {
+    stubApi((url, init) => {
+      if (url.pathname !== '/api/documents') return undefined
+      if (init.method !== 'POST') return documentList([])
+      return Response.json({ detail: 'daily' }, { status: 429 })
+    })
+    renderApp()
+
+    await userEvent.upload(await screen.findByLabelText('Choose files'), pdf('a.pdf'))
+    expect(
+      await screen.findByText('The demo has reached its daily limit, try again tomorrow'),
+    ).toBeInTheDocument()
   })
 })

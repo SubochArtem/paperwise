@@ -3,6 +3,7 @@ import { createRootRouteWithContext, Outlet, redirect, useLocation } from '@tans
 import { lazy, Suspense } from 'react'
 import { AppLayout } from '@/components/app-layout'
 import { loadCurrentUser } from '@/auth/session'
+import { isStaffOnlyPath } from '@/components/nav'
 import { useDocumentStatusStream } from '@/documents/status-stream'
 
 const Devtools = import.meta.env.DEV ? lazy(() => import('@/components/devtools')) : () => null
@@ -17,7 +18,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       // eslint-disable-next-line @typescript-eslint/only-throw-error -- router redirect API
       throw redirect({ to: LOGIN_PATH, search: { redirect: location.href } })
     }
-    if (user && onLogin) {
+    if (user && (onLogin || (user.role === 'demo' && isStaffOnlyPath(location.pathname)))) {
       // eslint-disable-next-line @typescript-eslint/only-throw-error -- router redirect API
       throw redirect({ to: '/' })
     }

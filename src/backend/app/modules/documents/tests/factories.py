@@ -1,4 +1,4 @@
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,10 +15,12 @@ async def add_document(
     filename: str = "invoice.pdf",
     status: DocumentStatus = DocumentStatus.RECEIVED,
     data: bytes | None = None,
+    owner_id: UUID | None = None,
 ) -> Document:
     data = data if data is not None else PDF + uuid7().bytes
     sha256 = domain.file_hash(data)
     document = Document(
+        owner_id=owner_id,
         file_key=domain.file_key(sha256),
         file_hash=sha256,
         filename=filename,

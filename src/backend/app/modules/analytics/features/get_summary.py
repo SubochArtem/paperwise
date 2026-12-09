@@ -9,6 +9,8 @@ from sqlalchemy import Date, cast, func, select
 
 from app.modules.analytics.domain import Outcome, stp_rate
 from app.modules.analytics.models import DocumentMetric
+from app.modules.documents import public as documents
+from app.modules.identity.public import CurrentUserDep, owner_scope
 from app.modules.validation import public as validation
 from app.shared.db import SessionDep
 
@@ -55,10 +57,14 @@ class AnalyticsSummary(BaseModel):
 )
 async def get_analytics_summary(
     session: SessionDep,
+    user: CurrentUserDep,
     days: Annotated[int, Query(ge=1, le=365)] = 30,
     tz: str = "UTC",
 ) -> AnalyticsSummary:
-    """Documents finished (approved or rejected) in the last `days` local days, today included."""
+    """Documents finished (approved or rejected) in the last `days` local days, today included.
+
+    Covers the user's own documents: a demo user's, or the organization's for staff.
+    """
     try:
         zone = ZoneInfo(tz)
     except ZoneInfoNotFoundError, ValueError:
@@ -67,7 +73,10 @@ async def get_analytics_summary(
     first_day = today - timedelta(days=days - 1)
     since = datetime.combine(first_day, datetime.min.time(), tzinfo=zone).astimezone(UTC)
 
-    in_range = DocumentMetric.finished_at >= since
+    owner_id = owner_scope(user)
+    in_range = (DocumentMetric.finished_at >= since) & DocumentMetric.document_id.in_(
+        documents.document_ids_owned_by(owner_id)
+    )
     approved = DocumentMetric.outcome == Outcome.APPROVED
     reviewed = approved & ~DocumentMetric.auto_approved
     auto = approved & DocumentMetric.auto_approved
@@ -129,7 +138,7 @@ async def get_analytics_summary(
         daily=daily,
         top_issues=[
             IssueCount(rule_code=rule.rule_code, count=rule.count)
-            for rule in await validation.rule_counts(session, since, TOP_ISSUES)
+            for rule in await validation.rule_counts(session, since, TOP_ISSUES, owner_id)
         ],
     )
 
