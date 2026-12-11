@@ -9,8 +9,14 @@ from pydantic import ValidationError
 from app.modules.extraction.document_content import DocumentContentError, load_document_content
 from app.modules.extraction.domain import InputMode, TokenPrices, input_mode, llm_cost
 from app.modules.extraction.ports import LLMProvider
-from app.modules.extraction.prompt import PROMPT_VERSION, SUPPLIER_MEMORY_SUFFIX, build_request
-from app.modules.extraction.schemas import DocType, ExtractionOutput, Invoice, Party
+from app.modules.extraction.prompt import (
+    CONTRACT_PROMPT_VERSION,
+    PROMPT_VERSION,
+    SUPPLIER_MEMORY_SUFFIX,
+    build_contract_request,
+    build_request,
+)
+from app.modules.extraction.schemas import Contract, DocType, ExtractionOutput, Invoice, Party
 from app.shared.config import Settings
 from app.shared.llm import LLMError, LLMRequest, LLMResponse, LLMUsage
 
@@ -29,6 +35,7 @@ class ExtractionAttempt:
     cost: Decimal | None = None
     doc_type: DocType | None = None
     invoice: Invoice | None = None
+    contract: Contract | None = None
     error: str | None = None
 
 
@@ -45,7 +52,8 @@ async def extract_file(
     """Runs the production extraction on a file. Raises only retryable `LLMError`s.
 
     With `find_examples`, a known supplier triggers a second call that shows its approved
-    invoices to the model; the second answer replaces the first one.
+    invoices to the model; the second answer replaces the first one. A contract always gets a
+    second call with the contract prompt.
     """
     attempt = ExtractionAttempt()
     try:
@@ -80,21 +88,36 @@ async def _extract(
     attempt.input_mode = input_mode(content.page_modes)
 
     output = await _call(attempt, llm, build_request(content.parts), settings)
+    attempt.doc_type = output.doc_type
+    if output.doc_type is DocType.CONTRACT:
+        attempt.prompt_version = f"{PROMPT_VERSION}+{CONTRACT_PROMPT_VERSION}"
+        response = await _complete(attempt, llm, build_contract_request(content.parts), settings)
+        attempt.contract = Contract.model_validate_json(response.text)
+        return
     if find_examples is not None and output.invoice is not None:
         examples = await find_examples(output.invoice.supplier)
         if examples:
             attempt.prompt_version = PROMPT_VERSION + SUPPLIER_MEMORY_SUFFIX
             output = await _call(attempt, llm, build_request(content.parts, examples), settings)
-    attempt.doc_type = output.doc_type
     attempt.invoice = output.invoice
 
 
 async def _call(
     attempt: ExtractionAttempt, llm: LLMProvider, request: LLMRequest, settings: Settings
 ) -> ExtractionOutput:
+    response = await _complete(attempt, llm, request, settings)
+    output = ExtractionOutput.model_validate_json(response.text)
+    if output.doc_type is DocType.CONTRACT:
+        return ExtractionOutput(doc_type=output.doc_type)
+    return output
+
+
+async def _complete(
+    attempt: ExtractionAttempt, llm: LLMProvider, request: LLMRequest, settings: Settings
+) -> LLMResponse:
     response = await llm.complete_json(request)
     _record(attempt, response, settings)
-    return ExtractionOutput.model_validate_json(response.text)
+    return response
 
 
 def _record(attempt: ExtractionAttempt, response: LLMResponse, settings: Settings) -> None:

@@ -2358,6 +2358,300 @@
         ],
         "title": "Body_upload_document"
       },
+      "Contract": {
+        "properties": {
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "signed_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed Date"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/ContractParty"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/ContractParty"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "total_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Amount"
+          },
+          "amount_includes_vat": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Includes Vat"
+          },
+          "vat_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vat Rate"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "auto_renewal": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Renewal"
+          },
+          "prepayment_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prepayment Percent"
+          },
+          "payment_due_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Due Days"
+          },
+          "payment_terms": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Terms"
+          },
+          "penalties": {
+            "items": {
+              "$ref": "#/components/schemas/Penalty"
+            },
+            "type": "array",
+            "title": "Penalties"
+          },
+          "jurisdiction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jurisdiction"
+          },
+          "termination_notice_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termination Notice Days"
+          },
+          "unilateral_termination": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "supplier",
+                  "customer",
+                  "both"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unilateral Termination"
+          },
+          "risk_flags": {
+            "items": {
+              "$ref": "#/components/schemas/RiskFlag"
+            },
+            "type": "array",
+            "title": "Risk Flags"
+          }
+        },
+        "type": "object",
+        "title": "Contract"
+      },
+      "ContractKind": {
+        "type": "string",
+        "enum": [
+          "supply",
+          "services",
+          "work",
+          "lease",
+          "other"
+        ],
+        "title": "ContractKind"
+      },
+      "ContractParty": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "tax_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Id"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "bank_account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Account"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "title": "ContractParty"
+      },
       "CorrectionOut": {
         "properties": {
           "field_path": {
@@ -2664,6 +2958,7 @@
           "act",
           "upd",
           "waybill",
+          "contract",
           "other"
         ],
         "title": "DocType"
@@ -3588,6 +3883,16 @@
               }
             ]
           },
+          "contract": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contract"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "input_mode": {
             "anyOf": [
               {
@@ -3693,6 +3998,7 @@
           "attempt",
           "doc_type",
           "invoice",
+          "contract",
           "input_mode",
           "model",
           "prompt_version",
@@ -4676,6 +4982,77 @@
         "type": "object",
         "title": "Party"
       },
+      "PartySide": {
+        "type": "string",
+        "enum": [
+          "supplier",
+          "customer"
+        ]
+      },
+      "Penalty": {
+        "properties": {
+          "payer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartySide"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rate_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Percent"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "once"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "cap_percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Percent"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "title": "Penalty"
+      },
       "ReadinessResponse": {
         "properties": {
           "status": {
@@ -5092,6 +5469,59 @@
           "gross_total"
         ],
         "title": "ReviewSummary"
+      },
+      "RiskCategory": {
+        "type": "string",
+        "enum": [
+          "one_sided_termination",
+          "unlimited_liability",
+          "one_sided_penalty",
+          "price_change",
+          "long_payment_term",
+          "prepayment",
+          "auto_renewal",
+          "jurisdiction",
+          "other"
+        ],
+        "title": "RiskCategory"
+      },
+      "RiskFlag": {
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/RiskCategory",
+            "default": "other"
+          },
+          "against": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartySide"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quote"
+        ],
+        "title": "RiskFlag"
       },
       "Role": {
         "type": "string",

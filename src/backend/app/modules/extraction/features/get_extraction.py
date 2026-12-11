@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.modules.documents import public as documents
 from app.modules.extraction.models import Extraction
-from app.modules.extraction.schemas import DocType, Invoice
+from app.modules.extraction.schemas import Contract, DocType, Invoice
 from app.modules.identity.public import CurrentUserDep
 from app.shared.db import SessionDep
 
@@ -21,6 +21,7 @@ class ExtractionOut(BaseModel):
     attempt: int
     doc_type: DocType | None
     invoice: Invoice | None
+    contract: Contract | None
     input_mode: str | None
     model: str | None
     prompt_version: str
@@ -50,12 +51,16 @@ async def get_document_extraction(
     )
     if extraction is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Document has no extraction")
+    doc_type = DocType(extraction.doc_type) if extraction.doc_type else None
+    data = extraction.data
+    is_contract = doc_type is DocType.CONTRACT
     return ExtractionOut(
         id=extraction.id,
         document_id=extraction.document_id,
         attempt=extraction.attempt,
-        doc_type=DocType(extraction.doc_type) if extraction.doc_type else None,
-        invoice=Invoice.model_validate(extraction.data) if extraction.data is not None else None,
+        doc_type=doc_type,
+        invoice=Invoice.model_validate(data) if data is not None and not is_contract else None,
+        contract=Contract.model_validate(data) if data is not None and is_contract else None,
         input_mode=extraction.input_mode,
         model=extraction.model,
         prompt_version=extraction.prompt_version,

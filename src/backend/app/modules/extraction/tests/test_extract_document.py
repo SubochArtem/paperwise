@@ -14,8 +14,13 @@ from app.modules.extraction.events import (
 )
 from app.modules.extraction.features.extract_document import ExtractDocument
 from app.modules.extraction.models import Extraction, ExtractionSettings
-from app.modules.extraction.prompt import PROMPT_VERSION
-from app.modules.extraction.schemas import Invoice, Party
+from app.modules.extraction.prompt import (
+    CONTRACT_PROMPT_VERSION,
+    CONTRACT_SYSTEM_PROMPT,
+    PROMPT_VERSION,
+)
+from app.modules.extraction.public import get_extraction
+from app.modules.extraction.schemas import Contract, Invoice, Party, RiskCategory
 from app.modules.extraction.tests.fakes import FakeLLMProvider, InMemoryFileStorage
 from app.modules.extraction.tests.pdfs import INVOICE_TEXT, make_pdf
 from app.shared.config import Settings
@@ -115,6 +120,68 @@ async def test_other_document_has_no_data(session: AsyncSession) -> None:
     assert (extraction.doc_type, extraction.data) == ("other", None)
     [completed] = await published(session, ExtractionCompleted)
     assert completed.doc_type == "other"
+
+
+CONTRACT_OUTPUT: dict[str, Any] = {
+    "number": "17/2026",
+    "signed_date": "2026-01-15",
+    "kind": "services",
+    "supplier": {"role": "Исполнитель", "name": "ООО «Вектор»", "tax_id": "7707083893"},
+    "customer": {"role": "Заказчик", "name": "ООО «Ромашка»", "tax_id": "7743013902"},
+    "currency": "RUB",
+    "total_amount": "1 200 000,00",
+    "amount_includes_vat": True,
+    "vat_rate": "20%",
+    "end_date": "2026-12-31",
+    "auto_renewal": True,
+    "payment_due_days": "10",
+    "penalties": [{"payer": "customer", "rate_percent": "0,5", "period": "day"}],
+    "unilateral_termination": "customer",
+    "risk_flags": [
+        {"category": "one_sided_penalty", "against": "customer", "quote": "Пеня 0,5 % в день"},
+        {"category": "something_new", "quote": "Иной пункт"},
+    ],
+}
+
+
+async def test_contract_gets_a_second_call_with_the_contract_prompt(
+    session: AsyncSession,
+) -> None:
+    classified = {"doc_type": "contract", "invoice": {"number": "ignored"}}
+    llm = FakeLLMProvider(json.dumps(classified), json.dumps(CONTRACT_OUTPUT))
+
+    await handler(llm)(session, started())
+
+    [extraction] = await extractions(session)
+    assert extraction.doc_type == "contract"
+    assert extraction.prompt_version == f"{PROMPT_VERSION}+{CONTRACT_PROMPT_VERSION}"
+    assert (extraction.tokens_in, extraction.tokens_out, extraction.latency_ms) == (200, 100, 20)
+    contract = Contract.model_validate(extraction.data)
+    assert contract.total_amount == Decimal("1200000.00")
+    assert contract.vat_rate == Decimal(20)
+    assert contract.payment_due_days == 10
+    assert contract.penalties[0].rate_percent == Decimal("0.5")
+    assert [f.category for f in contract.risk_flags] == [
+        RiskCategory.ONE_SIDED_PENALTY,
+        RiskCategory.OTHER,
+    ]
+    assert llm.requests[1].system == CONTRACT_SYSTEM_PROMPT
+
+    result = await get_extraction(session, extraction.id)
+    assert result is not None
+    assert (result.invoice, result.contract) == (None, contract)
+    [completed] = await published(session, ExtractionCompleted)
+    assert completed.doc_type == "contract"
+
+
+async def test_invalid_contract_output_fails_extraction(session: AsyncSession) -> None:
+    llm = FakeLLMProvider(json.dumps({"doc_type": "contract"}), json.dumps({"end_date": "soon"}))
+
+    await handler(llm)(session, started())
+
+    [extraction] = await extractions(session)
+    assert extraction.error is not None
+    assert len(await published(session, ExtractionFailed)) == 1
 
 
 async def test_image_is_sent_to_the_model(session: AsyncSession) -> None:
