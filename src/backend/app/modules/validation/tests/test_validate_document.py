@@ -360,3 +360,92 @@ async def test_contracts_are_left_to_the_contracts_module(session: AsyncSession)
 
     assert await completed(session) == []
     assert await issue_rules(session, document_id) == []
+
+
+# Raw SQL: validation may not import the contracts module's models.
+async def add_contract(
+    session: AsyncSession,
+    *,
+    supplier_tax_key: str | None = "7707083893",
+    supplier_name: str = "OOO Romashka",
+    total_amount: str | None = "500.00",
+    owner_id: UUID | None = None,
+) -> UUID:
+    document_id = await insert_document(session, owner_id=owner_id, status="approved")
+    await session.execute(
+        text(
+            "INSERT INTO contracts.contracts"
+            " (document_id, number, supplier_name, supplier_tax_key, supplier_name_key,"
+            "  currency, total_amount, start_date, end_date, approved_at)"
+            " VALUES (:id, '17/2026', :name, :tax_key, :name_key, 'RUB', :total,"
+            "  '2026-01-01', '2026-12-31', now())"
+        ),
+        {
+            "id": document_id,
+            "name": supplier_name,
+            "tax_key": supplier_tax_key,
+            "name_key": supplier_name.lower(),
+            "total": total_amount,
+        },
+    )
+    return document_id
+
+
+async def latest_run(session: AsyncSession, document_id: UUID) -> ValidationRun:
+    run = await session.scalar(
+        select(ValidationRun)
+        .where(ValidationRun.document_id == document_id)
+        .order_by(ValidationRun.created_at.desc(), ValidationRun.id.desc())
+    )
+    assert run is not None
+    return run
+
+
+async def test_invoice_is_linked_to_the_supplier_contract(session: AsyncSession) -> None:
+    contract_id = await add_contract(session)
+
+    document_id = await run(session, INVOICE)
+
+    assert await issue_rules(session, document_id) == []
+    validation_run = await latest_run(session, document_id)
+    assert validation_run.contract_document_id == contract_id
+    assert str(validation_run.net_total) == "200.00"
+
+
+async def test_supplier_without_a_contract_gets_a_warning(session: AsyncSession) -> None:
+    await add_contract(session, supplier_tax_key="7743013901", supplier_name="Vasilek")
+
+    document_id = await run(session, INVOICE)
+
+    assert await issue_rules(session, document_id) == ["no_contract"]
+    [published] = await completed(session)
+    assert published.decision == "auto"
+
+
+async def test_contract_amount_is_summed_over_invoices(session: AsyncSession) -> None:
+    await add_contract(session, total_amount="500.00")
+    first = await run(session, INVOICE)
+    rejected = await run(session, {**INVOICE, "number": "INV-43"})
+    await reject(session, rejected)
+
+    third = await run(session, {**INVOICE, "number": "INV-44"})
+    fourth = await run(session, {**INVOICE, "number": "INV-45"})
+
+    assert await issue_rules(session, first) == []
+    assert await issue_rules(session, third) == []
+    assert await issue_rules(session, fourth) == ["contract_amount_exceeded"]
+    issue = await session.scalar(
+        select(ValidationIssue).where(ValidationIssue.rule_code == "contract_amount_exceeded")
+    )
+    assert issue is not None
+    assert (issue.params["invoiced"], issue.params["limit"]) == ("720.00", "500.00")
+
+
+async def test_contracts_of_another_owner_are_not_used(session: AsyncSession) -> None:
+    await add_contract(session)
+    await add_counterparty(session, "Romashka", "7707083893", owner_id=DEMO.id)
+
+    document_id = await run(session, INVOICE, owner_id=DEMO.id)
+
+    assert await issue_rules(session, document_id) == []
+    assert (await latest_run(session, document_id)).contract_document_id is None

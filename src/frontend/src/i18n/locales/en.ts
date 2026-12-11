@@ -215,6 +215,14 @@ export const en = {
       counterparty_tax_id_mismatch:
         'Tax ID {{actual}} differs from {{expected}} registered for {{name}}.',
       counterparty_fuzzy_match: 'Supplier {{name}} was matched to {{matched}} by a similar name.',
+      no_contract: 'There is no approved contract with supplier {{name}}.',
+      contract_not_in_force: 'No contract with the supplier is in force on {{date}}.',
+      contract_currency_mismatch:
+        'Invoice currency {{actual}} differs from {{expected}} in contract No. {{number}}.',
+      contract_buyer_mismatch:
+        "Buyer tax ID {{actual}} differs from the customer's {{expected}} in contract No. {{number}}.",
+      contract_amount_exceeded:
+        'Invoiced under contract No. {{number}}: {{invoiced}} {{currency}}, above its price {{limit}}.',
     },
     counterparty: {
       none: 'Not linked: a new entry is created from the supplier on approval.',
@@ -635,6 +643,11 @@ export const en = {
         unknown_counterparty: 'Unknown supplier',
         counterparty_tax_id_mismatch: 'Supplier tax ID mismatch',
         counterparty_fuzzy_match: 'Supplier matched by similar name',
+        no_contract: 'No contract with supplier',
+        contract_not_in_force: 'Contract not in force',
+        contract_currency_mismatch: 'Currency differs from contract',
+        contract_buyer_mismatch: 'Buyer differs from contract',
+        contract_amount_exceeded: 'Contract price exceeded',
       },
     },
   },

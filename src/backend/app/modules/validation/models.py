@@ -25,6 +25,10 @@ class ValidationRun(Base):
     number_key: Mapped[str | None] = mapped_column(String(100), index=True)
     currency: Mapped[str | None] = mapped_column(String(3))
     gross_total: Mapped[Decimal | None] = mapped_column(Numeric)
+    net_total: Mapped[Decimal | None] = mapped_column(Numeric)
+    # The contract in force the invoice was matched to; sums under it are checked against
+    # the contract price.
+    contract_document_id: Mapped[UUID | None] = mapped_column(index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

@@ -223,6 +223,14 @@ export const ru: Translation = {
         'ИНН / УНП {{actual}} отличается от {{expected}}, указанного для {{name}}.',
       counterparty_fuzzy_match:
         'Поставщик {{name}} сопоставлен с {{matched}} по похожему названию.',
+      no_contract: 'С поставщиком {{name}} нет одобренного договора.',
+      contract_not_in_force: 'На {{date}} ни один договор с поставщиком не действует.',
+      contract_currency_mismatch:
+        'Валюта счёта {{actual}} отличается от {{expected}} в договоре № {{number}}.',
+      contract_buyer_mismatch:
+        'ИНН покупателя {{actual}} отличается от ИНН заказчика {{expected}} в договоре № {{number}}.',
+      contract_amount_exceeded:
+        'По договору № {{number}} выставлено {{invoiced}} {{currency}}, это больше цены договора {{limit}}.',
     },
     counterparty: {
       none: 'Не привязан: при одобрении из поставщика будет создана новая запись.',
@@ -653,6 +661,11 @@ export const ru: Translation = {
         unknown_counterparty: 'Неизвестный поставщик',
         counterparty_tax_id_mismatch: 'ИНН поставщика не совпадает',
         counterparty_fuzzy_match: 'Поставщик найден по похожему названию',
+        no_contract: 'Нет договора с поставщиком',
+        contract_not_in_force: 'Договор не действует',
+        contract_currency_mismatch: 'Валюта не как в договоре',
+        contract_buyer_mismatch: 'Покупатель не как в договоре',
+        contract_amount_exceeded: 'Превышена цена договора',
       },
     },
   },

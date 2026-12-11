@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.modules.contracts import public as contracts
 from app.modules.counterparties import public as counterparties
 from app.modules.documents import public as documents
 from app.modules.extraction import public as extraction
@@ -19,8 +20,12 @@ from app.modules.validation.domain import (
     ANOMALY_HISTORY_SIZE,
     InvoiceKey,
     PriorInvoice,
+    SupplierContracts,
+    contract_amount,
+    contract_in_force,
     decide,
     invoice_key,
+    invoice_net_total,
     validate,
 )
 from app.modules.validation.events import ValidationCompleted
@@ -75,6 +80,17 @@ async def validate_document(
         else []
     )
 
+    supplier_contracts = (
+        await _supplier_contracts(session, invoice, event.document_id, owner_id)
+        if invoice is not None
+        else None
+    )
+    contract = (
+        contract_in_force(supplier_contracts.contracts, invoice.issue_date)
+        if supplier_contracts is not None and invoice is not None
+        else None
+    )
+
     issues = validate(
         result.doc_type,
         result.invoice,
@@ -83,6 +99,7 @@ async def validate_document(
         prior=prior,
         supplier_totals=totals,
         amount_limits=amount_limits,
+        contracts=supplier_contracts,
     )
     decision = decide(issues)
 
@@ -96,6 +113,8 @@ async def validate_document(
         number_key=key.number_key if key else None,
         currency=key.currency if key else None,
         gross_total=key.gross_total if key else None,
+        net_total=invoice_net_total(invoice) if invoice is not None else None,
+        contract_document_id=contract.document_id if contract else None,
     )
     session.add(run)
     await session.flush()
@@ -127,6 +146,34 @@ async def validate_document(
             counterparty_id=counterparty.counterparty_id if counterparty else None,
         ),
     )
+
+
+async def _supplier_contracts(
+    session: AsyncSession, invoice: extraction.Invoice, document_id: UUID, owner_id: UUID | None
+) -> SupplierContracts | None:
+    if not await contracts.has_contracts(session, owner_id):
+        return None
+    found = await contracts.supplier_contracts(
+        session, owner_id, invoice.supplier.name, invoice.supplier.tax_id
+    )
+    contract = contract_in_force(found, invoice.issue_date)
+    if contract is None:
+        return SupplierContracts(found)
+    run = _latest_runs_of_other_documents(document_id, owner_id)
+    rows = (
+        await session.execute(
+            select(run.document_id, run.net_total, run.gross_total).where(
+                run.contract_document_id == contract.document_id
+            )
+        )
+    ).all()
+    rejected = await review.rejected_documents(session, {row.document_id for row in rows})
+    amounts = (
+        contract_amount(row.net_total, row.gross_total, contract.amount_includes_vat)
+        for row in rows
+        if row.document_id not in rejected
+    )
+    return SupplierContracts(found, sum((a for a in amounts if a is not None), Decimal(0)))
 
 
 def _latest_runs_of_other_documents(
