@@ -47,7 +47,7 @@ from app.shared.config import Settings, get_settings
 from app.shared.db import create_engine, create_session_factory
 from app.shared.events import Consumer, EventRegistry
 from app.shared.logging import configure_logging
-from app.shared.outbox import dispatch_pending, give_up_event, handle_event
+from app.shared.outbox import dispatch_pending, give_up_event, handle_event, purge_processed
 from app.supplier_examples import ApprovedSupplierExamples
 
 logger = structlog.get_logger(__name__)
@@ -167,6 +167,15 @@ async def dispatch_outbox(ctx: dict[str, Any]) -> int:
         return await dispatch_pending(session, ctx["registry"], enqueue)
 
 
+async def purge_outbox(ctx: dict[str, Any]) -> int:
+    session_factory: async_sessionmaker[AsyncSession] = ctx["session_factory"]
+    retention = timedelta(days=get_settings().outbox_retention_days)
+    async with session_factory() as session:
+        purged = await purge_processed(session, retention)
+    logger.info("outbox_purged", messages=purged)
+    return purged
+
+
 async def poll_mailboxes_job(ctx: dict[str, Any]) -> int:
     return int(await ctx["poll_mailboxes"]())
 
@@ -210,6 +219,7 @@ class WorkerSettings:
     cron_jobs = (
         cron(dispatch_outbox, second=set(range(60)), run_at_startup=True),
         cron(poll_mailboxes_job, second=0, run_at_startup=False),
+        cron(purge_outbox, hour=3, minute=0, second=0, run_at_startup=False),
     )
     on_startup = startup
     on_shutdown = shutdown
