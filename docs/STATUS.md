@@ -75,7 +75,13 @@ Each milestone ends with a user review checkpoint.
 - [x] CD to Azure VM on merge to `main` (live at https://vashsait.duckdns.org, first deploy done): Dockerfiles, `src/deploy/docker-compose.prod.yml`, Caddyfile and `.github/workflows/deploy.yml` written; VM bootstrapped, secrets copied from the local `.env`, admin `admin@paperwise.local` created. The local bot and the server bot share one Telegram token: run only one at a time
 - [x] Supplier memory (few-shot from approved documents)
 - [x] More document types (act, UPD, waybill)
-- [ ] Contract analysis
+- [ ] Contract analysis (user's choices: basic field set, rules + LLM risk flags, new `contracts` module, contract screen, review of risky contracts, invoice ↔ contract checks, expiry reminders)
+  - [x] Extraction: `contract` doc type, `Contract` schema, second call with `contract-v1`
+  - [ ] `contracts` module: rules, `ContractAnalyzed`, routing through review (`doc_type` on approvals)
+  - [ ] Contract screen + review form
+  - [ ] Invoice ↔ contract validation rules
+  - [ ] Expiry reminders in Telegram
+  - [ ] Contract eval set
 - [x] Mailbox polling (IMAP): mailboxes managed in the UI (stored in DB), mailbox opened read-only, last processed UID tracked in DB, history not imported on first start
 
 ## Decisions
