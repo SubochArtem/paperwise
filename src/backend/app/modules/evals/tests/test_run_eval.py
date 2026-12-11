@@ -203,3 +203,75 @@ async def test_api_lists_and_returns_runs(
     ]
     assert detail["results"][3]["field_errors"][0]["path"] == "number"
     assert missing.status_code == 404
+
+
+CONTRACT: dict[str, Any] = {
+    "number": "15/26",
+    "signed_date": "2026-11-01",
+    "kind": "supply",
+    "subject": "Поставка бумаги",
+    "supplier": {
+        "name": "ООО «Ромашка»",
+        "tax_id": "7707083893",
+        "bank_account": "40702810000000000001",
+    },
+    "customer": {"name": "АО «Лютик»", "tax_id": "7728168971"},
+    "currency": "RUB",
+    "end_date": "2027-10-31",
+    "payment_due_days": 10,
+    "penalties": [
+        {"payer": "supplier", "rate_percent": "0.1", "period": "day"},
+        {"payer": "customer", "rate_percent": "0.1", "period": "day"},
+    ],
+}
+
+
+async def test_contracts_are_analysed_and_scored(session: AsyncSession, tmp_path: Path) -> None:
+    risky = CONTRACT | {
+        "auto_renewal": True,
+        "risk_flags": [{"category": "price_change", "against": "customer", "quote": "…"}],
+    }
+    path = write_dataset(
+        tmp_path / "contracts",
+        [
+            sample("clean", doc_type="contract", invoice=None, contract=CONTRACT),
+            sample(
+                "risky",
+                doc_type="contract",
+                invoice=None,
+                contract=risky,
+                expected_issues=["auto_renewal", "risk_flag:price_change"],
+            ),
+        ],
+    )
+    classified = json.dumps({"doc_type": "contract", "invoice": None})
+    jurisdiction = {"category": "jurisdiction", "quote": "…"}
+    fake = FileKeyedLLM(
+        {
+            b"clean": [classified, json.dumps(CONTRACT | {"risk_flags": [jurisdiction]})],
+            b"risky": [classified, json.dumps(risky | {"auto_renewal": None})],
+        }
+    )
+
+    run = await run_eval(
+        session, fake, Settings(app_env="test"), load_dataset(path), options=OPTIONS
+    )
+
+    assert run.prompt_version.endswith("+contract-v1")
+    results = {
+        r.sample_id: r
+        for r in await session.scalars(select(EvalResult).where(EvalResult.run_id == run.id))
+    }
+    clean, missed = results["clean"], results["risky"]
+    assert clean.exact_match
+    assert (clean.decision, clean.expected_decision) == ("review", "auto")
+    assert clean.unexpected_issues == ["risk_flag:jurisdiction"]
+    assert clean.data is not None
+    assert clean.data["number"] == "15/26"
+    assert missed.missed_issues == ["auto_renewal"]
+    assert missed.issues == ["risk_flag:price_change"]
+    assert [e["path"] for e in missed.field_errors] == ["auto_renewal"]
+    summary = RunSummary.model_validate(run.summary)
+    assert summary.expected_stp_rate == 0.5
+    assert summary.issue_recall == 0.5
+    assert summary.unexpected_issues == {"risk_flag:jurisdiction": 1}

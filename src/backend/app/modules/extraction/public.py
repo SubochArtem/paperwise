@@ -13,7 +13,7 @@ from app.modules.extraction.domain import (
 from app.modules.extraction.extractor import ExtractionAttempt, FindExamples, extract_file
 from app.modules.extraction.models import Extraction
 from app.modules.extraction.ports import LLMProvider
-from app.modules.extraction.prompt import PROMPT_VERSION
+from app.modules.extraction.prompt import CONTRACT_PROMPT_VERSION, PROMPT_VERSION
 from app.modules.extraction.schemas import (
     FINANCIAL_TYPES,
     Contract,
@@ -29,6 +29,7 @@ from app.modules.extraction.schemas import (
 )
 
 __all__ = [
+    "CONTRACT_PROMPT_VERSION",
     "FINANCIAL_TYPES",
     "PROMPT_VERSION",
     "SUPPLIER_MEMORY_EXAMPLE_COUNT",

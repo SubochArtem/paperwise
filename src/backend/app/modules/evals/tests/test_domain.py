@@ -2,12 +2,13 @@ from decimal import Decimal
 
 from app.modules.evals.domain import (
     SampleScore,
-    compare_invoices,
+    compare_documents,
+    flatten,
     normalize_text,
     score_sample,
     summarize,
 )
-from app.modules.extraction.public import DocType, Invoice
+from app.modules.extraction.public import Contract, DocType, Invoice
 
 
 def invoice(**changes: object) -> Invoice:
@@ -37,11 +38,11 @@ def score(
     return score_sample(
         variant=variant,
         expected_doc_type=DocType.INVOICE,
-        expected_invoice=invoice(),
+        expected=invoice(),
         expected_issues=expected_issues,
         expected_decision=expected_decision,
         doc_type=DocType.INVOICE if decision else None,
-        invoice=actual if decision else None,
+        document=actual if decision else None,
         issues=issues,
         decision=decision,
         cost=Decimal(cost) if cost else None,
@@ -54,14 +55,14 @@ def test_normalize_text_ignores_quotes_spacing_and_case() -> None:
 
 
 def test_identical_invoices_have_no_errors() -> None:
-    total, errors = compare_invoices(invoice(), invoice())
+    total, errors = compare_documents(invoice(), invoice())
 
     assert total == 9
     assert errors == []
 
 
 def test_amounts_compare_by_value() -> None:
-    _, errors = compare_invoices(invoice(gross_total="12.00"), invoice(gross_total="12"))
+    _, errors = compare_documents(invoice(gross_total="12.00"), invoice(gross_total="12"))
 
     assert errors == []
 
@@ -69,7 +70,7 @@ def test_amounts_compare_by_value() -> None:
 def test_wrong_missing_and_extra_fields_are_errors() -> None:
     actual = invoice(number="INV-7", currency=None, due_date="2026-12-31")
 
-    total, errors = compare_invoices(invoice(), actual)
+    total, errors = compare_documents(invoice(), actual)
 
     assert total == 10
     assert [(e.path, e.expected, e.actual) for e in errors] == [
@@ -82,7 +83,7 @@ def test_wrong_missing_and_extra_fields_are_errors() -> None:
 def test_lines_compare_by_position() -> None:
     actual = invoice(lines=[{"description": "Paper", "quantity": "2", "net_amount": "10.00"}] * 2)
 
-    _, errors = compare_invoices(invoice(), actual)
+    _, errors = compare_documents(invoice(), actual)
 
     assert [e.path for e in errors] == [
         "lines[1].description",
@@ -95,11 +96,11 @@ def test_invoice_data_of_other_documents_is_ignored() -> None:
     result = score_sample(
         variant="text",
         expected_doc_type=DocType.OTHER,
-        expected_invoice=None,
+        expected=None,
         expected_issues=["not_invoice"],
         expected_decision="review",
         doc_type=DocType.OTHER,
-        invoice=invoice(),
+        document=invoice(),
         issues=["not_invoice"],
         decision="review",
     )
@@ -114,11 +115,11 @@ def test_failed_sample_is_not_an_exact_match() -> None:
     result = score_sample(
         variant="scan",
         expected_doc_type=DocType.INVOICE,
-        expected_invoice=invoice(),
+        expected=invoice(),
         expected_issues=["gross_total_mismatch"],
         expected_decision="review",
         doc_type=None,
-        invoice=None,
+        document=None,
         issues=[],
         decision=None,
     )
@@ -165,3 +166,73 @@ def test_summary() -> None:
     assert (summary.latency_ms_mean, summary.latency_ms_p95) == (1667, 3000)
     assert summary.by_variant["text"].exact_match_rate == 0.5
     assert summary.by_variant["scan"].stp_rate == 0
+
+
+def contract(**changes: object) -> Contract:
+    data: dict[str, object] = {
+        "number": "15/26",
+        "kind": "supply",
+        "subject": "Поставка бумаги",
+        "supplier": {"role": "Поставщик", "name": "ООО «Ромашка»", "tax_id": "7707083893"},
+        "customer": {"role": "Покупатель", "name": "АО «Лютик»", "tax_id": "7728168971"},
+        "total_amount": "1000.00",
+        "amount_includes_vat": True,
+        "auto_renewal": False,
+        "unilateral_termination": "none",
+        "penalties": [{"payer": "supplier", "rate_percent": "0.1", "period": "day", "text": "…"}],
+        "risk_flags": [{"category": "price_change", "quote": "…"}],
+    }
+    return Contract.model_validate(data | changes)
+
+
+def test_contract_fields_skip_free_text_and_null_like_values() -> None:
+    assert sorted(flatten(contract())) == [
+        "amount_includes_vat",
+        "customer.name",
+        "customer.tax_id",
+        "kind",
+        "number",
+        "penalties[0].payer",
+        "penalties[0].period",
+        "penalties[0].rate_percent",
+        "supplier.name",
+        "supplier.tax_id",
+        "total_amount",
+    ]
+
+
+def test_contract_comparison() -> None:
+    actual = contract(
+        subject="Другой текст",
+        auto_renewal=None,
+        unilateral_termination=None,
+        amount_includes_vat=False,
+        penalties=[{"payer": "customer", "rate_percent": "0.10", "period": "day"}],
+    )
+
+    _, errors = compare_documents(contract(), actual)
+
+    assert [(e.path, e.expected, e.actual) for e in errors] == [
+        ("amount_includes_vat", "true", "false"),
+        ("penalties[0].payer", "supplier", "customer"),
+    ]
+
+
+def test_unexpected_issues_exclude_what_the_ground_truth_raises() -> None:
+    result = score_sample(
+        variant="text",
+        expected_doc_type=DocType.CONTRACT,
+        expected=contract(),
+        expected_issues=["risk_flag:price_change"],
+        truth_issues=["risk_flag:price_change", "missing_bank_account"],
+        expected_decision="review",
+        doc_type=DocType.CONTRACT,
+        document=contract(),
+        issues=["missing_bank_account", "risk_flag:jurisdiction", "risk_flag:jurisdiction"],
+        decision="review",
+    )
+
+    assert result.missed_issues == ["risk_flag:price_change"]
+    assert result.unexpected_issues == ["risk_flag:jurisdiction"]
+    assert result.exact_match
+    assert summarize([result]).unexpected_issues == {"risk_flag:jurisdiction": 1}

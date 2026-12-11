@@ -7,12 +7,14 @@ from decimal import Decimal
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.contracts import public as contracts
 from app.modules.evals.dataset import Dataset, Sample
 from app.modules.evals.domain import SampleScore, score_sample, summarize
 from app.modules.evals.models import EvalResult, EvalRun
 from app.modules.evals.schemas import RunStatus
 from app.modules.evals.supplier_history import SupplierHistory
 from app.modules.extraction import public as extraction
+from app.modules.extraction.public import Contract, DocType, Invoice
 from app.modules.validation import public as validation
 from app.shared.config import Settings
 from app.shared.llm import LLMError
@@ -47,7 +49,7 @@ async def run_eval(
         dataset=dataset.name,
         dataset_options=dataset.options,
         model=settings.llm_model,
-        prompt_version=extraction.PROMPT_VERSION,
+        prompt_version=_prompt_version(dataset),
         label=options.label,
         status=RunStatus.RUNNING,
         sample_count=len(dataset.samples),
@@ -103,23 +105,23 @@ async def _evaluate(
 ) -> tuple[EvalResult, SampleScore]:
     data = await asyncio.to_thread(sample.path.read_bytes)
     attempt = await _extract(llm, data, sample, settings, options, history=history)
-    expected = validation.check_document(sample.doc_type, sample.invoice, today=today)
-    checked = (
-        validation.check_document(attempt.doc_type, attempt.invoice, today=today)
-        if attempt.error is None
-        else None
-    )
-    issues = [issue.rule.value for issue in checked.issues] if checked else []
+    truth_issues, expected_decision = _check(sample.doc_type, sample.document, today)
+    issues: list[str] = []
+    decision: str | None = None
+    document = attempt.contract if attempt.doc_type is DocType.CONTRACT else attempt.invoice
+    if attempt.error is None:
+        issues, decision = _check(attempt.doc_type, document, today)
     score = score_sample(
         variant=sample.variant,
         expected_doc_type=sample.doc_type,
-        expected_invoice=sample.invoice,
+        expected=sample.document,
         expected_issues=sample.expected_issues,
-        expected_decision=expected.decision.value,
+        truth_issues=truth_issues,
+        expected_decision=expected_decision,
         doc_type=attempt.doc_type,
-        invoice=attempt.invoice,
+        document=document,
         issues=issues,
-        decision=checked.decision.value if checked else None,
+        decision=decision,
         cost=attempt.cost,
         latency_ms=attempt.latency_ms,
     )
@@ -147,9 +149,10 @@ async def _evaluate(
         expected_issues=score.expected_issues,
         issues=score.issues,
         missed_issues=score.missed_issues,
+        unexpected_issues=score.unexpected_issues,
         decision=score.decision,
         expected_decision=score.expected_decision,
-        data=attempt.invoice.model_dump(mode="json") if attempt.invoice else None,
+        data=document.model_dump(mode="json") if document else None,
         model=attempt.model,
         tokens_in=usage.input_tokens if usage else None,
         tokens_cached=usage.cached_input_tokens if usage else None,
@@ -159,6 +162,34 @@ async def _evaluate(
         error=attempt.error,
     )
     return result, score
+
+
+def _prompt_version(dataset: Dataset) -> str:
+    if any(sample.doc_type is DocType.CONTRACT for sample in dataset.samples):
+        return f"{extraction.PROMPT_VERSION}+{extraction.CONTRACT_PROMPT_VERSION}"
+    return extraction.PROMPT_VERSION
+
+
+def _check(
+    doc_type: DocType | None, document: Invoice | Contract | None, today: date
+) -> tuple[list[str], str]:
+    """Issue codes and decision of the checks the pipeline runs on this kind of document.
+
+    A contract's risk flags become `risk_flag:<category>`, so each kind of risk is scored.
+    """
+    if doc_type is DocType.CONTRACT:
+        contract = document if isinstance(document, Contract) else Contract()
+        checked = contracts.check_contract(contract, today=today)
+        codes = [
+            f"{issue.rule.value}:{issue.params['category']}"
+            if issue.rule is contracts.ContractRule.RISK_FLAG
+            else issue.rule.value
+            for issue in checked.issues
+        ]
+        return codes, checked.decision.value
+    invoice = document if isinstance(document, Invoice) else None
+    result = validation.check_document(doc_type, invoice, today=today)
+    return [issue.rule.value for issue in result.issues], result.decision.value
 
 
 async def _extract(

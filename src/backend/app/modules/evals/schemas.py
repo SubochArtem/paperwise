@@ -36,6 +36,8 @@ class RunSummary(BaseModel):
     detected_issues: int
     issue_recall: float | None
     missed_issues: dict[str, int]
+    # Raised on extracted data but not on the ground truth; absent in runs before contracts.
+    unexpected_issues: dict[str, int] = {}
     field_errors: dict[str, int]
     total_cost: Decimal | None
     cost_per_document: Decimal | None
@@ -79,6 +81,7 @@ class EvalResultOut(BaseModel):
     expected_issues: list[str]
     issues: list[str]
     missed_issues: list[str]
+    unexpected_issues: list[str]
     decision: str | None
     expected_decision: str
     model: str | None

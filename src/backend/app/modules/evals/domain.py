@@ -9,14 +9,22 @@ from datetime import date
 from decimal import Decimal
 
 from app.modules.evals.schemas import FieldError, GroupMetrics, RunSummary
-from app.modules.extraction.public import FINANCIAL_TYPES, DocType, Invoice
+from app.modules.extraction.public import FINANCIAL_TYPES, Contract, DocType, Invoice
 
 COST_QUANTUM = Decimal("0.000001")
 RATIO_DIGITS = 4
 P95 = 0.95
 AUTO = "auto"
 
-type FieldValue = str | Decimal | date
+type FieldValue = str | Decimal | date | int  # bool is an int
+type Document = Invoice | Contract
+
+# Free text the model paraphrases; risk flags are scored through the issues they raise.
+_CONTRACT_FREE_TEXT = frozenset(
+    {"subject", "payment_terms", "jurisdiction", "role", "text", "risk_flags"}
+)
+# Values the contract rules treat exactly like null.
+_CONTRACT_NULL_LIKE: dict[str, object] = {"auto_renewal": False, "unilateral_termination": "none"}
 
 _QUOTES = str.maketrans(dict.fromkeys("«»„“”‟″", '"') | dict.fromkeys("‘’‚‛′", "'"))
 _LINE_INDEX = re.compile(r"\[\d+\]")
@@ -28,23 +36,28 @@ def normalize_text(value: str) -> str:
     return " ".join(text.split()).casefold()
 
 
-def flatten(invoice: Invoice | None) -> dict[str, FieldValue]:
-    """Non-null fields by path: `supplier.name`, `lines[0].net_amount`, ..."""
-    if invoice is None:
+def flatten(document: Document | None) -> dict[str, FieldValue]:
+    """Non-null fields by path: `supplier.name`, `lines[0].net_amount`, `penalties[0].payer`..."""
+    if document is None:
         return {}
+    is_contract = isinstance(document, Contract)
     fields: dict[str, FieldValue] = {}
 
     def add(prefix: str, values: dict[str, object]) -> None:
         for name, value in values.items():
-            if isinstance(value, str | Decimal | date):
+            if is_contract and (
+                name in _CONTRACT_FREE_TEXT or _CONTRACT_NULL_LIKE.get(name) == value
+            ):
+                continue
+            if isinstance(value, dict):
+                add(f"{prefix}{name}.", value)
+            elif isinstance(value, list):
+                for index, item in enumerate(value):
+                    add(f"{prefix}{name}[{index}].", item)
+            elif isinstance(value, str | Decimal | date | int):
                 fields[f"{prefix}{name}"] = value
 
-    data = invoice.model_dump()
-    add("", data)
-    add("supplier.", data["supplier"])
-    add("buyer.", data["buyer"])
-    for index, line in enumerate(data["lines"]):
-        add(f"lines[{index}].", line)
+    add("", document.model_dump())
     return fields
 
 
@@ -56,8 +69,8 @@ def values_equal(expected: FieldValue | None, actual: FieldValue | None) -> bool
     return expected == actual
 
 
-def compare_invoices(
-    expected: Invoice | None, actual: Invoice | None
+def compare_documents(
+    expected: Document | None, actual: Document | None
 ) -> tuple[int, list[FieldError]]:
     """Returns the number of compared fields and the wrong ones.
 
@@ -76,6 +89,8 @@ def compare_invoices(
 def _show(value: FieldValue | None) -> str | None:
     if value is None:
         return None
+    if isinstance(value, bool):
+        return str(value).lower()
     return value.isoformat() if isinstance(value, date) else str(value)
 
 
@@ -88,6 +103,8 @@ class SampleScore:
     field_errors: list[FieldError]
     expected_issues: list[str]
     issues: list[str]
+    # Issues the same checks raise on the ground truth: findings that are not extraction errors.
+    truth_issues: list[str]
     decision: str | None  # None when the extraction failed
     expected_decision: str
     cost: Decimal | None
@@ -111,25 +128,31 @@ class SampleScore:
     def missed_issues(self) -> list[str]:
         return [rule for rule in self.expected_issues if rule not in self.issues]
 
+    @property
+    def unexpected_issues(self) -> list[str]:
+        """False alarms: raised on the extracted data but not on the ground truth."""
+        known = {*self.truth_issues, *self.expected_issues}
+        return [rule for rule in dict.fromkeys(self.issues) if rule not in known]
+
 
 def score_sample(
     *,
     variant: str | None,
     expected_doc_type: DocType,
-    expected_invoice: Invoice | None,
+    expected: Document | None,
     expected_issues: Sequence[str],
+    truth_issues: Sequence[str] = (),
     expected_decision: str,
     doc_type: DocType | None,
-    invoice: Invoice | None,
+    document: Document | None,
     issues: Sequence[str],
     decision: str | None,
     cost: Decimal | None = None,
     latency_ms: int | None = None,
 ) -> SampleScore:
-    # Invoice data of a document classified as something else is never used downstream.
-    want = expected_invoice if expected_doc_type in FINANCIAL_TYPES else None
-    got = invoice if doc_type in FINANCIAL_TYPES else None
-    total, errors = compare_invoices(want, got)
+    total, errors = compare_documents(
+        _scored(expected_doc_type, expected), _scored(doc_type, document)
+    )
     return SampleScore(
         variant=variant,
         expected_doc_type=expected_doc_type,
@@ -138,6 +161,7 @@ def score_sample(
         field_errors=errors,
         expected_issues=list(expected_issues),
         issues=list(issues),
+        truth_issues=list(truth_issues),
         decision=decision,
         expected_decision=expected_decision,
         cost=cost,
@@ -145,9 +169,17 @@ def score_sample(
     )
 
 
+def _scored(doc_type: DocType | None, document: Document | None) -> Document | None:
+    """The data used downstream: none for documents classified as `other`."""
+    if doc_type is DocType.CONTRACT:
+        return document if isinstance(document, Contract) else None
+    return document if doc_type in FINANCIAL_TYPES and isinstance(document, Invoice) else None
+
+
 def summarize(scores: Sequence[SampleScore]) -> RunSummary:
     expected_issues = sum(len(s.expected_issues) for s in scores)
     missed = Counter(rule for s in scores for rule in s.missed_issues)
+    unexpected = Counter(rule for s in scores for rule in s.unexpected_issues)
     field_errors = Counter(
         _LINE_INDEX.sub("[]", error.path) for s in scores for error in s.field_errors
     )
@@ -170,6 +202,7 @@ def summarize(scores: Sequence[SampleScore]) -> RunSummary:
         detected_issues=expected_issues - missed.total(),
         issue_recall=_ratio(expected_issues - missed.total(), expected_issues),
         missed_issues=dict(missed.most_common()),
+        unexpected_issues=dict(unexpected.most_common()),
         field_errors=dict(field_errors.most_common()),
         total_cost=total_cost,
         cost_per_document=(

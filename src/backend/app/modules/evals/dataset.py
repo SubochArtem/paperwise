@@ -4,7 +4,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from app.modules.extraction.public import DocType, Invoice
+from app.modules.extraction.public import Contract, DocType, Invoice
 
 MANIFEST = "manifest.jsonl"
 OPTIONS = "dataset.json"
@@ -28,6 +28,11 @@ class Sample:
     invoice: Invoice | None
     expected_issues: list[str]
     attributes: dict[str, Any]
+    contract: Contract | None = None
+
+    @property
+    def document(self) -> Invoice | Contract | None:
+        return self.contract if self.doc_type is DocType.CONTRACT else self.invoice
 
     @property
     def variant(self) -> str | None:
@@ -73,6 +78,7 @@ def _sample(root: Path, entry: dict[str, Any], number: int) -> Sample:
             raise DatasetError(f"unsupported file type: {file}")
         doc_type = DocType(entry["doc_type"])
         invoice = entry.get("invoice")
+        contract = entry.get("contract")
         return Sample(
             id=str(entry["id"]),
             file=file,
@@ -80,6 +86,7 @@ def _sample(root: Path, entry: dict[str, Any], number: int) -> Sample:
             mime_type=mime_type,
             doc_type=doc_type,
             invoice=Invoice.model_validate(invoice) if invoice is not None else None,
+            contract=Contract.model_validate(contract) if contract is not None else None,
             expected_issues=list(entry.get("expected_issues", [])),
             attributes={key: entry[key] for key in ATTRIBUTE_KEYS if key in entry},
         )
