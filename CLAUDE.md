@@ -32,8 +32,7 @@ src/deploy/      docker-compose, Caddyfile
 
 ## Project phase
 
-- MVP phase: work locally only. No remotes, no pushes, no GitHub until the user says so.
-- After MVP: push to GitHub, add CI (lint, typecheck, tests on every PR) and CD (deploy to the user's Azure VM on merge to `main`). The user has Azure CLI configured.
+- Post-MVP: the repo is on GitHub (`SubochArtem/paperwise`). CI runs lint, typecheck and tests on every PR; CD deploys to the user's Azure VM on every push to `main`. The user has Azure CLI configured.
 
 ## Git workflow
 
@@ -41,15 +40,20 @@ src/deploy/      docker-compose, Caddyfile
 - One branch per feature: `feat/<module>-<topic>`, `fix/<topic>`, `chore/<topic>`, `docs/<topic>`.
 - Commit every logical change; several commits per branch are expected.
 - Conventional Commits, scope = module or area: `feat(extraction): add invoice schema`, `fix(review): ...`, `chore(infra): ...`.
-- Before merging: lint, typecheck and tests pass.
-- Merge into `main` with `--no-ff`, then delete the branch.
-- Regular features: merge without asking.
+- Before opening a PR: lint, typecheck and tests pass locally.
+- Merge only through a pull request: push the branch, `gh pr create` (title in Conventional Commits form, it becomes the squash commit), wait for CI to pass (`gh pr checks --watch`), then `gh pr merge --squash --delete-branch` and `git pull` on `main`. Never push to `main` directly.
+- Regular features: open the PR and merge it without asking once CI is green.
 - Checkpoints — stop and ask the user to review before merging:
   - the last feature of a milestone in `docs/STATUS.md`;
   - changes to architecture rules, module boundaries or events;
   - adding infrastructure components or major dependencies;
   - anything destructive (dropping data, rewriting history).
 - Never force-push or rewrite `main` history.
+
+## README
+
+- Keep `README.md` and `docs/README.ru.md` current: when a user-visible feature lands, add or update its section in both, in the same PR.
+- Screenshots go to `docs/screenshots/en/` and `docs/screenshots/ru/` (numbered, same file name in both): 1440×900 viewport, light theme, taken from a production build (`npx vite preview`, no devtools) with realistic data.
 
 ## Context management
 

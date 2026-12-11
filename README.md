@@ -2,7 +2,7 @@
 
 **English** · [Русский](docs/README.ru.md)
 
-AI-powered processing of incoming business documents. Invoices, acts, UPDs and waybills arrive by upload, email or Telegram. An LLM extracts the data, rule-based checks validate it, and a person reviews only what looks wrong. Approved documents are exported to a spreadsheet, a webhook or Google Sheets.
+AI-powered processing of incoming business documents. Invoices, acts, UPDs, waybills and contracts arrive by upload, email or Telegram. An LLM extracts the data, rule-based checks validate it, and a person reviews only what looks wrong. Approved documents are exported to a spreadsheet, a webhook or Google Sheets; contracts are checked for risky clauses and kept in a registry.
 
 **Live demo:** https://vashsait.duckdns.org. Sign in with any Google account to get 20 demo documents. Demo data is visible only to you.
 
@@ -14,6 +14,7 @@ AI-powered processing of incoming business documents. Invoices, acts, UPDs and w
 intake (upload · email · Telegram)
   → extraction (LLM reads the PDF text layer or page images)
   → validation (totals, VAT, tax IDs, dates, duplicates, amount anomalies, counterparty registry)
+     contracts: term, requisites, payment terms, penalties, termination + LLM risk flags
   → automatic approval, or human review
   → export (webhook · Google Sheets · XLSX/CSV)
 ```
@@ -45,6 +46,16 @@ Documents with validation errors go to the review queue.
 The review screen puts the original next to the extracted data. Issues are highlighted on the fields they refer to. The reviewer fixes the values, links the counterparty, then approves or rejects. Corrections are stored as a field diff.
 
 ![Review](docs/screenshots/en/05-review.png)
+
+### Contracts
+
+A contract gets its own extraction: parties with requisites, subject, price and VAT, term, auto-renewal, prepayment and payment terms, penalties, jurisdiction and termination. Rules check for missing parties or tax IDs, expiry, auto-renewal, payment later than 30 days, penalties above 0.1 % per day, and penalties or termination rights for one side only. The LLM adds clauses that deserve a lawyer's look, each with the exact quote and the side it works against. A contract with any finding goes to review, where the reviewer can correct every field.
+
+![Contract review](docs/screenshots/en/18-contract-review.png)
+
+Approved contracts form a registry sorted by end date, with their state: active, expiring soon, expired or open-ended.
+
+![Contracts](docs/screenshots/en/19-contracts.png)
 
 ### Counterparties
 
@@ -108,7 +119,7 @@ Settings cover supplier memory, Telegram, mailboxes and export targets. Supplier
 
 ### Evals
 
-Extraction quality is measured on synthetic and real datasets with ground truth. Each run reports field accuracy, exact matches, straight-through rate, unsafe auto-approvals, cost and latency. Two runs can be compared side by side. Runs are started from the CLI.
+Extraction quality is measured on synthetic invoices and on 29 real filled-in samples (invoices, UPDs, TORG-12 waybills, acts) with hand-checked ground truth. Each run reports field accuracy, exact matches, straight-through rate, unsafe auto-approvals, cost and latency. Two runs can be compared side by side. Runs are started from the CLI.
 
 ![Eval runs](docs/screenshots/en/10-evals.png)
 
