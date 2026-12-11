@@ -153,7 +153,7 @@ POST /api/documents
   extraction:  DocumentReceived → ExtractionStarted (documents: EXTRACTING)
                ExtractionStarted → PDF → text or page images → LLM → Invoice
                  → insert extraction + ExtractionCompleted / ExtractionFailed
-  validation:  counterparties.public.match(...) → rules → decision → ValidationCompleted
+  validation:  counterparties.public.match(...), contracts.public.supplier_contracts(...) → rules → decision → ValidationCompleted
   review:      auto   → approved_documents + DocumentApproved
                review → review_task + ReviewRequired → human → DocumentApproved
   export:      DocumentApproved → one job per enabled target → ExportRequested per job
@@ -197,6 +197,7 @@ Implementation:
 - Severity `error` blocks auto-approval (decision `review`), `warning` is only shown to the reviewer. A non-invoice document gets a `not_invoice` error.
 - Validation reads the extraction via `extraction.public.get_extraction()`. Every `ExtractionCompleted` (reruns included) creates a new run; the latest run per document is current.
 - Duplicate and anomaly checks compare against the latest runs of other documents, using the normalized key stored on each run (`supplier_key` = tax ID or normalized name, `number_key`, `currency`, `gross_total`).
+- Invoice ↔ contract (only when the owner has at least one approved contract; reads `contracts.public.supplier_contracts()`, matched by supplier tax ID, or by name when either side has none): `no_contract` (warning: many purchases need none), `contract_not_in_force` (error: no contract of the supplier covers the issue date; a renewing or open-ended contract stays in force), `contract_currency_mismatch` (error), `contract_buyer_mismatch` (warning: buyer tax ID differs from the contract's customer), `contract_amount_exceeded` (error: this invoice plus the latest runs of other non-rejected documents linked to the same contract exceed its price; gross unless the price excludes VAT, then net). The most recent contract in force is stored on the run as `contract_document_id` together with `net_total`. Invoices are not re-validated when a contract is approved later. `check_document()` (evals) runs no contract rules.
 - Auto-approval limit: `AUTO_APPROVE_MAX_AMOUNT` maps a currency to the largest gross total approved without review (JSON, e.g. `{"RUB": 500000}`). Above it → `amount_above_limit`; when limits are set but the currency is missing or not listed → `no_amount_limit`; both are errors. Empty map = no limit.
 
 ## Contracts
@@ -253,7 +254,7 @@ Implementation:
 
 **extraction** — `extractions` (id, document_id, attempt, model, prompt_version, input_mode, data jsonb, raw_response jsonb, tokens_in, tokens_out, cost, latency_ms, error, created_at)
 
-**validation** — `validation_runs` (id, document_id, extraction_id unique, decision, counterparty_id, supplier_key, number_key, currency, gross_total, created_at); `validation_issues` (run_id, rule_code, field_path, severity, message, params jsonb)
+**validation** — `validation_runs` (id, document_id, extraction_id unique, decision, counterparty_id, supplier_key, number_key, currency, gross_total, net_total, contract_document_id, created_at); `validation_issues` (run_id, rule_code, field_path, severity, message, params jsonb)
 
 **review** — `review_tasks` (id, document_id, extraction_id, validation_run_id, counterparty_id, status, created_at, completed_at, completed_by, rejection_reason); `field_corrections` (task_id, field_path, old_value, new_value); `approved_documents` (document_id, data jsonb, counterparty_id, approved_by, approved_at)
 
