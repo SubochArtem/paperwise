@@ -16,6 +16,7 @@ from app.modules.evals.features.run_eval import EvalOptions, run_eval
 from app.modules.evals.models import EvalResult, EvalRun
 from app.modules.evals.router import router
 from app.modules.evals.schemas import RunStatus, RunSummary
+from app.modules.extraction.public import CONTRACT_PROMPT_VERSION
 from app.modules.identity.public import CurrentUser, Role, current_user
 from app.shared.config import Settings
 from app.shared.db import get_session
@@ -257,7 +258,7 @@ async def test_contracts_are_analysed_and_scored(session: AsyncSession, tmp_path
         session, fake, Settings(app_env="test"), load_dataset(path), options=OPTIONS
     )
 
-    assert run.prompt_version.endswith("+contract-v1")
+    assert run.prompt_version.endswith(f"+{CONTRACT_PROMPT_VERSION}")
     results = {
         r.sample_id: r
         for r in await session.scalars(select(EvalResult).where(EvalResult.run_id == run.id))
