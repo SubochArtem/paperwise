@@ -1,4 +1,6 @@
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from html import escape
 
 from app.modules.documents.public import DocumentStatus
@@ -23,14 +25,38 @@ class Texts:
     approved_auto: str
     approved_reviewed: str
     rejected: str
+    contract_expiring: str
+    contract_label: Callable[[str | None, str | None], str]
+    days_left: Callable[[int], str]
+    format_date: Callable[[date], str]
     open_document: str
     open_original: str
     open_review: str
     open_exports: str
+    open_contract: str
     statuses: dict[DocumentStatus, str]
 
 
 _S = DocumentStatus
+
+
+def _contract_label(
+    noun: str, number_sign: str, with_: str, number: str | None, supplier: str | None
+) -> str:
+    """Escaped label such as `Contract No. 17 with <b>LLC Vector</b>`."""
+    label = noun
+    if number:
+        label += f" {number_sign} {escape(number)}"
+    if supplier:
+        label += f" {with_} <b>{escape(supplier)}</b>"
+    return label
+
+
+def _ru_days(days: int) -> str:
+    if days % 100 in range(11, 15):
+        return "дней"
+    return {1: "день", 2: "дня", 3: "дня", 4: "дня"}.get(days % 10, "дней")
+
 
 EN = Texts(
     not_linked=(
@@ -57,10 +83,17 @@ EN = Texts(
     approved_auto="✅ <b>{filename}</b> was approved automatically.",
     approved_reviewed="✅ <b>{filename}</b> was approved after review.",
     rejected="❌ <b>{filename}</b> was rejected: {reason}",
+    contract_expiring="⏳ {contract} ends on {end_date}, {days_left}.",
+    contract_label=lambda number, supplier: _contract_label(
+        "Contract", "No.", "with", number, supplier
+    ),
+    days_left=lambda days: "today" if days == 0 else "tomorrow" if days == 1 else f"in {days} days",
+    format_date=lambda value: value.isoformat(),
     open_document="Open document",
     open_original="Open the original",
     open_review="Open review",
     open_exports="Open failed exports",
+    open_contract="Open contract",
     statuses={
         _S.RECEIVED: "received",
         _S.EXTRACTING: "extracting data",
@@ -98,10 +131,17 @@ RU = Texts(
     approved_auto="✅ <b>{filename}</b> одобрен автоматически.",
     approved_reviewed="✅ <b>{filename}</b> одобрен после проверки.",
     rejected="❌ <b>{filename}</b> отклонён: {reason}",
+    contract_expiring="⏳ {contract} заканчивается {end_date}, {days_left}.",
+    contract_label=lambda number, supplier: _contract_label("Договор", "№", "с", number, supplier),
+    days_left=lambda days: (
+        "сегодня" if days == 0 else "завтра" if days == 1 else f"через {days} {_ru_days(days)}"
+    ),
+    format_date=lambda value: value.strftime("%d.%m.%Y"),
     open_document="Открыть документ",
     open_original="Открыть оригинал",
     open_review="Открыть проверку",
     open_exports="Открыть ошибки экспорта",
+    open_contract="Открыть договор",
     statuses={
         _S.RECEIVED: "получен",
         _S.EXTRACTING: "извлечение данных",

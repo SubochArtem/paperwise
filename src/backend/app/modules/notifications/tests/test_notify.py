@@ -1,8 +1,10 @@
+from datetime import date
 from uuid import UUID, uuid7
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.contracts.events import ContractExpiring
 from app.modules.export.events import ExportFailed
 from app.modules.extraction.events import ExtractionFailed
 from app.modules.notifications.features.notify import Notify
@@ -160,3 +162,56 @@ async def test_without_bot_nothing_is_sent(session: AsyncSession) -> None:
     document_id = await add_document(session)
 
     await Notify(None, BASE_URL).on_review_required(session, review_required(document_id))
+
+
+@pytest.mark.parametrize(
+    ("language", "number", "supplier", "days_left", "expected"),
+    [
+        (
+            "en",
+            "17/2026",
+            "A&B",
+            7,
+            "⏳ Contract No. 17/2026 with <b>A&amp;B</b> ends on 2026-06-30, in 7 days.",
+        ),
+        ("en", None, None, 1, "⏳ Contract ends on 2026-06-30, tomorrow."),
+        (
+            "ru",
+            "17",
+            "ООО «Вектор»",
+            22,
+            "⏳ Договор № 17 с <b>ООО «Вектор»</b> заканчивается 30.06.2026, через 22 дня.",
+        ),
+        ("ru", "17", None, 0, "⏳ Договор № 17 заканчивается 30.06.2026, сегодня."),
+        ("ru", None, None, 11, "⏳ Договор заканчивается 30.06.2026, через 11 дней."),
+    ],
+)
+async def test_contract_expiring_is_broadcast(
+    session: AsyncSession,
+    notify: Notify,
+    sender: FakeTelegramSender,
+    *,
+    language: str,
+    number: str | None,
+    supplier: str | None,
+    days_left: int,
+    expected: str,
+) -> None:
+    await add_link(session, await add_user(session), chat_id=1, language=language)
+    document_id = await add_document(session, filename="contract.pdf")
+
+    await notify.on_contract_expiring(
+        session,
+        ContractExpiring(
+            document_id=document_id,
+            number=number,
+            supplier_name=supplier,
+            end_date=date(2026, 6, 30),
+            days_left=days_left,
+        ),
+    )
+
+    [message] = sender.sent
+    url = f"https://paperwise.example.com/contracts/{document_id}"
+    label = "Open contract" if language == "en" else "Открыть договор"
+    assert message.text == f'{expected}\n<a href="{url}">{label}</a>'

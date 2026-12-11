@@ -1,5 +1,5 @@
 from contextlib import AsyncExitStack
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -15,9 +15,10 @@ from app.infrastructure.s3 import open_s3_storage
 from app.infrastructure.telegram import open_telegram_sender
 from app.infrastructure.webhook import open_webhook_client
 from app.modules.analytics.features import record_metrics as analytics
-from app.modules.contracts.events import ContractAnalyzed
+from app.modules.contracts.events import ContractAnalyzed, ContractExpiring
 from app.modules.contracts.features.analyze_contract import analyze_contract
 from app.modules.contracts.features.register_contract import register_contract
+from app.modules.contracts.features.remind_expiring import remind_expiring
 from app.modules.counterparties.features.learn_from_approval import learn_from_approval
 from app.modules.documents.events import DocumentReceived
 from app.modules.documents.features.poll_mailboxes import PollMailboxes
@@ -121,6 +122,9 @@ def build_registry(
             Consumer(
                 "notifications.on_document_rejected", DocumentRejected, notify.on_document_rejected
             ),
+            Consumer(
+                "notifications.on_contract_expiring", ContractExpiring, notify.on_contract_expiring
+            ),
         ]
     )
 
@@ -186,6 +190,12 @@ async def purge_outbox(ctx: dict[str, Any]) -> int:
     return purged
 
 
+async def remind_contracts_job(ctx: dict[str, Any]) -> int:
+    session_factory: async_sessionmaker[AsyncSession] = ctx["session_factory"]
+    async with session_factory() as session:
+        return await remind_expiring(session, datetime.now(UTC).date())
+
+
 async def poll_mailboxes_job(ctx: dict[str, Any]) -> int:
     return int(await ctx["poll_mailboxes"]())
 
@@ -230,6 +240,8 @@ class WorkerSettings:
         cron(dispatch_outbox, second=set(range(60)), run_at_startup=True),
         cron(poll_mailboxes_job, second=0, run_at_startup=False),
         cron(purge_outbox, hour=3, minute=0, second=0, run_at_startup=False),
+        # 06:00 UTC is morning in Europe; reminders are idempotent, so restarts may run it too.
+        cron(remind_contracts_job, hour=6, minute=0, second=0, run_at_startup=True),
     )
     on_startup = startup
     on_shutdown = shutdown
