@@ -4,7 +4,7 @@
 
 - Milestone: **M7 — Evals & analytics**
 - Branch: `main` (public demo merged and deployed: Google sign-in, quotas, per-owner isolation, daily cap)
-- Next step: M8 remaining: contract analysis; grow `data/real` with real documents. Scan/photo accuracy is capped by OCR noise, see notes.
+- Next step: contract analysis stages 4–6 (invoice ↔ contract rules, expiry reminders, contract eval set); prompt fixes from the real-set baseline (KPP in tax_id, phones in addresses, VAT-free line field).
 
 ## Demo access (done)
 
@@ -77,8 +77,8 @@ Each milestone ends with a user review checkpoint.
 - [x] More document types (act, UPD, waybill)
 - [ ] Contract analysis (user's choices: basic field set, rules + LLM risk flags, new `contracts` module, contract screen, review of risky contracts, invoice ↔ contract checks, expiry reminders)
   - [x] Extraction: `contract` doc type, `Contract` schema, second call with `contract-v1`
-  - [ ] `contracts` module: rules, `ContractAnalyzed`, routing through review (`doc_type` on approvals)
-  - [ ] Contract screen + review form
+  - [x] `contracts` module: rules, `ContractAnalyzed`, routing through review (`doc_type` on approvals), registry
+  - [x] Contract screen + review form (`/contracts`, contract editor in review)
   - [ ] Invoice ↔ contract validation rules
   - [ ] Expiry reminders in Telegram
   - [ ] Contract eval set

@@ -65,6 +65,7 @@ postgres · redis · s3 (SeaweedFS)
 | `validation` | validation rules, auto/review decision |
 | `review` | review queue, corrections, **final approved data** |
 | `counterparties` | counterparty registry, matching, aliases |
+| `contracts` | contract analysis (rules + LLM risk flags), registry of approved contracts |
 | `export` | Google Sheets, XLSX/CSV, webhook |
 | `notifications` | Telegram: chat linking, bot intake (through `documents.public`), notifications |
 | `analytics` | metrics projection for the dashboard |
@@ -133,11 +134,12 @@ Published through the transactional outbox; consumers are idempotent (`processed
 |---|---|---|
 | `DocumentReceived` | documents | extraction |
 | `ExtractionStarted` | extraction | extraction, documents |
-| `ExtractionCompleted` (`doc_type`, `page_count`) | extraction | validation, documents |
+| `ExtractionCompleted` (`doc_type`, `page_count`) | extraction | validation, contracts, documents |
 | `ExtractionFailed` | extraction | documents, notifications |
 | `ValidationCompleted` (decision `auto`/`review`, `counterparty_id`) | validation | review |
+| `ContractAnalyzed` (decision `auto`/`review`) | contracts | review |
 | `ReviewRequired` | review | documents, notifications |
-| `DocumentApproved` (by `system`/user) | review | export, documents, counterparties, notifications, analytics |
+| `DocumentApproved` (by `system`/user, `doc_type`) | review | export, documents, counterparties, contracts, notifications, analytics |
 | `DocumentRejected` (`rejected_by`, `reason`) | review | documents, notifications, analytics |
 | `ExportRequested` (`job_id`, internal) | export | export |
 | `ExportCompleted` (all jobs of the document succeeded) | export | documents |
@@ -196,6 +198,13 @@ Implementation:
 - Validation reads the extraction via `extraction.public.get_extraction()`. Every `ExtractionCompleted` (reruns included) creates a new run; the latest run per document is current.
 - Duplicate and anomaly checks compare against the latest runs of other documents, using the normalized key stored on each run (`supplier_key` = tax ID or normalized name, `number_key`, `currency`, `gross_total`).
 - Auto-approval limit: `AUTO_APPROVE_MAX_AMOUNT` maps a currency to the largest gross total approved without review (JSON, e.g. `{"RUB": 500000}`). Above it → `amount_above_limit`; when limits are set but the currency is missing or not listed → `no_amount_limit`; both are errors. Empty map = no limit.
+
+## Contracts
+
+- `contracts.analyze_contract` consumes `ExtractionCompleted` with `doc_type = contract` (validation skips those) and runs the rules in `contracts/domain.py` on the extracted `Contract`. Errors (missing data): `missing_field` (party names and tax IDs; number, date and subject are warnings), `invalid_tax_id`, `contract_expired` (end date passed and no auto-renewal), `end_before_start`. Warnings (risks): `missing_bank_account` (supplier), `no_end_date`, `auto_renewal`, `long_payment_term` (> 30 days), `high_prepayment` (≥ 50 %), `high_penalty` (> 0.1 % per day), `one_sided_penalty`, `one_sided_termination`, and `risk_flag` for each LLM flag whose category no rule already reported (params carry `category`, `against`, `quote`, `note`). Risks carry `against` (the side the clause works against): the system does not know which side is the organization.
+- Any finding → decision `review`; a clean contract is auto-approved. Each extraction gives one `analyses` row with its `issues`; the latest per document is current. `ContractAnalyzed` is routed by `review.route_contract` exactly like `ValidationCompleted` (the task stores `contract_analysis_id` instead of `validation_run_id`).
+- Review approves a contract with `{"contract": ...}` instead of `{"invoice": ...}` (the wrong one → 422); corrections are diffed the same way. `approved_documents.doc_type` tells the two shapes apart; `review.public` invoice readers (`get_approved_document`, `approved_documents_between`, `approved_documents_for_counterparty`) never return contracts, `get_approved_contract` returns them. `DocumentApproved.doc_type` lets export and counterparty learning skip contracts (a contract's supplier may be the organization itself).
+- Registry: `contracts.register_contract` (on `DocumentApproved` of a contract) upserts `contracts.contracts` from the approved values, with normalized `supplier_tax_key` / `supplier_name_key` (counterparties' `tax_id_key` / `name_key`) for invoice ↔ contract checks. State (`contract_state`): `open_ended` (no end date), `expired`, `expiring` (≤ 30 days), `active` (also an expired auto-renewing contract). API: `GET /api/contracts` (ending soonest first), `GET /api/contracts/{document_id}` (analysis, extracted and approved contract, state). UI: `/contracts`, `/contracts/$documentId`; the review screen switches to a contract editor (penalties and risk flags are shown, not edited).
 
 ## Counterparties
 
