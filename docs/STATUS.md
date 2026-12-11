@@ -5,7 +5,7 @@
 - Milestone: **M7 — Evals & analytics**
 - Branch: `main` (public demo merged and deployed: Google sign-in, quotas, per-owner isolation, daily cap)
 - Invoice ↔ contract rules merged (validation imports `contracts.public`, approved by the user).
-- Next step: contract analysis stages 5–6 (expiry reminders, contract eval set); prompt fixes from the real-set baseline (KPP in tax_id, phones in addresses, VAT-free line field).
+- Next step: contract eval set (last stage of contract analysis); prompt fixes from the real-set baseline (KPP in tax_id, phones in addresses, VAT-free line field).
 
 ## Demo access (done)
 
@@ -81,7 +81,7 @@ Each milestone ends with a user review checkpoint.
   - [x] `contracts` module: rules, `ContractAnalyzed`, routing through review (`doc_type` on approvals), registry
   - [x] Contract screen + review form (`/contracts`, contract editor in review)
   - [x] Invoice ↔ contract validation rules (`no_contract`, `contract_not_in_force`, currency, buyer, cumulative price; details in ARCHITECTURE "Validation rules")
-  - [ ] Expiry reminders in Telegram
+  - [x] Expiry reminders in Telegram (daily job at 06:00 UTC, 30/7/1 days, organization's non-renewing contracts; details in ARCHITECTURE "Contracts")
   - [ ] Contract eval set
 - [x] Mailbox polling (IMAP): mailboxes managed in the UI (stored in DB), mailbox opened read-only, last processed UID tracked in DB, history not imported on first start
 
