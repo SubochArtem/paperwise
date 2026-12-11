@@ -6382,7 +6382,12 @@
           "no_amount_limit",
           "unknown_counterparty",
           "counterparty_tax_id_mismatch",
-          "counterparty_fuzzy_match"
+          "counterparty_fuzzy_match",
+          "no_contract",
+          "contract_not_in_force",
+          "contract_currency_mismatch",
+          "contract_buyer_mismatch",
+          "contract_amount_exceeded"
         ],
         "title": "Rule"
       },
