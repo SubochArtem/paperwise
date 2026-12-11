@@ -7,6 +7,7 @@
 import type { RunSummaryByVariant } from './runSummaryByVariant';
 import type { RunSummaryFieldErrors } from './runSummaryFieldErrors';
 import type { RunSummaryMissedIssues } from './runSummaryMissedIssues';
+import type { RunSummaryUnexpectedIssues } from './runSummaryUnexpectedIssues';
 
 export interface RunSummary {
   samples: number;
@@ -21,6 +22,7 @@ export interface RunSummary {
   detected_issues: number;
   issue_recall: number | null;
   missed_issues: RunSummaryMissedIssues;
+  unexpected_issues?: RunSummaryUnexpectedIssues;
   field_errors: RunSummaryFieldErrors;
   total_cost: string | null;
   cost_per_document: string | null;

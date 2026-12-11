@@ -98,6 +98,7 @@ export function hasProblem(result: EvalResultOut): boolean {
     !result.exact_match ||
     result.error !== null ||
     result.missed_issues.length > 0 ||
+    result.unexpected_issues.length > 0 ||
     result.decision !== result.expected_decision
   )
 }

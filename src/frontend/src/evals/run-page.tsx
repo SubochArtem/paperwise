@@ -121,6 +121,12 @@ function Details({ run }: { run: EvalRunDetail }) {
               counts={summary.missed_issues}
               rules
             />
+            <Counts
+              title={t('evals.unexpected.title')}
+              empty={t('evals.unexpected.empty')}
+              counts={summary.unexpected_issues ?? {}}
+              rules
+            />
           </div>
         </>
       ) : run.status === 'running' ? (
@@ -338,6 +344,12 @@ function ResultDetails({ result }: { result: EvalResultOut }) {
         <p>
           <span className="text-muted-foreground">{t('evals.results.missed')}: </span>
           <span className="font-mono text-xs">{result.missed_issues.join(', ')}</span>
+        </p>
+      ) : null}
+      {result.unexpected_issues.length > 0 ? (
+        <p>
+          <span className="text-muted-foreground">{t('evals.results.unexpected')}: </span>
+          <span className="font-mono text-xs">{result.unexpected_issues.join(', ')}</span>
         </p>
       ) : null}
       <p className="text-xs text-muted-foreground">
