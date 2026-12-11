@@ -4,6 +4,7 @@ from uuid import UUID, uuid7
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.shared.crypto import EncryptedText
 from app.shared.db import Base
 
 
@@ -65,8 +66,8 @@ class Mailbox(Base):
     port: Mapped[int]
     use_ssl: Mapped[bool] = mapped_column(default=True)
     username: Mapped[str] = mapped_column(String(255))
-    # Plain text, like export target secrets; the API never returns it.
-    password: Mapped[str] = mapped_column(String(500))
+    # The API never returns it.
+    password: Mapped[str] = mapped_column(EncryptedText)
     folder: Mapped[str] = mapped_column(String(255))
     enabled: Mapped[bool] = mapped_column(default=True)
     # Null until the first poll, which only records the current position (no history import).

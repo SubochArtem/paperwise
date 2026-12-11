@@ -15,6 +15,7 @@ from pydantic import (
 from app.modules.export.domain import JobStatus, TargetKind
 from app.modules.export.models import ExportTarget
 from app.modules.export.sheets import DEFAULT_INVOICES_SHEET, parse_spreadsheet_id
+from app.shared.crypto import get_cipher
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 WebhookUrl = Annotated[AnyHttpUrl, UrlConstraints(max_length=2000)]
@@ -39,8 +40,11 @@ class WebhookConfigIn(BaseModel):
     secret: Secret | None = None
 
     def to_stored(self, current: dict[str, Any] | None = None) -> dict[str, Any]:
-        secret = self.secret if "secret" in self.model_fields_set else (current or {}).get("secret")
-        return {"url": str(self.url), "secret": secret or None}
+        if "secret" in self.model_fields_set:
+            secret = get_cipher().encrypt(self.secret) if self.secret else None
+        else:
+            secret = (current or {}).get("secret")
+        return {"url": str(self.url), "secret": secret}
 
 
 class WebhookConfigOut(BaseModel):

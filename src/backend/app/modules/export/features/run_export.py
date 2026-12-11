@@ -26,6 +26,7 @@ from app.modules.export.ports import SheetsClient, WebhookClient
 from app.modules.export.sheets import SheetsConfig, append_document
 from app.modules.export.tables import ApprovedRecord
 from app.modules.review import public as review
+from app.shared.crypto import get_cipher
 from app.shared.google_sheets import SheetsApiError
 from app.shared.outbox import publish
 from app.shared.webhook import WebhookBlockedError, WebhookRequest, WebhookResponse
@@ -166,11 +167,12 @@ async def _webhook_request(
             invoice=approved.invoice.model_dump(mode="json"),
         )
     )
+    secret = target.config.get("secret")
     headers = webhook_headers(
         delivery_id=job.id,
         timestamp=int(datetime.now(UTC).timestamp()),
         body=body,
-        secret=target.config.get("secret"),
+        secret=get_cipher().decrypt(secret) if secret else None,
     )
     return WebhookRequest(url=target.config["url"], body=body, headers=headers)
 

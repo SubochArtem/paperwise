@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.export.domain import JobStatus, TargetKind
 from app.modules.export.models import ExportJob, ExportTarget
+from app.shared.crypto import get_cipher
 
 INVOICE: dict[str, Any] = {"number": "INV-7", "currency": "RUB", "gross_total": "1200.50"}
 
@@ -23,7 +24,7 @@ async def add_target(
     target = ExportTarget(
         name=name,
         kind=TargetKind.WEBHOOK,
-        config={"url": url, "secret": secret},
+        config={"url": url, "secret": get_cipher().encrypt(secret) if secret else None},
         enabled=enabled,
     )
     session.add(target)

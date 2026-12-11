@@ -17,6 +17,7 @@ from app.modules.export.router import router
 from app.modules.export.tests.factories import add_approved_document, add_job, add_target
 from app.modules.identity.public import CurrentUser, Role, current_user
 from app.shared.config import Settings
+from app.shared.crypto import get_cipher
 from app.shared.db import get_session
 from app.shared.outbox import OutboxMessage
 
@@ -61,7 +62,8 @@ async def test_create_hides_secret(client: AsyncClient, session: AsyncSession) -
         "has_secret": True,
     }
     stored = await session.get_one(ExportTarget, created["id"])
-    assert stored.config["secret"] == "s3cret"
+    assert stored.config["secret"] != "s3cret"
+    assert get_cipher().decrypt(stored.config["secret"]) == "s3cret"
     listed = (await client.get("/api/export-targets")).json()
     assert listed == [created]
 

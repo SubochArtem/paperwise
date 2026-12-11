@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.documents.domain import DocumentSource
@@ -179,6 +179,11 @@ async def test_update_keeps_password_and_resets_position_when_folder_changes(
         await client.put(f"/api/mailboxes/{mailbox_id}", json={**same, "name": "AP"})
     ).status_code == 200
     assert mailbox.password == "secret"
+    stored = await session.scalar(
+        text("SELECT password FROM documents.mailboxes WHERE id = :id"), {"id": mailbox_id}
+    )
+    assert stored is not None
+    assert stored != "secret"
     assert mailbox.last_uid == 50
 
     moved = await client.put(f"/api/mailboxes/{mailbox_id}", json={**same, "folder": "Invoices"})
