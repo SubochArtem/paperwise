@@ -5,6 +5,7 @@ import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.contracts.events import ContractExpiring
 from app.modules.documents import public as documents
 from app.modules.export.events import ExportFailed
 from app.modules.extraction.events import ExtractionFailed
@@ -93,6 +94,20 @@ class Notify:
                 render(t.rejected, filename=name, reason=event.reason), url, t.open_document
             ),
         )
+
+    async def on_contract_expiring(self, session: AsyncSession, event: ContractExpiring) -> None:
+        url = domain.contract_url(self._base_url, event.document_id)
+
+        def render_text(t: Texts, _filename: str) -> str:
+            # The label is escaped already; render() would escape its markup again.
+            text = t.contract_expiring.format(
+                contract=t.contract_label(event.number, event.supplier_name),
+                end_date=t.format_date(event.end_date),
+                days_left=t.days_left(event.days_left),
+            )
+            return with_link(text, url, t.open_contract)
+
+        await self._deliver(session, event.document_id, broadcast=True, render_text=render_text)
 
     async def _deliver(
         self, session: AsyncSession, document_id: UUID, *, broadcast: bool, render_text: Render

@@ -11,9 +11,10 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.contracts import public as contracts
-from app.modules.contracts.events import ContractAnalyzed
+from app.modules.contracts.events import ContractAnalyzed, ContractExpiring
 from app.modules.contracts.features.analyze_contract import analyze_contract
 from app.modules.contracts.features.register_contract import register_contract
+from app.modules.contracts.features.remind_expiring import remind_expiring
 from app.modules.contracts.models import ContractAnalysis, RegisteredContract
 from app.modules.contracts.router import router
 from app.modules.extraction.events import ExtractionCompleted
@@ -260,3 +261,30 @@ async def test_supplier_contracts_match_by_tax_id_or_name(session: AsyncSession)
     [own] = await contracts.supplier_contracts(session, DEMO.id, None, "7707083893")
     assert own.document_id == demo_owned.document_id
     assert own.total_amount is not None
+
+
+async def registered(
+    session: AsyncSession, end_date: str, *, owner_id: UUID | None = None, **changes: Any
+) -> UUID:
+    data = {**CONTRACT, "end_date": end_date, "auto_renewal": False, **changes}
+    event = await extracted(session, data, owner_id=owner_id)
+    await approve(session, event, data)
+    return event.document_id
+
+
+async def test_expiring_contracts_get_one_reminder_per_threshold(session: AsyncSession) -> None:
+    soon = await registered(session, "2026-06-30")
+    await registered(session, "2026-08-01")  # beyond 30 days
+    await registered(session, "2026-06-10", auto_renewal=True)
+    await registered(session, "2026-05-31")  # already ended
+    await registered(session, "2026-06-10", owner_id=DEMO.id)
+
+    assert await remind_expiring(session, date(2026, 6, 1)) == 1
+    assert await remind_expiring(session, date(2026, 6, 2)) == 0  # sent already
+    assert await remind_expiring(session, date(2026, 6, 25)) == 1  # 5 days left: the 7-day one
+
+    reminders = await published(session, ContractExpiring)
+    assert [(r.document_id, r.days_left) for r in reminders] == [(soon, 29), (soon, 5)]
+    assert reminders[0].number == "17/2026"
+    assert reminders[0].supplier_name == "ООО «Вектор»"
+    assert reminders[0].end_date == date(2026, 6, 30)

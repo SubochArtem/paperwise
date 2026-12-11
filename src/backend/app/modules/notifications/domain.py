@@ -61,3 +61,7 @@ def review_url(base_url: str, review_task_id: UUID) -> str:
 
 def failed_exports_url(base_url: str) -> str:
     return f"{base_url.rstrip('/')}/exports?status=failed"
+
+
+def contract_url(base_url: str, document_id: UUID) -> str:
+    return f"{base_url.rstrip('/')}/contracts/{document_id}"

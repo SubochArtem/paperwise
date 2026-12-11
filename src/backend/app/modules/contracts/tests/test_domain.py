@@ -12,6 +12,7 @@ from app.modules.contracts.domain import (
     analyze,
     contract_state,
     decide,
+    reminder_due,
 )
 from app.modules.extraction.public import Contract
 
@@ -190,3 +191,31 @@ def test_percent_params_have_no_trailing_zeros() -> None:
         today=TODAY,
     )
     assert issue.params["rate"] == "0.5"
+
+
+REMINDER_TODAY = date(2026, 6, 1)
+
+
+@pytest.mark.parametrize(
+    ("days_left", "sent", "due"),
+    [
+        (31, set(), None),
+        (30, set(), 30),
+        (20, {30}, None),
+        (7, {30}, 7),
+        (5, set(), 7),  # registered late: only the closest reminder
+        (1, {30, 7}, 1),
+        (0, {30, 7}, 1),
+        (0, {30, 7, 1}, None),
+        (-1, set(), None),
+    ],
+)
+def test_reminder_due(days_left: int, sent: set[int], due: int | None) -> None:
+    end_date = date.fromordinal(REMINDER_TODAY.toordinal() + days_left)
+    assert reminder_due(end_date, False, REMINDER_TODAY, sent) == due
+
+
+def test_no_reminders_without_end_date_or_for_renewing_contracts() -> None:
+    assert reminder_due(None, None, REMINDER_TODAY, ()) is None
+    assert reminder_due(date(2026, 6, 5), True, REMINDER_TODAY, ()) is None
+    assert reminder_due(date(2026, 6, 5), None, REMINDER_TODAY, ()) == 7
