@@ -12,21 +12,31 @@ from typing import Any
 from faker import Faker
 
 from generator import noise
+from generator.contract import (
+    CONTRACT_EXPECTED_ISSUES,
+    contract_context,
+    contract_truth,
+    make_contract,
+    pick_defects,
+)
 from generator.model import EXPECTED_ISSUES, Defect, Party, Variant, invoice_truth
 from generator.profiles import PROFILES, Profile
 from generator.render import (
     DOCUMENT_TEMPLATES,
     TEMPLATES,
+    InvoiceTemplate,
     invoice_context,
     other_context,
     render_pdf,
 )
 from generator.spec import make_invoice, make_party
 
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3
 
 DEFAULT_PROFILES = {"ru": 0.45, "by": 0.15, "en": 0.2, "de": 0.2}
 DEFAULT_VARIANTS = {Variant.TEXT: 0.5, Variant.SCAN: 0.35, Variant.PHOTO: 0.15}
+CONTRACT = "contract"
+DOCUMENT_TYPES = (*DOCUMENT_TEMPLATES, CONTRACT)
 
 
 @dataclass(frozen=True)
@@ -42,8 +52,8 @@ class Options:
     max_lines: int = 40
     # With a pool, suppliers repeat across samples and keep their profile, details and template.
     supplier_pool: int = 0
-    # Weights of document types besides "invoice" (act, upd, waybill); only Russian profiles
-    # have them. Empty keeps the random stream, and so existing datasets, unchanged.
+    # Weights of document types besides "invoice" (act, upd, waybill, contract); only Russian
+    # profiles have them. Empty keeps the random stream, and so existing datasets, unchanged.
     document_types: Mapping[str, float] = field(default_factory=dict)
 
 
@@ -117,7 +127,6 @@ def make_sample(index: int, options: Options) -> Sample:
 
     if rng.random() < options.other_rate:
         pdf = render_pdf("other", other_context(fake, profile, rng, options.reference_date))
-        variant, data, ext = _output(pdf, variant, seed)
         truth: dict[str, Any] = {
             "doc_type": "other",
             "invoice": None,
@@ -129,41 +138,19 @@ def make_sample(index: int, options: Options) -> Sample:
         template = TEMPLATES[
             pool_supplier.template if pool_supplier else rng.choice(sorted(TEMPLATES))
         ]
+        doc_type = "invoice"
         if options.document_types and profile.language == "ru":
             weights = {"invoice": max(0.0, 1 - sum(options.document_types.values()))}
             doc_type = _pick(rng, weights | dict(options.document_types))
-            if doc_type != "invoice":
+            if doc_type in DOCUMENT_TEMPLATES:
                 template = DOCUMENT_TEMPLATES[doc_type]
-        defects: list[Defect] = []
-        if rng.random() < options.defect_rate:
-            allowed = [
-                d
-                for d in Defect
-                if (d is not Defect.INVALID_TAX_ID or profile.has_checksum)
-                and (d is not Defect.DUE_BEFORE_ISSUE or template.doc_type == "invoice")
-            ]
-            defects.append(rng.choice(allowed))
-        invoice = make_invoice(
-            fake,
-            rng,
-            profile,
-            options.reference_date,
-            max_lines=options.max_lines,
-            mixed_rates=template.per_line_rate and rng.random() < options.mixed_rate_share,
-            defects=defects,
-            supplier=pool_supplier.party if pool_supplier else None,
-        )
-        if template.doc_type != "invoice":
-            invoice = replace(invoice, due_date=None)
-        pdf = render_pdf(template.name, invoice_context(invoice, template, profile, rng))
-        variant, data, ext = _output(pdf, variant, seed)
-        truth = {
-            "doc_type": template.doc_type,
-            "invoice": _printed(invoice_truth(invoice, template.columns), template.doc_type),
-            "expected_issues": [EXPECTED_ISSUES[d] for d in defects],
-            "template": template.name,
-            "defects": [str(d) for d in defects],
-        }
+        if doc_type == CONTRACT:
+            truth, pdf = _contract_sample(fake, rng, profile, options)
+        else:
+            truth, pdf = _invoice_sample(
+                fake, rng, profile, template, options, pool_supplier=pool_supplier
+            )
+    variant, data, ext = _output(pdf, variant, seed)
 
     filename = f"samples/{sample_id}.{ext}"
     return Sample(
@@ -180,6 +167,64 @@ def make_sample(index: int, options: Options) -> Sample:
         }
         | truth,
     )
+
+
+def _invoice_sample(
+    fake: Faker,
+    rng: random.Random,
+    profile: Profile,
+    template: InvoiceTemplate,
+    options: Options,
+    *,
+    pool_supplier: PoolSupplier | None,
+) -> tuple[dict[str, Any], bytes]:
+    defects: list[Defect] = []
+    if rng.random() < options.defect_rate:
+        allowed = [
+            d
+            for d in Defect
+            if (d is not Defect.INVALID_TAX_ID or profile.has_checksum)
+            and (d is not Defect.DUE_BEFORE_ISSUE or template.doc_type == "invoice")
+        ]
+        defects.append(rng.choice(allowed))
+    invoice = make_invoice(
+        fake,
+        rng,
+        profile,
+        options.reference_date,
+        max_lines=options.max_lines,
+        mixed_rates=template.per_line_rate and rng.random() < options.mixed_rate_share,
+        defects=defects,
+        supplier=pool_supplier.party if pool_supplier else None,
+    )
+    if template.doc_type != "invoice":
+        invoice = replace(invoice, due_date=None)
+    pdf = render_pdf(template.name, invoice_context(invoice, template, profile, rng))
+    truth = {
+        "doc_type": template.doc_type,
+        "invoice": _printed(invoice_truth(invoice, template.columns), template.doc_type),
+        "expected_issues": [EXPECTED_ISSUES[d] for d in defects],
+        "template": template.name,
+        "defects": [str(d) for d in defects],
+    }
+    return truth, pdf
+
+
+def _contract_sample(
+    fake: Faker, rng: random.Random, profile: Profile, options: Options
+) -> tuple[dict[str, Any], bytes]:
+    defects = pick_defects(rng) if rng.random() < options.defect_rate else []
+    contract = make_contract(fake, rng, profile, options.reference_date, defects)
+    pdf = render_pdf(CONTRACT, contract_context(contract, rng, profile))
+    truth = {
+        "doc_type": CONTRACT,
+        "invoice": None,
+        "contract": contract_truth(contract),
+        "expected_issues": [CONTRACT_EXPECTED_ISSUES[d] for d in defects],
+        "template": CONTRACT,
+        "defects": [str(d) for d in defects],
+    }
+    return truth, pdf
 
 
 def _samples(options: Options, workers: int) -> Iterator[Sample]:

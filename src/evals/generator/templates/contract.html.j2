@@ -1,0 +1,23 @@
+{% extends "base.html.j2" %}
+{% block style %}
+  h1 { font-size: 1.25em; text-align: center; margin: 4pt 0 8pt; text-transform: uppercase; }
+  h2 { font-size: 1em; text-align: center; margin: 10pt 0 4pt; color: {{ style.accent }}; }
+  p { text-align: justify; line-height: 1.4; margin: 3pt 0; }
+  .place td { padding: 0 0 10pt; }
+  .requisites td { width: 50%; padding: 2pt 8pt 2pt 0; }
+  .requisites { page-break-inside: avoid; }
+{% endblock %}
+{% block body %}
+<h1>{{ title }}</h1>
+<table class="place"><tr><td>{{ city }}</td><td class="num">{{ date }}</td></tr></table>
+<p>{{ preamble }}</p>
+{% for heading, paragraphs in sections %}
+<h2>{{ heading }}</h2>
+{% for paragraph in paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
+{% endfor %}
+<h2>{{ requisites_title }}</h2>
+<table class="requisites">
+  <tr>{% for role, lines in parties %}<td><b>{{ role }}</b></td>{% endfor %}</tr>
+  <tr>{% for role, lines in parties %}<td>{% for line in lines %}{{ line }}<br>{% endfor %}</td>{% endfor %}</tr>
+</table>
+{% endblock %}
