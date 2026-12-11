@@ -14,6 +14,8 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ExportsRouteImport } from './routes/exports'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as ContractsIndexRouteImport } from './routes/contracts/index'
+import { Route as ContractsDocumentIdRouteImport } from './routes/contracts/$documentId'
 import { Route as CounterpartiesIndexRouteImport } from './routes/counterparties/index'
 import { Route as CounterpartiesCounterpartyIdRouteImport } from './routes/counterparties/$counterpartyId'
 import { Route as CounterpartiesNewRouteImport } from './routes/counterparties/new'
@@ -48,6 +50,16 @@ const LoginRoute = LoginRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContractsIndexRoute = ContractsIndexRouteImport.update({
+  id: '/contracts/',
+  path: '/contracts/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContractsDocumentIdRoute = ContractsDocumentIdRouteImport.update({
+  id: '/contracts/$documentId',
+  path: '/contracts/$documentId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CounterpartiesIndexRoute = CounterpartiesIndexRouteImport.update({
@@ -108,12 +120,14 @@ export interface FileRoutesByFullPath {
   '/exports': typeof ExportsRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
+  '/contracts/$documentId': typeof ContractsDocumentIdRoute
   '/counterparties/$counterpartyId': typeof CounterpartiesCounterpartyIdRoute
   '/counterparties/new': typeof CounterpartiesNewRoute
   '/documents/$documentId': typeof DocumentsDocumentIdRoute
   '/evals/$runId': typeof EvalsRunIdRoute
   '/evals/compare': typeof EvalsCompareRoute
   '/review/$reviewId': typeof ReviewReviewIdRoute
+  '/contracts/': typeof ContractsIndexRoute
   '/counterparties/': typeof CounterpartiesIndexRoute
   '/documents/': typeof DocumentsIndexRoute
   '/evals/': typeof EvalsIndexRoute
@@ -125,12 +139,14 @@ export interface FileRoutesByTo {
   '/exports': typeof ExportsRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
+  '/contracts/$documentId': typeof ContractsDocumentIdRoute
   '/counterparties/$counterpartyId': typeof CounterpartiesCounterpartyIdRoute
   '/counterparties/new': typeof CounterpartiesNewRoute
   '/documents/$documentId': typeof DocumentsDocumentIdRoute
   '/evals/$runId': typeof EvalsRunIdRoute
   '/evals/compare': typeof EvalsCompareRoute
   '/review/$reviewId': typeof ReviewReviewIdRoute
+  '/contracts': typeof ContractsIndexRoute
   '/counterparties': typeof CounterpartiesIndexRoute
   '/documents': typeof DocumentsIndexRoute
   '/evals': typeof EvalsIndexRoute
@@ -143,12 +159,14 @@ export interface FileRoutesById {
   '/exports': typeof ExportsRoute
   '/login': typeof LoginRoute
   '/settings': typeof SettingsRoute
+  '/contracts/$documentId': typeof ContractsDocumentIdRoute
   '/counterparties/$counterpartyId': typeof CounterpartiesCounterpartyIdRoute
   '/counterparties/new': typeof CounterpartiesNewRoute
   '/documents/$documentId': typeof DocumentsDocumentIdRoute
   '/evals/$runId': typeof EvalsRunIdRoute
   '/evals/compare': typeof EvalsCompareRoute
   '/review/$reviewId': typeof ReviewReviewIdRoute
+  '/contracts/': typeof ContractsIndexRoute
   '/counterparties/': typeof CounterpartiesIndexRoute
   '/documents/': typeof DocumentsIndexRoute
   '/evals/': typeof EvalsIndexRoute
@@ -162,12 +180,14 @@ export interface FileRouteTypes {
     | '/exports'
     | '/login'
     | '/settings'
+    | '/contracts/$documentId'
     | '/counterparties/$counterpartyId'
     | '/counterparties/new'
     | '/documents/$documentId'
     | '/evals/$runId'
     | '/evals/compare'
     | '/review/$reviewId'
+    | '/contracts/'
     | '/counterparties/'
     | '/documents/'
     | '/evals/'
@@ -179,12 +199,14 @@ export interface FileRouteTypes {
     | '/exports'
     | '/login'
     | '/settings'
+    | '/contracts/$documentId'
     | '/counterparties/$counterpartyId'
     | '/counterparties/new'
     | '/documents/$documentId'
     | '/evals/$runId'
     | '/evals/compare'
     | '/review/$reviewId'
+    | '/contracts'
     | '/counterparties'
     | '/documents'
     | '/evals'
@@ -196,12 +218,14 @@ export interface FileRouteTypes {
     | '/exports'
     | '/login'
     | '/settings'
+    | '/contracts/$documentId'
     | '/counterparties/$counterpartyId'
     | '/counterparties/new'
     | '/documents/$documentId'
     | '/evals/$runId'
     | '/evals/compare'
     | '/review/$reviewId'
+    | '/contracts/'
     | '/counterparties/'
     | '/documents/'
     | '/evals/'
@@ -214,12 +238,14 @@ export interface RootRouteChildren {
   ExportsRoute: typeof ExportsRoute
   LoginRoute: typeof LoginRoute
   SettingsRoute: typeof SettingsRoute
+  ContractsDocumentIdRoute: typeof ContractsDocumentIdRoute
   CounterpartiesCounterpartyIdRoute: typeof CounterpartiesCounterpartyIdRoute
   CounterpartiesNewRoute: typeof CounterpartiesNewRoute
   DocumentsDocumentIdRoute: typeof DocumentsDocumentIdRoute
   EvalsRunIdRoute: typeof EvalsRunIdRoute
   EvalsCompareRoute: typeof EvalsCompareRoute
   ReviewReviewIdRoute: typeof ReviewReviewIdRoute
+  ContractsIndexRoute: typeof ContractsIndexRoute
   CounterpartiesIndexRoute: typeof CounterpartiesIndexRoute
   DocumentsIndexRoute: typeof DocumentsIndexRoute
   EvalsIndexRoute: typeof EvalsIndexRoute
@@ -261,6 +287,20 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contracts/': {
+      id: '/contracts/'
+      path: '/contracts'
+      fullPath: '/contracts/'
+      preLoaderRoute: typeof ContractsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contracts/$documentId': {
+      id: '/contracts/$documentId'
+      path: '/contracts/$documentId'
+      fullPath: '/contracts/$documentId'
+      preLoaderRoute: typeof ContractsDocumentIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/counterparties/': {
@@ -342,12 +382,14 @@ const rootRouteChildren: RootRouteChildren = {
   ExportsRoute: ExportsRoute,
   LoginRoute: LoginRoute,
   SettingsRoute: SettingsRoute,
+  ContractsDocumentIdRoute: ContractsDocumentIdRoute,
   CounterpartiesCounterpartyIdRoute: CounterpartiesCounterpartyIdRoute,
   CounterpartiesNewRoute: CounterpartiesNewRoute,
   DocumentsDocumentIdRoute: DocumentsDocumentIdRoute,
   EvalsRunIdRoute: EvalsRunIdRoute,
   EvalsCompareRoute: EvalsCompareRoute,
   ReviewReviewIdRoute: ReviewReviewIdRoute,
+  ContractsIndexRoute: ContractsIndexRoute,
   CounterpartiesIndexRoute: CounterpartiesIndexRoute,
   DocumentsIndexRoute: DocumentsIndexRoute,
   EvalsIndexRoute: EvalsIndexRoute,

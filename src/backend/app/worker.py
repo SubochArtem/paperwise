@@ -15,6 +15,9 @@ from app.infrastructure.s3 import open_s3_storage
 from app.infrastructure.telegram import open_telegram_sender
 from app.infrastructure.webhook import open_webhook_client
 from app.modules.analytics.features import record_metrics as analytics
+from app.modules.contracts.events import ContractAnalyzed
+from app.modules.contracts.features.analyze_contract import analyze_contract
+from app.modules.contracts.features.register_contract import register_contract
 from app.modules.counterparties.features.learn_from_approval import learn_from_approval
 from app.modules.documents.events import DocumentReceived
 from app.modules.documents.features.poll_mailboxes import PollMailboxes
@@ -40,7 +43,7 @@ from app.modules.extraction.ports import FileStorage, LLMProvider
 from app.modules.notifications.features.notify import Notify
 from app.modules.notifications.ports import TelegramSender
 from app.modules.review.events import DocumentApproved, DocumentRejected, ReviewRequired
-from app.modules.review.features.route_document import route_document
+from app.modules.review.features.route_document import route_contract, route_document
 from app.modules.validation.events import ValidationCompleted
 from app.modules.validation.features.validate_document import ValidateDocument
 from app.shared.config import Settings, get_settings
@@ -89,6 +92,9 @@ def build_registry(
                 ValidateDocument(settings.auto_approve_max_amount),
             ),
             Consumer("review.route_document", ValidationCompleted, route_document),
+            Consumer("contracts.analyze_contract", ExtractionCompleted, analyze_contract),
+            Consumer("review.route_contract", ContractAnalyzed, route_contract),
+            Consumer("contracts.register_contract", DocumentApproved, register_contract),
             Consumer("documents.on_review_required", ReviewRequired, on_review_required),
             Consumer("documents.on_document_approved", DocumentApproved, on_document_approved),
             Consumer("documents.on_document_rejected", DocumentRejected, on_document_rejected),

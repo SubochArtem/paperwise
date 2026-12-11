@@ -43,6 +43,8 @@ async def validate_document(
     event: ExtractionCompleted,
     amount_limits: Mapping[str, Decimal] | None = None,
 ) -> None:
+    if event.doc_type == extraction.DocType.CONTRACT:
+        return  # analysed by the contracts module
     result = await extraction.get_extraction(session, event.extraction_id)
     if result is None:
         raise LookupError(f"Extraction {event.extraction_id} not found")

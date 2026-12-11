@@ -4,9 +4,11 @@
  * Paperwise
  * OpenAPI spec version: 0.1.0
  */
+import type { ContractInput } from './contractInput';
 import type { InvoiceInput } from './invoiceInput';
 
 export interface ApproveRequest {
-  invoice: InvoiceInput;
+  invoice?: InvoiceInput | null;
+  contract?: ContractInput | null;
   counterparty_id?: string | null;
 }

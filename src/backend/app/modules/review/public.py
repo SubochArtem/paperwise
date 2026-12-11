@@ -7,16 +7,18 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.documents import public as documents
-from app.modules.extraction.public import Invoice
+from app.modules.extraction.public import Contract, DocType, Invoice
 from app.modules.review.domain import SYSTEM_APPROVER, ReviewStatus
 from app.modules.review.models import ApprovedDocument, FieldCorrection, ReviewTask
 
 __all__ = [
     "SYSTEM_APPROVER",
+    "ApprovedContract",
     "ApprovedInvoice",
     "approved_documents_between",
     "approved_documents_for_counterparty",
     "corrections_count",
+    "get_approved_contract",
     "get_approved_document",
     "rejected_documents",
 ]
@@ -35,16 +37,46 @@ class ApprovedInvoice:
         return self.approved_by == SYSTEM_APPROVER
 
 
+@dataclass(frozen=True)
+class ApprovedContract:
+    document_id: UUID
+    contract: Contract
+    approved_by: str
+    approved_at: datetime
+
+
+_INVOICE_SHAPED = ApprovedDocument.doc_type != DocType.CONTRACT.value
+
+
 async def get_approved_document(session: AsyncSession, document_id: UUID) -> ApprovedInvoice | None:
+    """An approved invoice-shaped document; None for contracts."""
     approved = await session.get(ApprovedDocument, document_id)
-    return _approved_invoice(approved) if approved is not None else None
+    if approved is None or approved.doc_type == DocType.CONTRACT:
+        return None
+    return _approved_invoice(approved)
+
+
+async def get_approved_contract(
+    session: AsyncSession, document_id: UUID
+) -> ApprovedContract | None:
+    approved = await session.get(ApprovedDocument, document_id)
+    if approved is None or approved.doc_type != DocType.CONTRACT:
+        return None
+    return ApprovedContract(
+        document_id=approved.document_id,
+        contract=Contract.model_validate(approved.data),
+        approved_by=approved.approved_by,
+        approved_at=approved.approved_at,
+    )
 
 
 async def approved_documents_for_counterparty(
     session: AsyncSession, counterparty_id: UUID, limit: int, offset: int
 ) -> tuple[list[ApprovedInvoice], int]:
     """Newest first, with the total count."""
-    query = select(ApprovedDocument).where(ApprovedDocument.counterparty_id == counterparty_id)
+    query = select(ApprovedDocument).where(
+        ApprovedDocument.counterparty_id == counterparty_id, _INVOICE_SHAPED
+    )
     total = await session.scalar(select(func.count()).select_from(query.subquery()))
     rows = await session.scalars(
         query.order_by(ApprovedDocument.approved_at.desc(), ApprovedDocument.document_id.desc())
@@ -64,7 +96,8 @@ async def approved_documents_between(
     """One owner's documents (None: the organization's), oldest first; `approved_from` is
     inclusive, `approved_before` exclusive."""
     query = select(ApprovedDocument).where(
-        ApprovedDocument.document_id.in_(documents.document_ids_owned_by(owner_id))
+        ApprovedDocument.document_id.in_(documents.document_ids_owned_by(owner_id)),
+        _INVOICE_SHAPED,
     )
     if approved_from is not None:
         query = query.where(ApprovedDocument.approved_at >= approved_from)

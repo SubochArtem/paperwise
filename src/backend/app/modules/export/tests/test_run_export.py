@@ -325,3 +325,15 @@ async def test_sheets_target_without_service_account_fails(
 
     await session.flush()
     assert (job.status, job.error) == (JobStatus.FAILED, SHEETS_NOT_CONFIGURED)
+
+
+async def test_contracts_are_not_exported(session: AsyncSession) -> None:
+    await add_target(session, name="A")
+    document_id = await insert_document(session)
+    event = DocumentApproved(
+        document_id=document_id, extraction_id=uuid7(), approved_by="system", doc_type="contract"
+    )
+
+    await queue_exports(session, event)
+
+    assert await jobs_of(session, document_id) == []

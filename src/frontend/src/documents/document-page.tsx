@@ -75,6 +75,13 @@ function DocumentView({ document }: { document: DocumentDetails }) {
           </dl>
           <div className="flex flex-wrap gap-2">
             <ReviewLink documentId={document.id} />
+            {document.doc_type === 'contract' && (
+              <Button asChild variant="outline" size="sm">
+                <Link to="/contracts/$documentId" params={{ documentId: document.id }}>
+                  {t('document.openContract')}
+                </Link>
+              </Button>
+            )}
             <Button asChild variant="outline" size="sm">
               <a href={`${getGetDocumentFileUrl(document.id)}?download=true`}>
                 <Download aria-hidden />

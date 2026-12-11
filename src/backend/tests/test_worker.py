@@ -8,6 +8,7 @@ from arq.connections import RedisSettings, create_pool
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from app.modules.contracts.events import ContractAnalyzed
 from app.modules.documents.events import DocumentReceived
 from app.modules.export.events import ExportCompleted, ExportFailed, ExportRequested
 from app.modules.export.tests.fakes import FakeWebhookClient
@@ -144,12 +145,14 @@ def test_registry_wires_pipeline() -> None:
     assert consumers(ExtractionCompleted) == {
         "documents.on_extraction_completed",
         "validation.validate_document",
+        "contracts.analyze_contract",
     }
     assert consumers(ExtractionFailed) == {
         "documents.on_extraction_failed",
         "notifications.on_extraction_failed",
     }
     assert consumers(ValidationCompleted) == {"review.route_document"}
+    assert consumers(ContractAnalyzed) == {"review.route_contract"}
     assert consumers(ReviewRequired) == {
         "documents.on_review_required",
         "notifications.on_review_required",
@@ -158,6 +161,7 @@ def test_registry_wires_pipeline() -> None:
         "documents.on_document_approved",
         "counterparties.learn_from_approval",
         "export.queue_exports",
+        "contracts.register_contract",
         "notifications.on_document_approved",
         "analytics.on_document_approved",
     }

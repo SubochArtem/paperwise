@@ -5,12 +5,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PartySide } from './partySide';
-import type { PenaltyPeriod } from './penaltyPeriod';
+import type { PenaltyOutputPeriod } from './penaltyOutputPeriod';
 
-export interface Penalty {
+export interface PenaltyOutput {
   payer?: PartySide | null;
   rate_percent?: string | null;
-  period?: PenaltyPeriod;
+  period?: PenaltyOutputPeriod;
   cap_percent?: string | null;
   text?: string | null;
 }

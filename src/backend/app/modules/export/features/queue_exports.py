@@ -16,7 +16,10 @@ logger = structlog.get_logger(__name__)
 
 
 async def queue_exports(session: AsyncSession, event: DocumentApproved) -> None:
-    """Creates one job per enabled target; a document without targets stays approved."""
+    """Creates one job per enabled target; a document without targets stays approved.
+    Contracts are not exported: targets receive invoice data."""
+    if event.is_contract:
+        return
     document = await documents.get_document(session, event.document_id)
     if document is None:
         raise LookupError(f"Document {event.document_id} not found")

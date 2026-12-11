@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.documents import public as documents
 from app.modules.extraction import public as extraction
-from app.modules.extraction.public import Invoice
+from app.modules.extraction.public import Contract, DocType, Invoice
 from app.modules.identity.public import CurrentUser
 from app.modules.review.domain import ReviewStatus
 from app.modules.review.models import ApprovedDocument, FieldCorrection, ReviewTask
@@ -33,9 +33,9 @@ async def _details(
     docs = await documents.get_documents(session, {t.document_id for t in tasks})
     extractions = await extraction.get_extractions(session, {t.extraction_id for t in tasks})
     approved_ids = {t.document_id for t in tasks if t.status == ReviewStatus.APPROVED}
-    approved = (
+    approved_rows = (
         {
-            a.document_id: Invoice.model_validate(a.data)
+            a.document_id: a
             for a in await session.scalars(
                 select(ApprovedDocument).where(ApprovedDocument.document_id.in_(approved_ids))
             )
@@ -62,8 +62,20 @@ async def _details(
         document = docs.get(task.document_id)
         result = extractions.get(task.extraction_id)
         extracted = result.invoice if result else None
-        final = approved.get(task.document_id)
+        extracted_contract = result.contract if result else None
+        approved = approved_rows.get(task.document_id)
+        is_contract = approved is not None and approved.doc_type == DocType.CONTRACT
+        final = (
+            Invoice.model_validate(approved.data)
+            if approved is not None and not is_contract
+            else None
+        )
+        final_contract = (
+            Contract.model_validate(approved.data) if approved is not None and is_contract else None
+        )
         shown = final or extracted
+        contract = final_contract or extracted_contract
+        header: Invoice | Contract | None = shown or contract
         details.append(
             ReviewDetail(
                 id=task.id,
@@ -73,18 +85,23 @@ async def _details(
                 completed_at=task.completed_at,
                 completed_by=task.completed_by,
                 filename=document.filename if document else None,
-                supplier_name=shown.supplier.name if shown else None,
-                invoice_number=shown.number if shown else None,
-                currency=shown.currency if shown else None,
-                gross_total=shown.gross_total if shown else None,
+                supplier_name=header.supplier.name if header else None,
+                invoice_number=header.number if header else None,
+                currency=header.currency if header else None,
+                gross_total=(
+                    shown.gross_total if shown else contract.total_amount if contract else None
+                ),
                 extraction_id=task.extraction_id,
                 validation_run_id=task.validation_run_id,
+                contract_analysis_id=task.contract_analysis_id,
                 counterparty_id=task.counterparty_id,
                 mime_type=document.mime_type if document else None,
                 document_status=document.status if document else None,
                 doc_type=result.doc_type if result else None,
                 extracted=extracted,
                 approved=final,
+                extracted_contract=extracted_contract,
+                approved_contract=final_contract,
                 corrections=corrections.get(task.id, []),
                 rejection_reason=task.rejection_reason,
             )

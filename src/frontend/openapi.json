@@ -1084,14 +1084,7 @@
             "description": "Review is already completed"
           },
           "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
+            "description": "Body does not match the document type"
           }
         }
       }
@@ -1486,6 +1479,115 @@
           },
           "404": {
             "description": "Counterparty not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contracts": {
+      "get": {
+        "tags": [
+          "contracts"
+        ],
+        "summary": "List Contracts",
+        "description": "Approved contracts, the ones ending soonest first; open-ended ones last.",
+        "operationId": "list_contracts",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contracts/{document_id}": {
+      "get": {
+        "tags": [
+          "contracts"
+        ],
+        "summary": "Get Contract",
+        "operationId": "get_contract",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Document Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "404": {
+            "description": "Contract not found"
           },
           "422": {
             "description": "Validation Error",
@@ -2309,7 +2411,24 @@
       "ApproveRequest": {
         "properties": {
           "invoice": {
-            "$ref": "#/components/schemas/Invoice-Input"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Invoice-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contract": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contract-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "counterparty_id": {
             "anyOf": [
@@ -2325,9 +2444,6 @@
           }
         },
         "type": "object",
-        "required": [
-          "invoice"
-        ],
         "title": "ApproveRequest"
       },
       "AuthOptions": {
@@ -2358,7 +2474,238 @@
         ],
         "title": "Body_upload_document"
       },
-      "Contract": {
+      "Contract-Input": {
+        "properties": {
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "signed_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed Date"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "supplier": {
+            "$ref": "#/components/schemas/ContractParty"
+          },
+          "customer": {
+            "$ref": "#/components/schemas/ContractParty"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 3
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "total_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Amount"
+          },
+          "amount_includes_vat": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Includes Vat"
+          },
+          "vat_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vat Rate"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "auto_renewal": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Renewal"
+          },
+          "prepayment_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prepayment Percent"
+          },
+          "payment_due_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Due Days"
+          },
+          "payment_terms": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Terms"
+          },
+          "penalties": {
+            "items": {
+              "$ref": "#/components/schemas/Penalty-Input"
+            },
+            "type": "array",
+            "title": "Penalties"
+          },
+          "jurisdiction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jurisdiction"
+          },
+          "termination_notice_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termination Notice Days"
+          },
+          "unilateral_termination": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "supplier",
+                  "customer",
+                  "both"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unilateral Termination"
+          },
+          "risk_flags": {
+            "items": {
+              "$ref": "#/components/schemas/RiskFlag"
+            },
+            "type": "array",
+            "title": "Risk Flags"
+          }
+        },
+        "type": "object",
+        "title": "Contract"
+      },
+      "Contract-Output": {
         "properties": {
           "number": {
             "anyOf": [
@@ -2525,7 +2872,7 @@
           },
           "penalties": {
             "items": {
-              "$ref": "#/components/schemas/Penalty"
+              "$ref": "#/components/schemas/Penalty-Output"
             },
             "type": "array",
             "title": "Penalties"
@@ -2580,6 +2927,167 @@
         "type": "object",
         "title": "Contract"
       },
+      "ContractAnalysisOut": {
+        "properties": {
+          "analysis_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Analysis Id"
+          },
+          "extraction_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Extraction Id"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/ContractIssueOut"
+            },
+            "type": "array",
+            "title": "Issues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "analysis_id",
+          "extraction_id",
+          "decision",
+          "created_at",
+          "issues"
+        ],
+        "title": "ContractAnalysisOut"
+      },
+      "ContractDetail": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "mime_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime Type"
+          },
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractAnalysisOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "extracted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contract-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contract-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "filename",
+          "mime_type",
+          "analysis",
+          "extracted",
+          "approved",
+          "state"
+        ],
+        "title": "ContractDetail"
+      },
+      "ContractIssueOut": {
+        "properties": {
+          "rule": {
+            "$ref": "#/components/schemas/ContractRule"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "field_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field Path"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "params": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule",
+          "severity",
+          "field_path",
+          "message",
+          "params"
+        ],
+        "title": "ContractIssueOut"
+      },
       "ContractKind": {
         "type": "string",
         "enum": [
@@ -2590,6 +3098,27 @@
           "other"
         ],
         "title": "ContractKind"
+      },
+      "ContractList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ContractSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "ContractList"
       },
       "ContractParty": {
         "properties": {
@@ -2651,6 +3180,194 @@
         },
         "type": "object",
         "title": "ContractParty"
+      },
+      "ContractRule": {
+        "type": "string",
+        "enum": [
+          "missing_field",
+          "invalid_tax_id",
+          "missing_bank_account",
+          "contract_expired",
+          "end_before_start",
+          "no_end_date",
+          "auto_renewal",
+          "long_payment_term",
+          "high_prepayment",
+          "high_penalty",
+          "one_sided_penalty",
+          "one_sided_termination",
+          "risk_flag"
+        ],
+        "title": "ContractRule"
+      },
+      "ContractState": {
+        "type": "string",
+        "enum": [
+          "active",
+          "expiring",
+          "expired",
+          "open_ended"
+        ],
+        "title": "ContractState"
+      },
+      "ContractSummary": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Document Id"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "signed_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed Date"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
+          },
+          "supplier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Name"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "total_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Amount"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "auto_renewal": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Renewal"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ContractState"
+          },
+          "approved_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Approved At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "filename",
+          "number",
+          "signed_date",
+          "subject",
+          "supplier_name",
+          "customer_name",
+          "currency",
+          "total_amount",
+          "start_date",
+          "end_date",
+          "auto_renewal",
+          "state",
+          "approved_at"
+        ],
+        "title": "ContractSummary"
       },
       "CorrectionOut": {
         "properties": {
@@ -3886,7 +4603,7 @@
           "contract": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Contract"
+                "$ref": "#/components/schemas/Contract-Output"
               },
               {
                 "type": "null"
@@ -4989,7 +5706,77 @@
           "customer"
         ]
       },
-      "Penalty": {
+      "Penalty-Input": {
+        "properties": {
+          "payer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartySide"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rate_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Percent"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "once"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          },
+          "cap_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap Percent"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "title": "Penalty"
+      },
+      "Penalty-Output": {
         "properties": {
           "payer": {
             "anyOf": [
@@ -5213,9 +6000,28 @@
             "title": "Extraction Id"
           },
           "validation_run_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Validation Run Id"
+          },
+          "contract_analysis_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Analysis Id"
           },
           "counterparty_id": {
             "anyOf": [
@@ -5280,6 +6086,26 @@
               }
             ]
           },
+          "extracted_contract": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contract-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approved_contract": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contract-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "corrections": {
             "items": {
               "$ref": "#/components/schemas/CorrectionOut"
@@ -5314,12 +6140,15 @@
           "gross_total",
           "extraction_id",
           "validation_run_id",
+          "contract_analysis_id",
           "counterparty_id",
           "mime_type",
           "document_status",
           "doc_type",
           "extracted",
           "approved",
+          "extracted_contract",
+          "approved_contract",
           "corrections",
           "rejection_reason"
         ],

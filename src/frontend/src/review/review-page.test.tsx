@@ -117,8 +117,8 @@ describe('review page', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(`/review/${NEXT_ID}`)
     })
-    expect(approved?.invoice.lines?.[0]?.net_amount).toBe('130.00')
-    expect(approved?.invoice.number).toBeNull()
+    expect(approved?.invoice?.lines?.[0]?.net_amount).toBe('130.00')
+    expect(approved?.invoice?.number).toBeNull()
     expect(approved && 'counterparty_id' in approved).toBe(false)
   })
 
