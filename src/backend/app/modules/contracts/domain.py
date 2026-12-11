@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 from enum import StrEnum
+from uuid import UUID
 
 from app.modules.extraction.public import Contract, ContractParty, RiskCategory, RiskFlag
 from app.shared.tax_id import is_valid_tax_id
@@ -294,3 +295,19 @@ def _percent(value: Decimal) -> str:
 
 def _is_blank(value: object) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
+
+
+@dataclass(frozen=True)
+class ContractTerms:
+    """The approved values of a registered contract that invoices are checked against."""
+
+    document_id: UUID
+    number: str | None
+    signed_date: date | None
+    currency: str | None
+    total_amount: Decimal | None
+    amount_includes_vat: bool | None
+    start_date: date | None
+    end_date: date | None
+    auto_renewal: bool | None
+    customer_tax_key: str | None

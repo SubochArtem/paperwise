@@ -5,6 +5,7 @@ from uuid import uuid7
 
 import pytest
 
+from app.modules.contracts.public import ContractTerms
 from app.modules.counterparties.public import CounterpartyMatch, MatchMethod
 from app.modules.extraction.public import DocType, Invoice, Party
 from app.modules.validation.domain import (
@@ -13,6 +14,9 @@ from app.modules.validation.domain import (
     PriorInvoice,
     Rule,
     Severity,
+    SupplierContracts,
+    contract_amount,
+    contract_in_force,
     decide,
     invoice_key,
     number_key,
@@ -318,3 +322,149 @@ def test_fuzzy_counterparty_match_goes_to_review() -> None:
 
     assert rules(issues) == [(Rule.COUNTERPARTY_FUZZY_MATCH, "supplier.name")]
     assert decide(issues) == Decision.REVIEW
+
+
+CONTRACT_RULES = {
+    Rule.NO_CONTRACT,
+    Rule.CONTRACT_NOT_IN_FORCE,
+    Rule.CONTRACT_CURRENCY_MISMATCH,
+    Rule.CONTRACT_BUYER_MISMATCH,
+    Rule.CONTRACT_AMOUNT_EXCEEDED,
+}
+
+
+def make_contract(**overrides: Any) -> ContractTerms:
+    values: dict[str, Any] = {
+        "document_id": uuid7(),
+        "number": "17/2026",
+        "signed_date": date(2026, 1, 10),
+        "currency": "RUB",
+        "total_amount": Decimal(1000),
+        "amount_includes_vat": True,
+        "start_date": date(2026, 1, 15),
+        "end_date": date(2026, 12, 31),
+        "auto_renewal": False,
+        "customer_tax_key": "500100732259",
+    }
+    values.update(overrides)
+    return ContractTerms(**values)
+
+
+def contract_rules(
+    invoice: Invoice, *contracts: ContractTerms, invoiced_before: str = "0"
+) -> list[tuple[Rule, Severity]]:
+    issues = check(invoice, contracts=SupplierContracts(contracts, Decimal(invoiced_before)))
+    # Dates around the contract term may also be in the future; only contract rules matter.
+    return [(i.rule, i.severity) for i in issues if i.rule in CONTRACT_RULES]
+
+
+def test_no_contract_checks_without_a_registry() -> None:
+    assert check(make_invoice(), contracts=None) == []
+
+
+def test_invoice_under_contract_is_clean() -> None:
+    assert contract_rules(make_invoice(), make_contract()) == []
+
+
+def test_no_contract_is_a_warning() -> None:
+    assert contract_rules(make_invoice()) == [(Rule.NO_CONTRACT, Severity.WARNING)]
+
+
+def test_no_contract_is_not_reported_without_a_supplier() -> None:
+    invoice = make_invoice(supplier={})
+    assert Rule.NO_CONTRACT not in [r for r, _ in contract_rules(invoice)]
+
+
+@pytest.mark.parametrize(
+    ("issued", "in_force"),
+    [
+        ("2026-01-14", False),
+        ("2026-01-15", True),
+        ("2026-12-31", True),
+        ("2027-01-01", False),
+    ],
+)
+def test_contract_must_be_in_force_on_the_issue_date(issued: str, in_force: bool) -> None:
+    invoice = make_invoice(issue_date=issued, due_date=None)
+    expected = [] if in_force else [(Rule.CONTRACT_NOT_IN_FORCE, Severity.ERROR)]
+    assert contract_rules(invoice, make_contract()) == expected
+
+
+def test_renewing_and_open_ended_contracts_stay_in_force() -> None:
+    invoice = make_invoice(issue_date="2027-03-01", due_date=None)
+    assert contract_rules(invoice, make_contract(auto_renewal=True)) == []
+    assert contract_rules(invoice, make_contract(end_date=None)) == []
+
+
+def test_not_in_force_names_the_latest_contract() -> None:
+    old = make_contract(number="1", start_date=date(2024, 1, 1), end_date=date(2024, 12, 31))
+    new = make_contract(number="2", start_date=date(2025, 1, 1), end_date=date(2025, 12, 31))
+    [issue] = check(make_invoice(), contracts=SupplierContracts([new, old]))
+    assert issue.rule == Rule.CONTRACT_NOT_IN_FORCE
+    assert issue.params["number"] == "2"
+    assert issue.params["end_date"] == "2025-12-31"
+
+
+def test_most_recent_contract_in_force_is_chosen() -> None:
+    old = make_contract(number="1", start_date=date(2025, 1, 1), end_date=None)
+    new = make_contract(number="2", start_date=date(2026, 6, 1))
+    assert contract_in_force([old, new], date(2026, 7, 1)) == new
+    assert contract_in_force([old, new], date(2026, 3, 1)) == old
+    assert contract_in_force([old, new], None) == new
+    assert contract_in_force([], None) is None
+
+
+def test_contract_currency_mismatch() -> None:
+    invoice = make_invoice(currency="EUR")
+    assert contract_rules(invoice, make_contract(total_amount=Decimal(1))) == [
+        (Rule.CONTRACT_CURRENCY_MISMATCH, Severity.ERROR)
+    ]
+
+
+def test_contract_buyer_mismatch_is_a_warning() -> None:
+    contract = make_contract(customer_tax_key="7743013901")
+    assert contract_rules(make_invoice(), contract) == [
+        (Rule.CONTRACT_BUYER_MISMATCH, Severity.WARNING)
+    ]
+    assert contract_rules(make_invoice(), make_contract(customer_tax_key=None)) == []
+
+
+@pytest.mark.parametrize(
+    ("invoiced_before", "exceeded"),
+    [("0", False), ("579.40", False), ("579.41", False), ("579.42", True)],
+)
+def test_contract_amount_exceeded(invoiced_before: str, exceeded: bool) -> None:
+    # The invoice is 420.60 gross: 579.40 before leaves exactly the contract's 1000.
+    result = contract_rules(make_invoice(), make_contract(), invoiced_before=invoiced_before)
+    assert result == ([(Rule.CONTRACT_AMOUNT_EXCEEDED, Severity.ERROR)] if exceeded else [])
+
+
+def test_contract_amount_exceeded_params() -> None:
+    [issue] = check(
+        make_invoice(),
+        contracts=SupplierContracts([make_contract(total_amount=Decimal(400))]),
+    )
+    assert issue.field_path == "gross_total"
+    assert dict(issue.params) == {
+        "number": "17/2026",
+        "contract_id": issue.params["contract_id"],
+        "invoiced": "420.60",
+        "limit": "400",
+        "currency": "RUB",
+    }
+
+
+def test_contract_price_without_vat_is_compared_with_net() -> None:
+    contract = make_contract(total_amount=Decimal(400), amount_includes_vat=False)
+    assert contract_rules(make_invoice(), contract) == []
+    contract = make_contract(total_amount=Decimal(350), amount_includes_vat=False)
+    assert contract_rules(make_invoice(), contract) == [
+        (Rule.CONTRACT_AMOUNT_EXCEEDED, Severity.ERROR)
+    ]
+
+
+def test_contract_amount() -> None:
+    net, gross = Decimal(100), Decimal(120)
+    assert contract_amount(net, gross, True) == gross
+    assert contract_amount(net, gross, None) == gross
+    assert contract_amount(net, gross, False) == net

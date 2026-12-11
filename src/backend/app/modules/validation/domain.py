@@ -7,7 +7,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from uuid import UUID
 
-from app.modules.counterparties.public import CounterpartyMatch, MatchMethod
+from app.modules.contracts.public import ContractTerms
+from app.modules.counterparties.public import CounterpartyMatch, MatchMethod, tax_id_key
 from app.modules.extraction.public import FINANCIAL_TYPES, DocType, Invoice, InvoiceLine, Party
 from app.shared.tax_id import is_valid_tax_id
 
@@ -50,6 +51,11 @@ class Rule(StrEnum):
     UNKNOWN_COUNTERPARTY = "unknown_counterparty"
     COUNTERPARTY_TAX_ID_MISMATCH = "counterparty_tax_id_mismatch"
     COUNTERPARTY_FUZZY_MATCH = "counterparty_fuzzy_match"
+    NO_CONTRACT = "no_contract"
+    CONTRACT_NOT_IN_FORCE = "contract_not_in_force"
+    CONTRACT_CURRENCY_MISMATCH = "contract_currency_mismatch"
+    CONTRACT_BUYER_MISMATCH = "contract_buyer_mismatch"
+    CONTRACT_AMOUNT_EXCEEDED = "contract_amount_exceeded"
 
 
 @dataclass(frozen=True)
@@ -76,6 +82,15 @@ class PriorInvoice:
     key: InvoiceKey
 
 
+@dataclass(frozen=True)
+class SupplierContracts:
+    """The supplier's registered contracts and how much other documents already invoiced
+    under the one in force (on that contract's VAT basis)."""
+
+    contracts: Sequence[ContractTerms]
+    invoiced_before: Decimal = Decimal(0)
+
+
 def validate(
     doc_type: DocType | None,
     invoice: Invoice | None,
@@ -85,13 +100,15 @@ def validate(
     prior: Sequence[PriorInvoice] = (),
     supplier_totals: Sequence[Decimal] = (),
     amount_limits: Mapping[str, Decimal] | None = None,
+    contracts: SupplierContracts | None = None,
 ) -> list[Issue]:
     """Runs all rules.
 
     `counterparty` is the registry entry matched to the supplier, None if none was found;
     `prior` holds other documents' invoices with the same number (duplicate check);
     `supplier_totals` holds the supplier's recent gross totals in the same currency;
-    `amount_limits` maps a currency code to the largest gross total that may be auto-approved.
+    `amount_limits` maps a currency code to the largest gross total that may be auto-approved;
+    `contracts` is None when the owner has no contract registry, so there is nothing to check.
     """
     if doc_type not in FINANCIAL_TYPES or invoice is None:
         return [
@@ -112,6 +129,7 @@ def validate(
         *check_duplicate(key, prior),
         *check_amount_anomaly(key.gross_total, supplier_totals),
         *check_amount_limit(key.currency, key.gross_total, amount_limits or {}),
+        *check_contract(invoice, contracts),
     ]
 
 
@@ -436,6 +454,141 @@ def check_amount_limit(
             {"amount": str(gross_total), "limit": str(limit), "currency": currency or ""},
         )
     ]
+
+
+def check_contract(invoice: Invoice, supplier: SupplierContracts | None) -> list[Issue]:
+    if supplier is None:
+        return []
+    if _is_blank(invoice.supplier.name) and _is_blank(invoice.supplier.tax_id):
+        return []  # reported as a missing field
+    if not supplier.contracts:
+        # Many purchases need no contract, so this is only a hint for the reviewer.
+        return [
+            Issue(
+                Rule.NO_CONTRACT,
+                Severity.WARNING,
+                f"No approved contract with supplier {invoice.supplier.name or ''}".rstrip(),
+                "supplier",
+                {"name": invoice.supplier.name or invoice.supplier.tax_id or ""},
+            )
+        ]
+    contract = contract_in_force(supplier.contracts, invoice.issue_date)
+    if contract is None:
+        assert invoice.issue_date is not None
+        nearest = _latest(supplier.contracts)
+        return [
+            Issue(
+                Rule.CONTRACT_NOT_IN_FORCE,
+                Severity.ERROR,
+                f"No contract with the supplier is in force on {invoice.issue_date}",
+                "issue_date",
+                {
+                    "date": invoice.issue_date.isoformat(),
+                    "number": nearest.number or "",
+                    "start_date": _iso(nearest.start_date),
+                    "end_date": _iso(nearest.end_date),
+                    "contract_id": str(nearest.document_id),
+                },
+            )
+        ]
+    issues: list[Issue] = []
+    ref = {"number": contract.number or "", "contract_id": str(contract.document_id)}
+    currency = invoice.currency.upper() if invoice.currency else None
+    contract_currency = contract.currency.upper() if contract.currency else None
+    currency_differs = bool(currency and contract_currency and currency != contract_currency)
+    if currency_differs:
+        issues.append(
+            Issue(
+                Rule.CONTRACT_CURRENCY_MISMATCH,
+                Severity.ERROR,
+                f"Invoice currency {currency} differs from {contract_currency} in the contract",
+                "currency",
+                {**ref, "expected": contract_currency or "", "actual": currency or ""},
+            )
+        )
+    buyer = tax_id_key(invoice.buyer.tax_id)
+    if buyer and contract.customer_tax_key and buyer != contract.customer_tax_key:
+        issues.append(
+            Issue(
+                Rule.CONTRACT_BUYER_MISMATCH,
+                Severity.WARNING,
+                f"Buyer tax ID {invoice.buyer.tax_id} differs from the contract's customer"
+                f" {contract.customer_tax_key}",
+                "buyer.tax_id",
+                {
+                    **ref,
+                    "expected": contract.customer_tax_key,
+                    "actual": invoice.buyer.tax_id or "",
+                },
+            )
+        )
+    amount = contract_amount(
+        invoice_net_total(invoice), invoice.gross_total, contract.amount_includes_vat
+    )
+    limit = contract.total_amount
+    if not currency_differs and amount is not None and limit is not None:
+        invoiced = supplier.invoiced_before + amount
+        if invoiced - limit > CENT:
+            issues.append(
+                Issue(
+                    Rule.CONTRACT_AMOUNT_EXCEEDED,
+                    Severity.ERROR,
+                    f"Invoiced under the contract {invoiced}, above its price {limit}",
+                    "gross_total" if contract.amount_includes_vat is not False else "net_total",
+                    {
+                        **ref,
+                        "invoiced": str(invoiced),
+                        "limit": str(limit),
+                        "currency": contract_currency or currency or "",
+                    },
+                )
+            )
+    return issues
+
+
+def contract_in_force(
+    contracts: Sequence[ContractTerms], issued: date | None
+) -> ContractTerms | None:
+    """The contract an invoice is issued under: the most recent one in force on its date."""
+    if issued is None:
+        return _latest(contracts) if contracts else None
+    candidates = [c for c in contracts if _in_force(c, issued)]
+    return _latest(candidates) if candidates else None
+
+
+def contract_amount(
+    net: Decimal | None, gross: Decimal | None, includes_vat: bool | None
+) -> Decimal | None:
+    """The invoice amount comparable with a contract price; a price without a VAT note is
+    taken as gross, the usual wording in Russian contracts."""
+    return net if includes_vat is False else gross
+
+
+def invoice_net_total(invoice: Invoice) -> Decimal | None:
+    if invoice.net_total is not None:
+        return invoice.net_total
+    if invoice.gross_total is not None and invoice.vat_total is not None:
+        return invoice.gross_total - invoice.vat_total
+    return None
+
+
+def _in_force(contract: ContractTerms, day: date) -> bool:
+    start = contract.start_date or contract.signed_date
+    if start is not None and day < start:
+        return False
+    # A renewing contract keeps running after its printed end date.
+    return contract.end_date is None or day <= contract.end_date or bool(contract.auto_renewal)
+
+
+def _latest(contracts: Sequence[ContractTerms]) -> ContractTerms:
+    return max(
+        contracts,
+        key=lambda c: (c.start_date or c.signed_date or date.min, str(c.document_id)),
+    )
+
+
+def _iso(value: date | None) -> str:
+    return value.isoformat() if value else ""
 
 
 def invoice_key(invoice: Invoice, doc_type: DocType) -> InvoiceKey:

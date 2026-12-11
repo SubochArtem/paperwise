@@ -10,6 +10,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.contracts import public as contracts
 from app.modules.contracts.events import ContractAnalyzed
 from app.modules.contracts.features.analyze_contract import analyze_contract
 from app.modules.contracts.features.register_contract import register_contract
@@ -236,3 +237,26 @@ async def test_unknown_or_unanalysed_document_is_not_found(
 
     assert (await client.get(f"/api/contracts/{event.document_id}")).status_code == 404
     assert (await client.get(f"/api/contracts/{uuid7()}")).status_code == 404
+
+
+async def test_supplier_contracts_match_by_tax_id_or_name(session: AsyncSession) -> None:
+    by_tax = await extracted(session)
+    other_tax = await extracted(session)
+    no_tax = await extracted(session)
+    demo_owned = await extracted(session, owner_id=DEMO.id)
+    await approve(session, by_tax)
+    other_supplier = {**CONTRACT["supplier"], "tax_id": "7743013901"}
+    await approve(session, other_tax, {**CONTRACT, "supplier": other_supplier})
+    await approve(session, no_tax, {**CONTRACT, "supplier": {"name": "Вектор, ООО"}})
+    await approve(session, demo_owned)
+
+    assert await contracts.has_contracts(session, None)
+    assert not await contracts.has_contracts(session, uuid7())
+    found = await contracts.supplier_contracts(session, None, "ООО Вектор", "7707083893")
+    assert {c.document_id for c in found} == {by_tax.document_id, no_tax.document_id}
+    found = await contracts.supplier_contracts(session, None, "Вектор", None)
+    assert len(found) == 3
+    assert await contracts.supplier_contracts(session, None, None, None) == []
+    [own] = await contracts.supplier_contracts(session, DEMO.id, None, "7707083893")
+    assert own.document_id == demo_owned.document_id
+    assert own.total_amount is not None

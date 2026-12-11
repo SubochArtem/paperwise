@@ -28,4 +28,9 @@ export const Rule = {
   unknown_counterparty: 'unknown_counterparty',
   counterparty_tax_id_mismatch: 'counterparty_tax_id_mismatch',
   counterparty_fuzzy_match: 'counterparty_fuzzy_match',
+  no_contract: 'no_contract',
+  contract_not_in_force: 'contract_not_in_force',
+  contract_currency_mismatch: 'contract_currency_mismatch',
+  contract_buyer_mismatch: 'contract_buyer_mismatch',
+  contract_amount_exceeded: 'contract_amount_exceeded',
 } as const;

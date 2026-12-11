@@ -4,7 +4,8 @@
 
 - Milestone: **M7 — Evals & analytics**
 - Branch: `main` (public demo merged and deployed: Google sign-in, quotas, per-owner isolation, daily cap)
-- Next step: contract analysis stages 4–6 (invoice ↔ contract rules, expiry reminders, contract eval set); prompt fixes from the real-set baseline (KPP in tax_id, phones in addresses, VAT-free line field).
+- Invoice ↔ contract rules merged (validation imports `contracts.public`, approved by the user).
+- Next step: contract analysis stages 5–6 (expiry reminders, contract eval set); prompt fixes from the real-set baseline (KPP in tax_id, phones in addresses, VAT-free line field).
 
 ## Demo access (done)
 
@@ -79,7 +80,7 @@ Each milestone ends with a user review checkpoint.
   - [x] Extraction: `contract` doc type, `Contract` schema, second call with `contract-v1`
   - [x] `contracts` module: rules, `ContractAnalyzed`, routing through review (`doc_type` on approvals), registry
   - [x] Contract screen + review form (`/contracts`, contract editor in review)
-  - [ ] Invoice ↔ contract validation rules
+  - [x] Invoice ↔ contract validation rules (`no_contract`, `contract_not_in_force`, currency, buyer, cumulative price; details in ARCHITECTURE "Validation rules")
   - [ ] Expiry reminders in Telegram
   - [ ] Contract eval set
 - [x] Mailbox polling (IMAP): mailboxes managed in the UI (stored in DB), mailbox opened read-only, last processed UID tracked in DB, history not imported on first start
@@ -165,6 +166,8 @@ Each milestone ends with a user review checkpoint.
 - README: `README.md` (en) and `docs/README.ru.md` (ru) with screenshots in `docs/screenshots/{en,ru}`. App screens were taken on prod with synthetic invoices (24 documents uploaded there), exports, evals, settings and email were taken locally (prod has no targets, mailboxes or eval runs), Telegram on the prod bot. Retake when the UI changes noticeably.
 
 ## Known issues / environment
+
+- Invoice ↔ contract matching is by supplier only; invoices do not carry a contract reference ("Основание: договор №") yet, so with several contracts in force the most recent one is used. Adding the field needs an extraction prompt change and an eval run.
 
 - Mailbox polling is not guarded against overlapping runs; duplicates are absorbed by hash dedup. Only implicit TLS or plain IMAP, no STARTTLS.
 
