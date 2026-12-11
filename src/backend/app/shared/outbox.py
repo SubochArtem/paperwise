@@ -1,10 +1,10 @@
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
 import structlog
-from sqlalchemy import DateTime, Index, String, Text, func, select
+from sqlalchemy import DateTime, Index, String, Text, delete, func, select
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -87,6 +87,18 @@ async def dispatch_pending(
         dispatched += 1
     await session.commit()
     return dispatched
+
+
+async def purge_processed(session: AsyncSession, older_than: timedelta) -> int:
+    """Deletes dispatched messages and consumer receipts older than the cutoff; returns messages."""
+    cutoff = datetime.now(UTC) - older_than
+    result = await session.execute(
+        delete(OutboxMessage).where(OutboxMessage.processed_at < cutoff).returning(OutboxMessage.id)
+    )
+    purged = len(result.all())
+    await session.execute(delete(ProcessedEvent).where(ProcessedEvent.processed_at < cutoff))
+    await session.commit()
+    return purged
 
 
 async def handle_event(

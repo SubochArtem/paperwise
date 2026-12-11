@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from typing import ClassVar
 from uuid import UUID
 
@@ -8,10 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.shared.events import Consumer, Event, EventRegistry
 from app.shared.outbox import (
     OutboxMessage,
+    ProcessedEvent,
     dispatch_pending,
     give_up_event,
     handle_event,
     publish,
+    purge_processed,
 )
 
 
@@ -188,3 +191,30 @@ async def test_give_up_without_handler_does_nothing(session: AsyncSession) -> No
 
     assert gave_up is False
     assert await handle_event(session, registry, "a.on_invoice", event.event_id) is True
+
+
+async def test_purge_deletes_only_old_processed_messages_and_receipts(
+    session: AsyncSession,
+) -> None:
+    now = datetime.now(UTC)
+    old = await published(session, InvoiceArrived(number="A"))
+    recent = await published(session, InvoiceArrived(number="B"))
+    pending = await published(session, InvoiceArrived(number="C"))
+    old.processed_at = now - timedelta(days=30)
+    recent.processed_at = now - timedelta(days=1)
+    pending.created_at = now - timedelta(days=30)
+    session.add_all(
+        [
+            ProcessedEvent(consumer="a", event_id=old.id, processed_at=now - timedelta(days=30)),
+            ProcessedEvent(consumer="a", event_id=recent.id, processed_at=now - timedelta(days=1)),
+        ]
+    )
+    await session.commit()
+
+    purged = await purge_processed(session, timedelta(days=14))
+
+    assert purged == 1
+    remaining = set(await session.scalars(select(OutboxMessage.id)))
+    assert remaining == {recent.id, pending.id}
+    receipts = set(await session.scalars(select(ProcessedEvent.event_id)))
+    assert receipts == {recent.id}

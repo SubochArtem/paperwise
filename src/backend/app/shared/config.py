@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     llm_price_input_per_mtok: Decimal | None = None
     llm_price_cached_input_per_mtok: Decimal | None = None
     llm_price_output_per_mtok: Decimal | None = None
+    # Dispatched outbox rows and consumer receipts older than this are deleted daily.
+    outbox_retention_days: int = 14
     extraction_max_pages: int = 20
     extraction_render_dpi: int = 220
     extraction_supplier_memory: bool = True

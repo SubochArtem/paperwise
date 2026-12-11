@@ -163,7 +163,7 @@ Each milestone ends with a user review checkpoint.
 - Mailbox passwords are stored unencrypted in the DB (same as export secrets). Polling is not guarded against overlapping runs; duplicates are absorbed by hash dedup. Only implicit TLS or plain IMAP, no STARTTLS.
 
 - arq 0.28 pins redis-py <6 and calls deprecated `close()` (warning filtered in pytest).
-- Processed outbox rows are never purged yet; add a retention job later.
+- Dispatched outbox rows and `processed_events` are purged daily at 03:00 UTC after `OUTBOX_RETENTION_DAYS` (14).
 - Worker logs every cron tick at INFO; tune if noisy.
 - A running worker started before a new consumer was added marks that event processed with no handler: restart the worker after adding consumers (or reset the outbox row's `processed_at`).
 - Counterparty matching loads the whole registry per validation; switch to `pg_trgm` if it grows past a few thousand entries.
