@@ -53,6 +53,12 @@ class Settings(BaseSettings):
     # Comma-separated Fernet keys for secrets stored in the DB (mailbox passwords, webhook
     # secrets): the first encrypts, all decrypt (rotation). Unset outside production: a dev key.
     secrets_encryption_key: SecretStr | None = None
+    # GlitchTip project DSN (Sentry protocol); unset disables error reporting.
+    sentry_dsn: SecretStr | None = None
+    # Release reported with errors; production sets it to the deployed image tag.
+    sentry_release: str | None = None
+    # /api/health/ready fails when the oldest undispatched outbox event is older than this.
+    outbox_max_lag_seconds: int = 300
     # Service account key (JSON) for the Google Sheets export target; unset disables it.
     google_service_account_file: Path | None = None
     # Google sign-in for demo users; both unset disable it. The redirect URI defaults to
@@ -75,6 +81,8 @@ class Settings(BaseSettings):
 
     @field_validator(
         "secrets_encryption_key",
+        "sentry_dsn",
+        "sentry_release",
         "google_service_account_file",
         "google_client_id",
         "google_client_secret",

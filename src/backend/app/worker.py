@@ -47,6 +47,7 @@ from app.shared.config import Settings, get_settings
 from app.shared.db import create_engine, create_session_factory
 from app.shared.events import Consumer, EventRegistry
 from app.shared.logging import configure_logging
+from app.shared.monitoring import init_error_tracking
 from app.shared.outbox import dispatch_pending, give_up_event, handle_event, purge_processed
 from app.supplier_examples import ApprovedSupplierExamples
 
@@ -125,6 +126,7 @@ def retry_delay(job_try: int) -> timedelta:
 async def startup(ctx: dict[str, Any]) -> None:
     settings = get_settings()
     configure_logging(settings)
+    init_error_tracking(settings, "worker")
     stack = AsyncExitStack()
     ctx["resources"] = stack
     llm = await stack.enter_async_context(open_deepseek_provider(settings))

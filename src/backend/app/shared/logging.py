@@ -3,6 +3,7 @@ import logging
 import structlog
 
 from app.shared.config import Settings
+from app.shared.monitoring import report_errors
 
 
 def configure_logging(settings: Settings) -> None:
@@ -17,7 +18,12 @@ def configure_logging(settings: Settings) -> None:
         else structlog.dev.ConsoleRenderer()
     )
     structlog.configure(
-        processors=[*shared_processors, structlog.processors.format_exc_info, renderer],
+        processors=[
+            *shared_processors,
+            report_errors,
+            structlog.processors.format_exc_info,
+            renderer,
+        ],
         wrapper_class=structlog.make_filtering_bound_logger(
             logging.getLevelNamesMapping()[settings.log_level]
         ),

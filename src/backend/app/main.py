@@ -23,6 +23,7 @@ from app.shared import health
 from app.shared.config import Settings, get_settings
 from app.shared.db import create_engine, create_session_factory
 from app.shared.logging import configure_logging
+from app.shared.monitoring import init_error_tracking
 from app.shared.pg_notify import PgListener
 
 
@@ -31,6 +32,7 @@ def create_app(
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings)
+    init_error_tracking(settings, "api")
     engine = create_engine(settings.database_url)
     pg_listener = PgListener(settings.database_url, [STATUS_CHANNEL])
 
