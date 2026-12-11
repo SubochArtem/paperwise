@@ -26,6 +26,38 @@
         }
       }
     },
+    "/api/health/ready": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Ready",
+        "description": "For uptime monitors: fails if the DB is down or the worker stopped dispatching events.",
+        "operationId": "ready",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/login": {
       "post": {
         "tags": [
@@ -4564,6 +4596,36 @@
         ],
         "title": "Me"
       },
+      "OutboxHealth": {
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          },
+          "failing": {
+            "type": "integer",
+            "title": "Failing"
+          },
+          "oldest_pending_age_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Pending Age Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pending",
+          "failing",
+          "oldest_pending_age_seconds"
+        ],
+        "title": "OutboxHealth"
+      },
       "Party": {
         "properties": {
           "name": {
@@ -4613,6 +4675,47 @@
         },
         "type": "object",
         "title": "Party"
+      },
+      "ReadinessResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "failing"
+            ],
+            "title": "Status"
+          },
+          "database": {
+            "type": "boolean",
+            "title": "Database"
+          },
+          "outbox": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutboxHealth"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Problems"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "database",
+          "outbox",
+          "problems"
+        ],
+        "title": "ReadinessResponse"
       },
       "RejectRequest": {
         "properties": {

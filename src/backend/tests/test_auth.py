@@ -10,6 +10,7 @@ from app.shared.config import Settings
 
 PUBLIC = {
     ("GET", "/api/health"),
+    ("GET", "/api/health/ready"),
     ("POST", "/api/auth/login"),
     ("POST", "/api/auth/logout"),
     ("GET", "/api/auth/options"),

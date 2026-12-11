@@ -177,6 +177,8 @@ Each milestone ends with a user review checkpoint.
 
 ## Notes for next session
 
+- Monitoring rollout (prod, once): add `GLITCHTIP_SECRET_KEY`, `GLITCHTIP_DB_PASSWORD` (and optionally `GLITCHTIP_EMAIL_URL`) to `/opt/paperwise/.env`; deploy; open `https://errors.<SITE_ADDRESS>`, sign up (first account is the owner, registration then closes), create org + project `paperwise` (Python), put its DSN into `SENTRY_DSN`, restart api/worker/bot; add an uptime monitor on `/api/health/ready`.
+
 - Production needs `SECRETS_ENCRYPTION_KEY` in `/opt/paperwise/.env` on the VM before the encryption change is deployed (settings refuse to start without it; the `migrate` service encrypts existing secrets with it).
 
 - Eval history (synthetic, 100 samples, `deepseek-flash`): baseline `invoice-v1` fields 97.1%, exact 40%, 42 unsafe auto-approvals → after `sort=False`, `modern` template fix (supplier bank account moved into the supplier header: the old layout printed it in the buyer row) and `invoice-v2`: text exact 98%, overall exact 74%, 20 unsafe auto-approvals, STP 71% (ceiling 73%; one scan failed on a misread amount `4.064.54`, LLM noise).

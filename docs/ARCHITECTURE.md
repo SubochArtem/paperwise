@@ -18,13 +18,19 @@ Key business metric: **straight-through processing (STP) rate** — share of doc
 | Documents | PyMuPDF; Tesseract as optional OCR fallback |
 | Matching | RapidFuzz |
 | Channels | aiogram (Telegram), imap-tools (email), Sheets REST via httpx2 + google-auth, openpyxl (XLSX) |
-| Observability | structlog; Langfuse or own `llm_calls` logging |
+| Observability | structlog; GlitchTip (self-hosted, Sentry protocol) via sentry-sdk; own `llm_calls` logging |
 | Frontend | React, TypeScript, Vite, Tailwind, shadcn/ui, TanStack Query/Router/Table, React Hook Form + Zod, react-pdf, Recharts, orval |
 | Evals | Jinja2, WeasyPrint, Faker, Augraphy, Typer CLI |
 | Quality | pytest, pytest-asyncio, testcontainers, polyfactory, ruff, mypy, import-linter, pre-commit |
 | Infra | Docker Compose, Caddy, GitHub Actions, Azure VM |
 
 Deliberately not used: LangChain/LlamaIndex (one structured call does not need a framework), Celery, SQLModel, message brokers.
+
+## Monitoring
+
+- Errors: `shared/monitoring.py` initializes sentry-sdk in api, worker and bot when `SENTRY_DSN` is set (release = image tag, tag `component`). structlog does not go through `logging`, so the `report_errors` processor turns `error`/`exception` log calls into GlitchTip events (log fields as context, secret-named fields filtered). Not sent: request bodies, cookies, user info, LLM inputs/outputs, SQL parameters; stack-frame locals and headers use a secret-term denylist. No tracing.
+- `GET /api/health` is liveness (container healthcheck). `GET /api/health/ready` (public) reports DB reachability and outbox backlog (`pending`, `failing` = pending with failed dispatch attempts, oldest pending age) and returns 503 when the DB fails or the oldest pending event is older than `OUTBOX_MAX_LAG_SECONDS` (300): the worker dispatches every second, so lag means the worker is down. GlitchTip's uptime monitor polls it.
+- GlitchTip runs in the prod compose (`glitchtip`, all-in-one role, no Valkey, own `glitchtip-postgres` so it survives an app DB failure) at `https://errors.<SITE_ADDRESS>`. It shares the VM, so a VM outage is not detected; an external pinger would cover that.
 
 ## Repository layout
 

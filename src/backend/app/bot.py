@@ -21,6 +21,7 @@ from app.modules.notifications.messages import Texts, render, texts
 from app.shared.config import Settings, get_settings
 from app.shared.db import create_engine, create_session_factory
 from app.shared.logging import configure_logging
+from app.shared.monitoring import init_error_tracking
 
 logger = structlog.get_logger(__name__)
 
@@ -102,6 +103,7 @@ def _texts_for(message: Message) -> Texts:
 async def main() -> None:
     settings = get_settings()
     configure_logging(settings)
+    init_error_tracking(settings, "bot")
     if settings.telegram_bot_token is None:
         raise SystemExit("TELEGRAM_BOT_TOKEN is not set")
     async with AsyncExitStack() as stack:

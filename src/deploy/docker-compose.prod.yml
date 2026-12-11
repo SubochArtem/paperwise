@@ -13,6 +13,8 @@ x-backend: &backend
     S3_ACCESS_KEY: paperwise
     S3_SECRET_KEY: ${S3_SECRET_KEY}
     APP_BASE_URL: https://${SITE_ADDRESS}
+    SENTRY_RELEASE: ${IMAGE_TAG:-latest}
+    SENTRY_AGENT_HINTS: "0"
   restart: unless-stopped
   depends_on:
     postgres: {condition: service_healthy}
@@ -95,8 +97,49 @@ services:
       - api
     restart: unless-stopped
 
+  # Error tracking and uptime checks. Own Postgres, so it keeps working when the app's DB fails.
+  glitchtip-postgres:
+    image: postgres:18-alpine
+    # GlitchTip's partitioned tables need more locks than the default.
+    command: -c max_locks_per_transaction=512
+    environment:
+      POSTGRES_DB: glitchtip
+      POSTGRES_USER: glitchtip
+      POSTGRES_PASSWORD: ${GLITCHTIP_DB_PASSWORD}
+    volumes:
+      - glitchtip-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U glitchtip -d glitchtip"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  glitchtip:
+    image: glitchtip/glitchtip:6
+    environment:
+      SERVER_ROLE: all_in_one
+      DATABASE_URL: postgres://glitchtip:${GLITCHTIP_DB_PASSWORD}@glitchtip-postgres:5432/glitchtip
+      # Empty: Postgres serves as task queue and cache (low-RAM setup, no Valkey).
+      VALKEY_URL: ""
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY}
+      GLITCHTIP_DOMAIN: https://errors.${SITE_ADDRESS}
+      DEFAULT_FROM_EMAIL: ${GLITCHTIP_FROM_EMAIL:-glitchtip@${SITE_ADDRESS}}
+      EMAIL_URL: ${GLITCHTIP_EMAIL_URL:-consolemail://}
+      # The first sign-up becomes the owner; later accounts only through invitations.
+      ENABLE_USER_REGISTRATION: "False"
+      GLITCHTIP_ENABLE_LOGS: "False"
+    volumes:
+      - glitchtip-uploads:/code/uploads
+    depends_on:
+      glitchtip-postgres: {condition: service_healthy}
+    mem_limit: 768m
+    restart: unless-stopped
+
 volumes:
   postgres-data:
   redis-data:
   s3-data:
   caddy-data:
+  glitchtip-postgres-data:
+  glitchtip-uploads:

@@ -14,3 +14,8 @@
 		file_server
 	}
 }
+
+errors.{$SITE_ADDRESS:localhost} {
+	encode zstd gzip
+	reverse_proxy glitchtip:8000
+}

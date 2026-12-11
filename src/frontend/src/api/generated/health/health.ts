@@ -20,7 +20,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
-  HealthResponse
+  HealthResponse,
+  ReadinessResponse
 } from '../model';
 
 import { apiFetch } from '../../client';
@@ -146,6 +147,138 @@ export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = u
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getHealthQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type readyResponse200 = {
+  data: ReadinessResponse
+  status: 200
+}
+
+export type readyResponse503 = {
+  data: ReadinessResponse
+  status: 503
+}
+
+export type readyResponseSuccess = (readyResponse200) & {
+  headers: Headers;
+};
+export type readyResponseError = (readyResponse503) & {
+  headers: Headers;
+};
+
+export type readyResponse = (readyResponseSuccess | readyResponseError)
+
+export const getReadyUrl = () => {
+
+
+
+
+  return `/api/health/ready`
+}
+
+/**
+ * For uptime monitors: fails if the DB is down or the worker stopped dispatching events.
+ * @summary Ready
+ */
+export const ready = async ( options?: Parameters<typeof apiFetch>[1]): Promise<readyResponse> => {
+
+  return apiFetch<readyResponse>(getReadyUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getReadyQueryKey = () => {
+    return [
+    `/api/health/ready`
+    ] as const;
+    }
+
+
+export const getReadyQueryOptions = <TData = Awaited<ReturnType<typeof ready>>, TError = ReadinessResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ready>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReadyQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof ready>>> = ({ signal }) => ready({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof ready>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ReadyQueryResult = NonNullable<Awaited<ReturnType<typeof ready>>>
+export type ReadyQueryError = ReadinessResponse
+
+
+/**
+ * For uptime monitors: fails if the DB is down or the worker stopped dispatching events.
+ * @summary Ready
+ */
+export function useReady<TData = Awaited<ReturnType<typeof ready>>, TError = ReadinessResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof ready>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof ready>>,
+          TError,
+          Awaited<ReturnType<typeof ready>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * For uptime monitors: fails if the DB is down or the worker stopped dispatching events.
+ * @summary Ready
+ */
+export function useReady<TData = Awaited<ReturnType<typeof ready>>, TError = ReadinessResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ready>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof ready>>,
+          TError,
+          Awaited<ReturnType<typeof ready>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * For uptime monitors: fails if the DB is down or the worker stopped dispatching events.
+ * @summary Ready
+ */
+export function useReady<TData = Awaited<ReturnType<typeof ready>>, TError = ReadinessResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ready>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * For uptime monitors: fails if the DB is down or the worker stopped dispatching events.
+ * @summary Ready
+ */
+export function useReady<TData = Awaited<ReturnType<typeof ready>>, TError = ReadinessResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof ready>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getReadyQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

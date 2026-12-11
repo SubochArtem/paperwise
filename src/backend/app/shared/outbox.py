@@ -1,4 +1,5 @@
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -99,6 +100,27 @@ async def purge_processed(session: AsyncSession, older_than: timedelta) -> int:
     await session.execute(delete(ProcessedEvent).where(ProcessedEvent.processed_at < cutoff))
     await session.commit()
     return purged
+
+
+@dataclass(frozen=True)
+class OutboxStats:
+    pending: int
+    failing: int
+    oldest_pending_age_seconds: float | None
+
+
+async def outbox_stats(session: AsyncSession) -> OutboxStats:
+    row = (
+        await session.execute(
+            select(
+                func.count(),
+                func.count().filter(OutboxMessage.attempts > 0),
+                func.extract("epoch", func.now() - func.min(OutboxMessage.created_at)),
+            ).where(OutboxMessage.processed_at.is_(None))
+        )
+    ).one()
+    pending, failing, age = row
+    return OutboxStats(pending, failing, float(age) if age is not None else None)
 
 
 async def handle_event(

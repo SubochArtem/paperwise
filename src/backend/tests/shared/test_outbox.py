@@ -13,6 +13,7 @@ from app.shared.outbox import (
     dispatch_pending,
     give_up_event,
     handle_event,
+    outbox_stats,
     publish,
     purge_processed,
 )
@@ -218,3 +219,22 @@ async def test_purge_deletes_only_old_processed_messages_and_receipts(
     assert remaining == {recent.id, pending.id}
     receipts = set(await session.scalars(select(ProcessedEvent.event_id)))
     assert receipts == {recent.id}
+
+
+async def test_outbox_stats_count_pending_and_failing(session: AsyncSession) -> None:
+    empty = await outbox_stats(session)
+    assert (empty.pending, empty.failing, empty.oldest_pending_age_seconds) == (0, 0, None)
+
+    old = await published(session, InvoiceArrived(number="A"))
+    old.created_at = datetime.now(UTC) - timedelta(minutes=10)
+    old.attempts = 2
+    done = await published(session, InvoiceArrived(number="B"))
+    done.processed_at = datetime.now(UTC)
+    await published(session, InvoiceArrived(number="C"))
+    await session.commit()
+
+    stats = await outbox_stats(session)
+
+    assert (stats.pending, stats.failing) == (2, 1)
+    assert stats.oldest_pending_age_seconds is not None
+    assert 590 < stats.oldest_pending_age_seconds < 900
