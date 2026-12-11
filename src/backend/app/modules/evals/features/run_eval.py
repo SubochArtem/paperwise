@@ -106,6 +106,9 @@ async def _evaluate(
     data = await asyncio.to_thread(sample.path.read_bytes)
     attempt = await _extract(llm, data, sample, settings, options, history=history)
     truth_issues, expected_decision = _check(sample.doc_type, sample.document, today)
+    if unraised := [rule for rule in sample.expected_issues if rule not in truth_issues]:
+        # The dataset and the rules disagree: the generator or the rules changed.
+        logger.warning("eval_truth_mismatch", sample_id=sample.id, unraised=unraised)
     issues: list[str] = []
     decision: str | None = None
     document = attempt.contract if attempt.doc_type is DocType.CONTRACT else attempt.invoice

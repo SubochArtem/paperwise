@@ -198,7 +198,7 @@ class Contract:
     signed_date: date
     supplier: ContractParty
     customer: ContractParty
-    currency: str
+    currency: str | None  # printed only with a price
     total_amount: Decimal | None
     vat_style: str  # framework | exempt | included | on_top
     amount_includes_vat: bool | None
@@ -292,7 +292,7 @@ def make_contract(
         signed_date=signed,
         supplier=supplier,
         customer=customer,
-        currency=profile.currencies[0],
+        currency=profile.currencies[0] if total is not None else None,
         total_amount=total,
         vat_style=vat_style,
         amount_includes_vat=includes_vat,
@@ -364,10 +364,9 @@ def _penalties(rng: random.Random, has: set[ContractDefect]) -> list[Penalty]:
     if rng.random() >= 0.8 and not (one_sided or high):
         return []
     cap = rng.choice((None, Decimal(5), Decimal(10)))
-    rates = (Decimal("0.01"), Decimal("0.05"), Decimal("0.1"))
-    penalties = [
-        Penalty(payer, rng.choice(rates), "day", cap) for payer in ("supplier", "customer")
-    ]
+    # Different rates for the two sides would be a risk of its own.
+    rate = rng.choice((Decimal("0.01"), Decimal("0.05"), Decimal("0.1")))
+    penalties = [Penalty(payer, rate, "day", cap) for payer in ("supplier", "customer")]
     if rng.random() < 0.3:
         penalties.append(Penalty("supplier", Decimal(rng.choice((5, 10))), "once", None))
     if rng.random() < 0.5:
@@ -453,7 +452,8 @@ def _price_section(
 ) -> list[str]:
     kind = contract.kind
     total, rate = contract.total_amount, contract.vat_rate
-    money = format_money(total, contract.currency, profile) if total is not None else ""
+    currency = contract.currency or ""
+    money = format_money(total, currency, profile) if total is not None else ""
     match contract.vat_style:
         case "framework":
             price = [
@@ -471,7 +471,7 @@ def _price_section(
             vat = (total * rate / (100 + rate)).quantize(CENT, ROUND_HALF_UP)
             price = [
                 f"Цена Договора составляет {money}, в том числе НДС {_percent(rate)} % — "
-                f"{format_money(vat, contract.currency, profile)}"
+                f"{format_money(vat, currency, profile)}"
             ]
         case _:
             assert rate is not None
@@ -534,10 +534,12 @@ def _term_section(contract: Contract, rng: random.Random, roles: dict[str, str])
     date_style = rng.randrange(2)
     start, end = contract.start_date, contract.end_date
     if end is None:
-        term = [
-            "Договор вступает в силу с момента его подписания и действует до полного "
-            "исполнения Сторонами своих обязательств."
-        ]
+        since = (
+            f"действует с {contract_date(start, date_style)}"
+            if start
+            else "вступает в силу с момента его подписания и действует"
+        )
+        term = [f"Договор {since} до полного исполнения Сторонами своих обязательств."]
     elif start is None:
         term = [
             f"Договор вступает в силу с момента его подписания и действует до "
