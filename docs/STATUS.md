@@ -4,7 +4,7 @@
 
 - Milestone: **M7 — Evals & analytics**
 - Branch: `main` (public demo merged and deployed: Google sign-in, quotas, per-owner isolation, daily cap)
-- Branch `feat/validation-contract-checks`: invoice ↔ contract rules, waiting for the user's review (checkpoint: validation now imports `contracts.public`).
+- Invoice ↔ contract rules merged (validation imports `contracts.public`, approved by the user).
 - Next step: contract analysis stages 5–6 (expiry reminders, contract eval set); prompt fixes from the real-set baseline (KPP in tax_id, phones in addresses, VAT-free line field).
 
 ## Demo access (done)
