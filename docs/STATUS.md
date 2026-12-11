@@ -160,7 +160,7 @@ Each milestone ends with a user review checkpoint.
 
 ## Known issues / environment
 
-- Mailbox passwords are stored unencrypted in the DB (same as export secrets). Polling is not guarded against overlapping runs; duplicates are absorbed by hash dedup. Only implicit TLS or plain IMAP, no STARTTLS.
+- Mailbox polling is not guarded against overlapping runs; duplicates are absorbed by hash dedup. Only implicit TLS or plain IMAP, no STARTTLS.
 
 - arq 0.28 pins redis-py <6 and calls deprecated `close()` (warning filtered in pytest).
 - Dispatched outbox rows and `processed_events` are purged daily at 03:00 UTC after `OUTBOX_RETENTION_DAYS` (14).
@@ -170,13 +170,14 @@ Each milestone ends with a user review checkpoint.
 - Duplicate / anomaly checks still key on the extracted supplier (`supplier_key`), not on the matched counterparty.
 - Duplicate check is not race-safe: two copies validated at the same moment do not see each other. Acceptable for MVP.
 - IMAP mailbox hosts are not SSRF-guarded like webhooks (admin-only setting).
-- Export target secrets are stored unencrypted in the DB.
 - `review.approved_documents.approved_at` has no index; add one if downloads by range get slow.
 - A failed Telegram send retries the whole event, so a broadcast may reach some chats twice.
 - Links in Telegram use `paperwise.localhost`, a different origin from `localhost`: log in there once.
 - The LLM call runs inside the consumer's DB transaction (holds a connection for its duration, ~2 s). Fine for MVP; revisit if concurrency grows.
 
 ## Notes for next session
+
+- Production needs `SECRETS_ENCRYPTION_KEY` in `/opt/paperwise/.env` on the VM before the encryption change is deployed (settings refuse to start without it; the `migrate` service encrypts existing secrets with it).
 
 - Eval history (synthetic, 100 samples, `deepseek-flash`): baseline `invoice-v1` fields 97.1%, exact 40%, 42 unsafe auto-approvals → after `sort=False`, `modern` template fix (supplier bank account moved into the supplier header: the old layout printed it in the buyer row) and `invoice-v2`: text exact 98%, overall exact 74%, 20 unsafe auto-approvals, STP 71% (ceiling 73%; one scan failed on a misread amount `4.064.54`, LLM noise).
   - Scans/photos: remaining errors are OCR-like misreads of random Faker text (addresses, rare words, tax-ID digits), not systematic. Render dpi 150 → 220: exact 74% → 77%, unsafe auto 20 → 17; 300 dpi gives the same as 220 (plateau), so the default is 220. One scan still fails on a misread amount (`2.362.13`). A prompt hint for noisy images was not tried (unlikely to fix per-character misreads).

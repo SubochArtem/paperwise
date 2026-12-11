@@ -3,12 +3,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal, cast
 
+from cryptography.fernet import Fernet
 from fastapi import Depends, Request
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Local development only, like the other committed dev defaults; production must override it.
 DEV_AUTH_SECRET_KEY = "paperwise-local-auth-secret-do-not-use-in-production"
+DEV_SECRETS_ENCRYPTION_KEY = "cGFwZXJ3aXNlLWxvY2FsLW9ubHktZW5jcnlwdC1rZXk="
 MIN_AUTH_SECRET_LENGTH = 32
 GOOGLE_CALLBACK_PATH = "/api/auth/google/callback"
 
@@ -48,6 +50,9 @@ class Settings(BaseSettings):
     # HS256 key for session tokens; unset outside production falls back to DEV_AUTH_SECRET_KEY.
     auth_secret_key: SecretStr | None = None
     auth_token_ttl_minutes: int = 12 * 60
+    # Comma-separated Fernet keys for secrets stored in the DB (mailbox passwords, webhook
+    # secrets): the first encrypts, all decrypt (rotation). Unset outside production: a dev key.
+    secrets_encryption_key: SecretStr | None = None
     # Service account key (JSON) for the Google Sheets export target; unset disables it.
     google_service_account_file: Path | None = None
     # Google sign-in for demo users; both unset disable it. The redirect URI defaults to
@@ -69,6 +74,7 @@ class Settings(BaseSettings):
     app_base_url: str = "http://paperwise.localhost:5173"
 
     @field_validator(
+        "secrets_encryption_key",
         "google_service_account_file",
         "google_client_id",
         "google_client_secret",
@@ -92,6 +98,28 @@ class Settings(BaseSettings):
         if self.app_env == "production" and len(key) < MIN_AUTH_SECRET_LENGTH:
             raise ValueError(f"AUTH_SECRET_KEY must be at least {MIN_AUTH_SECRET_LENGTH} chars")
         return self
+
+    @model_validator(mode="after")
+    def _check_secrets_encryption_key(self) -> Settings:
+        if self.secrets_encryption_key is None:
+            if self.app_env == "production":
+                raise ValueError("SECRETS_ENCRYPTION_KEY is required in production")
+            return self
+        try:
+            for key in self.secrets_encryption_keys:
+                Fernet(key)
+        except ValueError as error:
+            raise ValueError(
+                "SECRETS_ENCRYPTION_KEY must be Fernet keys, comma-separated"
+            ) from error
+        return self
+
+    @property
+    def secrets_encryption_keys(self) -> list[str]:
+        if self.secrets_encryption_key is None:
+            return [DEV_SECRETS_ENCRYPTION_KEY]
+        raw = self.secrets_encryption_key.get_secret_value()
+        return [key.strip() for key in raw.split(",") if key.strip()] or [""]
 
     @property
     def telegram_enabled(self) -> bool:

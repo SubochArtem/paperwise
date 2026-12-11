@@ -2,6 +2,7 @@ import re
 from uuid import uuid7
 
 import pytest
+from cryptography.fernet import Fernet
 from httpx import ASGITransport, AsyncClient
 
 from app.main import create_app
@@ -38,7 +39,16 @@ async def test_every_api_route_except_public_ones_requires_a_session() -> None:
 
 def test_production_requires_auth_secret() -> None:
     with pytest.raises(ValueError, match="AUTH_SECRET_KEY"):
-        Settings(app_env="production")
+        Settings(app_env="production", secrets_encryption_key=Fernet.generate_key().decode())
     with pytest.raises(ValueError, match="AUTH_SECRET_KEY"):
-        Settings(app_env="production", auth_secret_key="short")
-    assert Settings(app_env="production", auth_secret_key="k" * 32).auth_secret == "k" * 32
+        Settings(
+            app_env="production",
+            auth_secret_key="short",
+            secrets_encryption_key=Fernet.generate_key().decode(),
+        )
+    settings = Settings(
+        app_env="production",
+        auth_secret_key="k" * 32,
+        secrets_encryption_key=Fernet.generate_key().decode(),
+    )
+    assert settings.auth_secret == "k" * 32
