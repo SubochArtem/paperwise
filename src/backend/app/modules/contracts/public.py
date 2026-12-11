@@ -1,14 +1,43 @@
+from dataclasses import dataclass
+from datetime import date
 from uuid import UUID
 
 from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.contracts.domain import ContractTerms
+from app.modules.contracts.domain import (
+    ContractRule,
+    ContractTerms,
+    Decision,
+    Issue,
+    analyze,
+    decide,
+)
 from app.modules.contracts.models import RegisteredContract
 from app.modules.counterparties import public as counterparties
 from app.modules.documents import public as documents
+from app.modules.extraction.public import Contract
 
-__all__ = ["ContractTerms", "has_contracts", "supplier_contracts"]
+__all__ = [
+    "ContractCheck",
+    "ContractRule",
+    "ContractTerms",
+    "check_contract",
+    "has_contracts",
+    "supplier_contracts",
+]
+
+
+@dataclass(frozen=True)
+class ContractCheck:
+    issues: list[Issue]
+    decision: Decision
+
+
+def check_contract(contract: Contract, *, today: date) -> ContractCheck:
+    """The analysis the pipeline runs on an extracted contract; reads and stores nothing."""
+    issues = analyze(contract, today=today)
+    return ContractCheck(issues=issues, decision=decide(issues))
 
 
 async def has_contracts(session: AsyncSession, owner_id: UUID | None) -> bool:

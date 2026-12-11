@@ -235,3 +235,95 @@ def test_document_types_render_and_keep_default_stream(tmp_path: Path) -> None:
         text = _pdf_text(tmp_path / truth["file"])
         for value in (invoice["number"], invoice["supplier"]["name"]):
             assert value in text, (truth["id"], value)
+
+
+def _contract_options(**overrides: object) -> Options:
+    values: dict[str, object] = {
+        "count": 30,
+        "seed": 9,
+        "reference_date": REFERENCE,
+        "variants": {Variant.TEXT: 1},
+        "other_rate": 0,
+        "profiles": {"ru": 3, "by": 1},
+        "document_types": {"contract": 1},
+    }
+    return Options(**(values | overrides))  # type: ignore[arg-type]
+
+
+def _tax_id_valid(tax_id: str) -> bool:
+    return _unp_valid(tax_id) if len(tax_id) == 9 else _inn_valid(tax_id)
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_clean_contracts_have_no_risks(seed: int) -> None:
+    options = _contract_options(seed=seed, defect_rate=0)
+    for index in range(options.count):
+        truth = make_sample(index, options).truth
+        contract = truth["contract"]
+        assert truth["doc_type"] == "contract"
+        assert truth["expected_issues"] == []
+        assert date.fromisoformat(contract["end_date"]) >= REFERENCE
+        assert not contract["auto_renewal"]
+        assert contract["payment_due_days"] <= 30
+        assert Decimal(contract["prepayment_percent"] or 0) < 50
+        assert contract["unilateral_termination"] in {"none", "both"}
+        assert contract["risk_flags"] == []
+        penalties = contract["penalties"]
+        assert not penalties or {p["payer"] for p in penalties} == {"supplier", "customer"}
+        assert all(
+            Decimal(p["rate_percent"]) <= Decimal("0.1") for p in penalties if p["period"] == "day"
+        )
+        for side in ("supplier", "customer"):
+            assert _tax_id_valid(contract[side]["tax_id"])
+            assert contract[side]["bank_account"]
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_contract_defects_break_what_they_claim(seed: int) -> None:
+    options = _contract_options(seed=seed, defect_rate=1)
+    for index in range(options.count):
+        truth = make_sample(index, options).truth
+        contract, defects = truth["contract"], set(truth["defects"])
+        assert defects
+        assert len(truth["expected_issues"]) == len(defects)
+        day_rates = [
+            Decimal(p["rate_percent"]) for p in contract["penalties"] if p["period"] == "day"
+        ]
+        flags = {f["category"] for f in contract["risk_flags"]}
+        checks = {
+            "auto_renewal": contract["auto_renewal"] is True,
+            "no_end_date": contract["end_date"] is None,
+            "long_payment_term": (contract["payment_due_days"] or 0) > 30,
+            "high_prepayment": Decimal(contract["prepayment_percent"] or 0) >= 50,
+            "high_penalty": any(rate > Decimal("0.1") for rate in day_rates),
+            "one_sided_penalty": len({p["payer"] for p in contract["penalties"]}) == 1,
+            "one_sided_termination": contract["unilateral_termination"] in {"supplier", "customer"},
+            "price_change": "price_change" in flags,
+            "unlimited_liability": "unlimited_liability" in flags,
+            "invalid_tax_id": not all(
+                _tax_id_valid(contract[side]["tax_id"]) for side in ("supplier", "customer")
+            ),
+            "expired": date.fromisoformat(contract["end_date"] or "9999-12-31") < REFERENCE
+            and not contract["auto_renewal"],
+            "missing_bank_account": contract["supplier"]["bank_account"] is None,
+        }
+        for defect, holds in checks.items():
+            assert holds == (defect in defects), (truth["id"], defect)
+
+
+def test_contract_samples_print_the_ground_truth(tmp_path: Path) -> None:
+    options = _contract_options(count=8, defect_rate=0.5)
+    truths = generate(options, tmp_path)
+    assert all(t["template"] == "contract" and t["invoice"] is None for t in truths)
+    for truth in truths:
+        profile = PROFILES[truth["profile"]]
+        contract = truth["contract"]
+        text = _pdf_text(tmp_path / truth["file"])
+        expected = [contract["number"], *(f["quote"] for f in contract["risk_flags"])]
+        for side in ("supplier", "customer"):
+            party = contract[side]
+            expected += [party["name"], party["tax_id"], party["bank_account"] or ""]
+        if contract["total_amount"]:
+            expected.append(format_number(Decimal(contract["total_amount"]), profile))
+        for value in expected:
+            assert value.replace("\xa0", " ") in text, (truth["id"], value)

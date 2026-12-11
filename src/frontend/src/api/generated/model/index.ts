@@ -106,6 +106,7 @@ export * from './runSummary';
 export * from './runSummaryByVariant';
 export * from './runSummaryFieldErrors';
 export * from './runSummaryMissedIssues';
+export * from './runSummaryUnexpectedIssues';
 export * from './severity';
 export * from './statusChange';
 export * from './telegramLinkCodeResponse';

@@ -719,7 +719,11 @@ export const ru: Translation = {
       latencyP95: 'p95 {{value}}',
     },
     fieldErrors: { title: 'Неверные поля', empty: 'Неверных полей нет.' },
-    missed: { title: 'Пропущенные правила валидации', empty: 'Пропущенных правил нет.' },
+    missed: { title: 'Пропущенные правила', empty: 'Пропущенных правил нет.' },
+    unexpected: {
+      title: 'Лишние находки (есть на извлечённых данных, нет на эталоне)',
+      empty: 'Лишних находок нет.',
+    },
     variants: { title: 'По виду входа', variant: 'Вид' },
     results: {
       title: 'Образцы',
@@ -737,6 +741,7 @@ export const ru: Translation = {
       expectedValue: 'Ожидалось',
       actualValue: 'Извлечено',
       missed: 'Пропущенные правила',
+      unexpected: 'Лишние находки',
     },
     regressions: {
       worse: 'Больше неверных полей',

@@ -103,6 +103,9 @@ def print_summary(run: EvalRun, summary: RunSummary) -> None:
     if summary.missed_issues:
         missed = summary.missed_issues.items()
         rows.append(("Missed issues", ", ".join(f"{rule} {n}" for rule, n in missed)))
+    if summary.unexpected_issues:
+        unexpected = summary.unexpected_issues.items()
+        rows.append(("Unexpected issues", ", ".join(f"{rule} {n}" for rule, n in unexpected)))
     width = max(len(name) for name, _ in rows)
     print()
     for name, value in rows:

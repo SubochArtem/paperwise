@@ -4009,6 +4009,13 @@
             "type": "array",
             "title": "Missed Issues"
           },
+          "unexpected_issues": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unexpected Issues"
+          },
           "decision": {
             "anyOf": [
               {
@@ -4117,6 +4124,7 @@
           "expected_issues",
           "issues",
           "missed_issues",
+          "unexpected_issues",
           "decision",
           "expected_decision",
           "model",
@@ -6466,6 +6474,14 @@
             },
             "type": "object",
             "title": "Missed Issues"
+          },
+          "unexpected_issues": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Unexpected Issues",
+            "default": {}
           },
           "field_errors": {
             "additionalProperties": {

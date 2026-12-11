@@ -5,7 +5,8 @@
 - Milestone: **M7 — Evals & analytics**
 - Branch: `main` (public demo merged and deployed: Google sign-in, quotas, per-owner isolation, daily cap)
 - Invoice ↔ contract rules merged (validation imports `contracts.public`, approved by the user).
-- Next step: contract eval set (last stage of contract analysis); prompt fixes from the real-set baseline (KPP in tax_id, phones in addresses, VAT-free line field).
+- Contract eval set done (branch `feat/evals-contracts`, waits for user review: last stage of contract analysis).
+- Next step: prompt fixes from the real-set baseline (KPP in tax_id, phones in addresses, VAT-free line field).
 
 ## Demo access (done)
 
@@ -76,13 +77,13 @@ Each milestone ends with a user review checkpoint.
 - [x] CD to Azure VM on merge to `main` (live at https://vashsait.duckdns.org, first deploy done): Dockerfiles, `src/deploy/docker-compose.prod.yml`, Caddyfile and `.github/workflows/deploy.yml` written; VM bootstrapped, secrets copied from the local `.env`, admin `admin@paperwise.local` created. The local bot and the server bot share one Telegram token: run only one at a time
 - [x] Supplier memory (few-shot from approved documents)
 - [x] More document types (act, UPD, waybill)
-- [ ] Contract analysis (user's choices: basic field set, rules + LLM risk flags, new `contracts` module, contract screen, review of risky contracts, invoice ↔ contract checks, expiry reminders)
+- [x] Contract analysis (user's choices: basic field set, rules + LLM risk flags, new `contracts` module, contract screen, review of risky contracts, invoice ↔ contract checks, expiry reminders)
   - [x] Extraction: `contract` doc type, `Contract` schema, second call with `contract-v1`
   - [x] `contracts` module: rules, `ContractAnalyzed`, routing through review (`doc_type` on approvals), registry
   - [x] Contract screen + review form (`/contracts`, contract editor in review)
   - [x] Invoice ↔ contract validation rules (`no_contract`, `contract_not_in_force`, currency, buyer, cumulative price; details in ARCHITECTURE "Validation rules")
   - [x] Expiry reminders in Telegram (daily job at 06:00 UTC, 30/7/1 days, organization's non-renewing contracts; details in ARCHITECTURE "Contracts")
-  - [ ] Contract eval set
+  - [x] Contract eval set (generator, runner, `contract-v2` prompt)
 - [x] Mailbox polling (IMAP): mailboxes managed in the UI (stored in DB), mailbox opened read-only, last processed UID tracked in DB, history not imported on first start
 
 ## Decisions
@@ -190,6 +191,7 @@ Each milestone ends with a user review checkpoint.
 
 - `SECRETS_ENCRYPTION_KEY` lives only in `/opt/paperwise/.env` on the VM (generated there): losing it makes stored mailbox passwords and webhook secrets unreadable.
 
+- Contract eval set (2026-12-11): dataset `contracts` = `python -m generator --name contracts --count 40 --seed 21 --reference-date 2026-12-08 --other-rate 0 --defect-rate 0.7 --variants text,scan --document-types contract=1 --profiles ru=3,by=1` (30 with defects, 10 clean). `contract-v1`: fields 97.5%, exact 52.5%, STP 17.5% (ceiling 25%), 4 unsafe auto, issues 57/57, false alarms 27 (advance 10–30 % and "court at the defendant's location" flagged as risks, start date computed from "с момента подписания", RUB guessed without a price). `contract-v2` (two runs): fields 99.2–99.6%, exact 85–92.5%, STP 25% (= ceiling), 0 unsafe, 57/57, false alarms 6–7, all `one_sided_penalty` on defensible cases (asymmetric rates of `high_penalty` samples, supplier-only quality fine). Caveat: the "standard clauses" list in the prompt was written from this set; real contracts are not in the set yet. Cost ~$0.0006/contract.
 - Real set (`src/evals/data/real`, 29 filled samples from Russian accounting sites: 8 invoices, 8 UPD, 5 TORG-12, 4 acts, 1 with real line errors; images are clean renders, not photos). Baseline `documents-v2` (2026-12-11): fields 87.2%, exact 20.7%, STP 20.7% (ceiling 34.5%), 5 unsafe auto, issues found 19/21. Annotation spot-checks held; the errors are the model's: KPP kept in `tax_id` (`1234567890/121001001`), phones kept in addresses, VAT-free line amounts put in `gross_amount` (prompt does not say net or gross), shifted UPD columns (code column read as quantity), parties swapped on a return TORG-12. Conventions: VAT-inclusive line amounts → `gross_amount`; sample INNs often fail the checksum, so `invalid_tax_id` is expected there.
 - Eval history (synthetic, 100 samples, `deepseek-flash`): baseline `invoice-v1` fields 97.1%, exact 40%, 42 unsafe auto-approvals → after `sort=False`, `modern` template fix (supplier bank account moved into the supplier header: the old layout printed it in the buyer row) and `invoice-v2`: text exact 98%, overall exact 74%, 20 unsafe auto-approvals, STP 71% (ceiling 73%; one scan failed on a misread amount `4.064.54`, LLM noise).
   - Scans/photos: remaining errors are OCR-like misreads of random Faker text (addresses, rare words, tax-ID digits), not systematic. Render dpi 150 → 220: exact 74% → 77%, unsafe auto 20 → 17; 300 dpi gives the same as 220 (plateau), so the default is 220. One scan still fails on a misread amount (`2.362.13`). A prompt hint for noisy images was not tried (unlikely to fix per-character misreads).

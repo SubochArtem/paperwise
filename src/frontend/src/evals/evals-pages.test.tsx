@@ -18,6 +18,7 @@ const summary: RunSummary = {
   detected_issues: 1,
   issue_recall: 0.5,
   missed_issues: { invalid_tax_id: 1 },
+  unexpected_issues: { 'risk_flag:jurisdiction': 2 },
   field_errors: { 'totals.gross': 1 },
   total_cost: '0.002',
   cost_per_document: '0.001',
@@ -41,6 +42,7 @@ function makeResult(overrides: Partial<EvalResultOut> = {}): EvalResultOut {
     expected_issues: [],
     issues: [],
     missed_issues: [],
+    unexpected_issues: [],
     decision: 'auto',
     expected_decision: 'auto',
     model: 'deepseek-flash',
@@ -119,6 +121,7 @@ describe('Evals', () => {
     renderApp(`/evals/${run.id}`)
 
     expect(await screen.findByText('ceiling 75%')).toBeInTheDocument()
+    expect(screen.getByText('risk_flag:jurisdiction')).toBeInTheDocument()
     expect(screen.queryByText('sample-001')).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'sample-002' }))

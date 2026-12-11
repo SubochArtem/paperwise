@@ -47,6 +47,9 @@ class EvalResult(Base):
     expected_issues: Mapped[list[str]] = mapped_column(ARRAY(String(50)))
     issues: Mapped[list[str]] = mapped_column(ARRAY(String(50)))
     missed_issues: Mapped[list[str]] = mapped_column(ARRAY(String(50)))
+    unexpected_issues: Mapped[list[str]] = mapped_column(
+        ARRAY(String(50)), server_default="{}", default=list
+    )
     decision: Mapped[str | None] = mapped_column(String(20))
     expected_decision: Mapped[str] = mapped_column(String(20))
     data: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

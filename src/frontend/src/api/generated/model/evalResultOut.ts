@@ -21,6 +21,7 @@ export interface EvalResultOut {
   expected_issues: string[];
   issues: string[];
   missed_issues: string[];
+  unexpected_issues: string[];
   decision: string | null;
   expected_decision: string;
   model: string | null;

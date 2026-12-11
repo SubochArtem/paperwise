@@ -701,7 +701,11 @@ export const en = {
       latencyP95: 'p95 {{value}}',
     },
     fieldErrors: { title: 'Wrong fields', empty: 'No wrong fields.' },
-    missed: { title: 'Missed validation rules', empty: 'No missed rules.' },
+    missed: { title: 'Missed rules', empty: 'No missed rules.' },
+    unexpected: {
+      title: 'Unexpected issues (raised on extracted data, not on the ground truth)',
+      empty: 'No unexpected issues.',
+    },
     variants: { title: 'By input variant', variant: 'Variant' },
     results: {
       title: 'Samples',
@@ -719,6 +723,7 @@ export const en = {
       expectedValue: 'Expected',
       actualValue: 'Extracted',
       missed: 'Missed rules',
+      unexpected: 'Unexpected',
     },
     regressions: {
       worse: 'More wrong fields',
