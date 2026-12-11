@@ -17,6 +17,12 @@ class DocumentApproved(Event):
     document_id: UUID
     extraction_id: UUID
     approved_by: str
+    # Events stored before contracts existed carry no doc_type; they were all invoice-shaped.
+    doc_type: str = "invoice"
+
+    @property
+    def is_contract(self) -> bool:
+        return self.doc_type == "contract"
 
 
 class DocumentRejected(Event):

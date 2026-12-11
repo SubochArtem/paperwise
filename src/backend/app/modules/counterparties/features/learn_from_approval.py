@@ -22,6 +22,9 @@ logger = structlog.get_logger(__name__)
 
 async def learn_from_approval(session: AsyncSession, event: DocumentApproved) -> None:
     """An approved invoice registers its supplier or teaches a new spelling of a known one."""
+    # A contract's supplier may be the organization itself, which is not a counterparty.
+    if event.is_contract:
+        return
     approved = await review.get_approved_document(session, event.document_id)
     if approved is None:
         raise LookupError(f"Approved document {event.document_id} not found")

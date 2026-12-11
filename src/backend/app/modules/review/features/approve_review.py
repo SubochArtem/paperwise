@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import func
 
 from app.modules.extraction import public as extraction
-from app.modules.extraction.public import Invoice
+from app.modules.extraction.public import Contract, DocType, Invoice
 from app.modules.review.dependencies import ReviewerDep
 from app.modules.review.domain import Correction, ReviewStatus, clean_strings, diff_fields
 from app.modules.review.events import DocumentApproved
@@ -23,7 +23,9 @@ COUNTERPARTY_FIELD = "counterparty_id"
 
 
 class ApproveRequest(BaseModel):
-    invoice: Invoice
+    # Exactly one, matching the document: `contract` for contracts, `invoice` otherwise.
+    invoice: Invoice | None = None
+    contract: Contract | None = None
     # Omitted: keep the entry matched during validation; null: no registry entry.
     counterparty_id: UUID | None = None
 
@@ -33,6 +35,9 @@ class ApproveRequest(BaseModel):
     responses={
         status.HTTP_404_NOT_FOUND: {"description": "Review not found"},
         status.HTTP_409_CONFLICT: {"description": "Review is already completed"},
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "description": "Body does not match the document type"
+        },
     },
 )
 async def approve_review(
@@ -45,8 +50,23 @@ async def approve_review(
         raise HTTPException(status.HTTP_409_CONFLICT, "Review is already completed")
 
     result = await extraction.get_extraction(session, task.extraction_id)
-    extracted = result.invoice if result and result.invoice else Invoice()
-    approved = Invoice.model_validate(clean_strings(body.invoice.model_dump(mode="json")))
+    doc_type = result.doc_type if result and result.doc_type else DocType.OTHER
+    extracted: Invoice | Contract
+    approved: Invoice | Contract
+    if doc_type is DocType.CONTRACT:
+        if body.contract is None or body.invoice is not None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "A contract is approved with `contract`"
+            )
+        extracted = result.contract if result and result.contract else Contract()
+        approved = Contract.model_validate(clean_strings(body.contract.model_dump(mode="json")))
+    else:
+        if body.invoice is None or body.contract is not None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT, "This document is approved with `invoice`"
+            )
+        extracted = result.invoice if result and result.invoice else Invoice()
+        approved = Invoice.model_validate(clean_strings(body.invoice.model_dump(mode="json")))
     corrections = diff_fields(extracted.model_dump(), approved.model_dump())
     counterparty_id = (
         body.counterparty_id
@@ -81,6 +101,7 @@ async def approve_review(
         ApprovedDocument(
             document_id=task.document_id,
             extraction_id=task.extraction_id,
+            doc_type=doc_type.value,
             data=approved.model_dump(mode="json"),
             counterparty_id=counterparty_id,
             approved_by=str(reviewer.id),
@@ -92,6 +113,7 @@ async def approve_review(
             document_id=task.document_id,
             extraction_id=task.extraction_id,
             approved_by=str(reviewer.id),
+            doc_type=doc_type.value,
         ),
     )
     await session.flush()

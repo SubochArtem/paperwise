@@ -353,3 +353,10 @@ async def test_issues_of_another_owner_are_not_found(
 
     assert (await client.get(f"/api/documents/{other}/issues")).status_code == 404
     assert (await client.get(f"/api/documents/{own}/issues")).status_code == 200
+
+
+async def test_contracts_are_left_to_the_contracts_module(session: AsyncSession) -> None:
+    document_id = await run(session, {"number": "17/2026"}, doc_type="contract")
+
+    assert await completed(session) == []
+    assert await issue_rules(session, document_id) == []

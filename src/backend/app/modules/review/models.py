@@ -35,7 +35,9 @@ class ReviewTask(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid7)
     document_id: Mapped[UUID] = mapped_column(index=True)
     extraction_id: Mapped[UUID]
-    validation_run_id: Mapped[UUID]
+    # One of the two is set: invoice-shaped documents are validated, contracts analysed.
+    validation_run_id: Mapped[UUID | None]
+    contract_analysis_id: Mapped[UUID | None]
     # Registry entry matched during validation; the reviewer may confirm or replace it.
     counterparty_id: Mapped[UUID | None]
     status: Mapped[str] = mapped_column(String(20))
@@ -64,6 +66,8 @@ class ApprovedDocument(Base):
 
     document_id: Mapped[UUID] = mapped_column(primary_key=True)
     extraction_id: Mapped[UUID]
+    # "contract" rows hold a Contract in `data`, all others an Invoice.
+    doc_type: Mapped[str] = mapped_column(String(50), server_default="invoice")
     data: Mapped[dict[str, Any]] = mapped_column(JSONB)
     counterparty_id: Mapped[UUID | None]
     # SYSTEM_APPROVER for auto-approvals, otherwise the user id.

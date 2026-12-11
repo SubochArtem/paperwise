@@ -4,11 +4,24 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.counterparties.domain import CounterpartyMatch, MatchMethod, match_counterparty
+from app.modules.counterparties.domain import (
+    CounterpartyMatch,
+    MatchMethod,
+    match_counterparty,
+    name_key,
+    tax_id_key,
+)
 from app.modules.counterparties.models import Counterparty
 from app.modules.counterparties.queries import candidates
 
-__all__ = ["CounterpartyMatch", "MatchMethod", "get_names", "match"]
+__all__ = [
+    "CounterpartyMatch",
+    "MatchMethod",
+    "get_names",
+    "match",
+    "name_key",
+    "tax_id_key",
+]
 
 
 async def match(

@@ -149,3 +149,11 @@ async def test_demo_approvals_teach_only_the_owner_registry(session: AsyncSessio
         (None, "Ромашка", []),
         (owner_id, "Romashka", []),
     ]
+
+
+async def test_contract_parties_are_not_learned(session: AsyncSession) -> None:
+    event = await approved(session, {"name": "ООО Ромашка", "tax_id": "7707083893"})
+
+    await learn_from_approval(session, event.model_copy(update={"doc_type": "contract"}))
+
+    assert await registry(session) == []
