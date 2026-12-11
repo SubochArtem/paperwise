@@ -12,6 +12,8 @@ MAX_PAYMENT_DAYS = 30
 MAX_DAILY_PENALTY_PERCENT = Decimal("0.1")
 HIGH_PREPAYMENT_PERCENT = Decimal(50)
 EXPIRING_WITHIN = timedelta(days=30)
+# Days before the end date at which a reminder is sent; the smallest one reached wins.
+REMINDER_DAYS = (30, 7, 1)
 
 
 class Severity(StrEnum):
@@ -40,6 +42,24 @@ def contract_state(end_date: date | None, auto_renewal: bool | None, today: date
     if end_date - today <= EXPIRING_WITHIN:
         return ContractState.EXPIRING
     return ContractState.ACTIVE
+
+
+def reminder_due(
+    end_date: date | None, auto_renewal: bool | None, today: date, sent: Iterable[int]
+) -> int | None:
+    """The reminder (days before the end) to send today, if any.
+
+    Only the closest threshold is sent, so a contract registered or checked late does not get
+    every earlier reminder at once. Renewing contracts keep running and get none.
+    """
+    if end_date is None or auto_renewal or end_date < today:
+        return None
+    days_left = (end_date - today).days
+    reached = [days for days in REMINDER_DAYS if days_left <= days]
+    if not reached:
+        return None
+    due = min(reached)
+    return None if due in set(sent) else due
 
 
 class ContractRule(StrEnum):

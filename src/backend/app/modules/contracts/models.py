@@ -61,3 +61,14 @@ class RegisteredContract(Base):
     end_date: Mapped[date | None] = mapped_column(Date, index=True)
     auto_renewal: Mapped[bool | None]
     approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ContractReminder(Base):
+    """A reminder sent for a contract; one per threshold (days before the end date)."""
+
+    __tablename__ = "reminders"
+    __table_args__ = {"schema": "contracts"}  # noqa: RUF012
+
+    document_id: Mapped[UUID] = mapped_column(primary_key=True)
+    days_before: Mapped[int] = mapped_column(primary_key=True)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
