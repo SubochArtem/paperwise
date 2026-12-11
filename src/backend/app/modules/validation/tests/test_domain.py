@@ -15,11 +15,11 @@ from app.modules.validation.domain import (
     Severity,
     decide,
     invoice_key,
-    is_valid_tax_id,
     number_key,
     supplier_key,
     validate,
 )
+from app.shared.tax_id import is_valid_tax_id
 
 TODAY = date(2026, 12, 8)
 KNOWN = CounterpartyMatch(uuid7(), "Romashka", "7707083893", MatchMethod.TAX_ID, 1.0)

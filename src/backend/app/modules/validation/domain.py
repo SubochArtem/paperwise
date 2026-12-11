@@ -9,6 +9,7 @@ from uuid import UUID
 
 from app.modules.counterparties.public import CounterpartyMatch, MatchMethod
 from app.modules.extraction.public import FINANCIAL_TYPES, DocType, Invoice, InvoiceLine, Party
+from app.shared.tax_id import is_valid_tax_id
 
 CENT = Decimal("0.01")
 # Unit prices are often printed rounded to cents while the line total is computed exactly.
@@ -283,29 +284,6 @@ def check_tax_ids(invoice: Invoice) -> list[Issue]:
     return issues
 
 
-def is_valid_tax_id(tax_id: str) -> bool | None:
-    """Checks the checksum of a Russian INN (10/12 digits) or Belarusian UNP (9 digits).
-
-    Returns None for formats it does not know (VAT IDs with a country prefix, etc.).
-    """
-    digits = re.sub(r"[\s.-]", "", tax_id)
-    if not digits.isdigit():
-        return None
-    match len(digits):
-        case 10:
-            return _inn_check(digits, (2, 4, 10, 3, 5, 9, 4, 6, 8)) == int(digits[9])
-        case 12:
-            return _inn_check(digits, (7, 2, 4, 10, 3, 5, 9, 4, 6, 8)) == int(
-                digits[10]
-            ) and _inn_check(digits, (3, 7, 2, 4, 10, 3, 5, 9, 4, 6, 8)) == int(digits[11])
-        case 9:
-            # A remainder of 10 is never issued as a UNP.
-            check = _weighted_sum(digits, (29, 23, 19, 17, 13, 7, 5, 3)) % 11
-            return check == int(digits[8])
-        case _:
-            return None
-
-
 def check_counterparty(supplier: Party, match: CounterpartyMatch | None) -> list[Issue]:
     if match is None:
         if _is_blank(supplier.name) and _is_blank(supplier.tax_id):
@@ -516,11 +494,3 @@ def _sum_all(values: Iterable[Decimal | None]) -> Decimal | None:
     if not items or any(v is None for v in items):
         return None
     return sum((v for v in items if v is not None), Decimal(0))
-
-
-def _weighted_sum(digits: str, weights: Sequence[int]) -> int:
-    return sum(int(d) * w for d, w in zip(digits, weights, strict=False))
-
-
-def _inn_check(digits: str, weights: Sequence[int]) -> int:
-    return _weighted_sum(digits, weights) % 11 % 10
