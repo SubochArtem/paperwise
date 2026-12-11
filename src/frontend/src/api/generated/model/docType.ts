@@ -13,5 +13,6 @@ export const DocType = {
   act: 'act',
   upd: 'upd',
   waybill: 'waybill',
+  contract: 'contract',
   other: 'other',
 } as const;

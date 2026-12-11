@@ -82,7 +82,8 @@ class ExtractDocument:
         extraction.latency_ms = attempt.latency_ms
         extraction.cost = attempt.cost
         extraction.doc_type = attempt.doc_type
-        extraction.data = attempt.invoice.model_dump(mode="json") if attempt.invoice else None
+        document = attempt.contract or attempt.invoice
+        extraction.data = document.model_dump(mode="json") if document else None
         extraction.error = attempt.error
 
 

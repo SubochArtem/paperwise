@@ -14,13 +14,28 @@ from app.modules.extraction.extractor import ExtractionAttempt, FindExamples, ex
 from app.modules.extraction.models import Extraction
 from app.modules.extraction.ports import LLMProvider
 from app.modules.extraction.prompt import PROMPT_VERSION
-from app.modules.extraction.schemas import FINANCIAL_TYPES, DocType, Invoice, InvoiceLine, Party
+from app.modules.extraction.schemas import (
+    FINANCIAL_TYPES,
+    Contract,
+    ContractKind,
+    ContractParty,
+    DocType,
+    Invoice,
+    InvoiceLine,
+    Party,
+    Penalty,
+    RiskCategory,
+    RiskFlag,
+)
 
 __all__ = [
     "FINANCIAL_TYPES",
     "PROMPT_VERSION",
     "SUPPLIER_MEMORY_EXAMPLE_COUNT",
     "SUPPLIER_MEMORY_MIN_APPROVED",
+    "Contract",
+    "ContractKind",
+    "ContractParty",
     "DocType",
     "ExtractionAttempt",
     "ExtractionResult",
@@ -30,6 +45,9 @@ __all__ = [
     "InvoiceLine",
     "LLMProvider",
     "Party",
+    "Penalty",
+    "RiskCategory",
+    "RiskFlag",
     "extract_file",
     "get_extraction",
     "get_extractions",
@@ -43,6 +61,7 @@ class ExtractionResult:
     document_id: UUID
     doc_type: DocType | None
     invoice: Invoice | None
+    contract: Contract | None = None
 
 
 @dataclass(frozen=True)
@@ -82,9 +101,13 @@ async def get_extractions(
 
 
 def _result(extraction: Extraction) -> ExtractionResult:
+    doc_type = DocType(extraction.doc_type) if extraction.doc_type else None
+    data = extraction.data
+    is_contract = doc_type is DocType.CONTRACT
     return ExtractionResult(
         id=extraction.id,
         document_id=extraction.document_id,
-        doc_type=DocType(extraction.doc_type) if extraction.doc_type else None,
-        invoice=Invoice.model_validate(extraction.data) if extraction.data is not None else None,
+        doc_type=doc_type,
+        invoice=Invoice.model_validate(data) if data is not None and not is_contract else None,
+        contract=Contract.model_validate(data) if data is not None and is_contract else None,
     )
