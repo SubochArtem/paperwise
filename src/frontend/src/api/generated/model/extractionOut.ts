@@ -4,7 +4,7 @@
  * Paperwise
  * OpenAPI spec version: 0.1.0
  */
-import type { Contract } from './contract';
+import type { ContractOutput } from './contractOutput';
 import type { DocType } from './docType';
 import type { InvoiceOutput } from './invoiceOutput';
 
@@ -14,7 +14,7 @@ export interface ExtractionOut {
   attempt: number;
   doc_type: DocType | null;
   invoice: InvoiceOutput | null;
-  contract: Contract | null;
+  contract: ContractOutput | null;
   input_mode: string | null;
   model: string | null;
   prompt_version: string;

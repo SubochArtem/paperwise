@@ -41,7 +41,7 @@ def contract_state(end_date: date | None, auto_renewal: bool | None, today: date
     return ContractState.ACTIVE
 
 
-class Rule(StrEnum):
+class ContractRule(StrEnum):
     MISSING_FIELD = "missing_field"
     INVALID_TAX_ID = "invalid_tax_id"
     MISSING_BANK_ACCOUNT = "missing_bank_account"
@@ -59,7 +59,7 @@ class Rule(StrEnum):
 
 @dataclass(frozen=True)
 class Issue:
-    rule: Rule
+    rule: ContractRule
     severity: Severity
     message: str
     field_path: str | None = None
@@ -67,12 +67,12 @@ class Issue:
 
 
 # An LLM flag of these categories repeats what a rule already reported.
-_RULE_CATEGORIES: Mapping[Rule, RiskCategory] = {
-    Rule.AUTO_RENEWAL: RiskCategory.AUTO_RENEWAL,
-    Rule.LONG_PAYMENT_TERM: RiskCategory.LONG_PAYMENT_TERM,
-    Rule.HIGH_PREPAYMENT: RiskCategory.PREPAYMENT,
-    Rule.ONE_SIDED_PENALTY: RiskCategory.ONE_SIDED_PENALTY,
-    Rule.ONE_SIDED_TERMINATION: RiskCategory.ONE_SIDED_TERMINATION,
+_RULE_CATEGORIES: Mapping[ContractRule, RiskCategory] = {
+    ContractRule.AUTO_RENEWAL: RiskCategory.AUTO_RENEWAL,
+    ContractRule.LONG_PAYMENT_TERM: RiskCategory.LONG_PAYMENT_TERM,
+    ContractRule.HIGH_PREPAYMENT: RiskCategory.PREPAYMENT,
+    ContractRule.ONE_SIDED_PENALTY: RiskCategory.ONE_SIDED_PENALTY,
+    ContractRule.ONE_SIDED_TERMINATION: RiskCategory.ONE_SIDED_TERMINATION,
 }
 
 _SIDES = ("supplier", "customer")
@@ -106,7 +106,7 @@ def check_required_fields(contract: Contract) -> list[Issue]:
         "customer.tax_id": (contract.customer.tax_id, Severity.ERROR),
     }
     return [
-        Issue(Rule.MISSING_FIELD, severity, f"{path} is missing", path, {"field": path})
+        Issue(ContractRule.MISSING_FIELD, severity, f"{path} is missing", path, {"field": path})
         for path, (value, severity) in required.items()
         if _is_blank(value)
     ]
@@ -118,7 +118,7 @@ def check_parties(contract: Contract) -> list[Issue]:
         if party.tax_id and is_valid_tax_id(party.tax_id) is False:
             issues.append(
                 Issue(
-                    Rule.INVALID_TAX_ID,
+                    ContractRule.INVALID_TAX_ID,
                     Severity.ERROR,
                     f"The {side} tax ID {party.tax_id} has an invalid checksum",
                     f"{side}.tax_id",
@@ -129,7 +129,7 @@ def check_parties(contract: Contract) -> list[Issue]:
     if not _is_blank(contract.supplier.name) and _is_blank(contract.supplier.bank_account):
         issues.append(
             Issue(
-                Rule.MISSING_BANK_ACCOUNT,
+                ContractRule.MISSING_BANK_ACCOUNT,
                 Severity.WARNING,
                 "The supplier's bank account is missing",
                 "supplier.bank_account",
@@ -143,7 +143,7 @@ def check_term(contract: Contract, today: date) -> list[Issue]:
     if start and end and end < start:
         return [
             Issue(
-                Rule.END_BEFORE_START,
+                ContractRule.END_BEFORE_START,
                 Severity.ERROR,
                 f"The contract ends ({end}) before it starts ({start})",
                 "end_date",
@@ -153,12 +153,17 @@ def check_term(contract: Contract, today: date) -> list[Issue]:
     issues = []
     if end is None:
         issues.append(
-            Issue(Rule.NO_END_DATE, Severity.WARNING, "The contract has no end date", "end_date")
+            Issue(
+                ContractRule.NO_END_DATE,
+                Severity.WARNING,
+                "The contract has no end date",
+                "end_date",
+            )
         )
     elif end < today and not contract.auto_renewal:
         issues.append(
             Issue(
-                Rule.EXPIRED,
+                ContractRule.EXPIRED,
                 Severity.ERROR,
                 f"The contract expired on {end}",
                 "end_date",
@@ -168,7 +173,7 @@ def check_term(contract: Contract, today: date) -> list[Issue]:
     if contract.auto_renewal:
         issues.append(
             Issue(
-                Rule.AUTO_RENEWAL,
+                ContractRule.AUTO_RENEWAL,
                 Severity.WARNING,
                 "The contract is renewed automatically unless a party objects",
                 "auto_renewal",
@@ -183,7 +188,7 @@ def check_payment(contract: Contract) -> list[Issue]:
     if days is not None and days > MAX_PAYMENT_DAYS:
         issues.append(
             Issue(
-                Rule.LONG_PAYMENT_TERM,
+                ContractRule.LONG_PAYMENT_TERM,
                 Severity.WARNING,
                 f"Payment is due {days} days after delivery (more than {MAX_PAYMENT_DAYS})",
                 "payment_due_days",
@@ -194,7 +199,7 @@ def check_payment(contract: Contract) -> list[Issue]:
     if prepayment is not None and prepayment >= HIGH_PREPAYMENT_PERCENT:
         issues.append(
             Issue(
-                Rule.HIGH_PREPAYMENT,
+                ContractRule.HIGH_PREPAYMENT,
                 Severity.WARNING,
                 f"{_percent(prepayment)} % of the price is paid in advance",
                 "prepayment_percent",
@@ -211,7 +216,7 @@ def check_penalties(contract: Contract) -> list[Issue]:
         if penalty.period == "day" and rate is not None and rate > MAX_DAILY_PENALTY_PERCENT:
             issues.append(
                 Issue(
-                    Rule.HIGH_PENALTY,
+                    ContractRule.HIGH_PENALTY,
                     Severity.WARNING,
                     f"Penalty of {_percent(rate)} % per day is above "
                     f"{_percent(MAX_DAILY_PENALTY_PERCENT)} %",
@@ -228,7 +233,7 @@ def check_penalties(contract: Contract) -> list[Issue]:
         [payer] = payers
         issues.append(
             Issue(
-                Rule.ONE_SIDED_PENALTY,
+                ContractRule.ONE_SIDED_PENALTY,
                 Severity.WARNING,
                 f"Only the {payer} is liable for penalties",
                 "penalties",
@@ -246,7 +251,7 @@ def check_termination(contract: Contract) -> list[Issue]:
     other = _other_side(side)
     return [
         Issue(
-            Rule.ONE_SIDED_TERMINATION,
+            ContractRule.ONE_SIDED_TERMINATION,
             Severity.WARNING,
             f"Only the {side} may terminate the contract unilaterally",
             "unilateral_termination",
@@ -255,11 +260,11 @@ def check_termination(contract: Contract) -> list[Issue]:
     ]
 
 
-def risk_flag_issues(flags: Iterable[RiskFlag], fired: set[Rule]) -> list[Issue]:
+def risk_flag_issues(flags: Iterable[RiskFlag], fired: set[ContractRule]) -> list[Issue]:
     covered = {_RULE_CATEGORIES[rule] for rule in fired if rule in _RULE_CATEGORIES}
     return [
         Issue(
-            Rule.RISK_FLAG,
+            ContractRule.RISK_FLAG,
             Severity.WARNING,
             flag.note or f"Clause flagged as {flag.category.value}",
             f"risk_flags[{index}]",

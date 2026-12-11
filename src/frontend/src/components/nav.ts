@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react'
 import {
   Building2,
   ClipboardCheck,
+  FileSignature,
   FileText,
   FlaskConical,
   Inbox,
@@ -18,6 +19,7 @@ export interface NavItem {
     | '/'
     | '/documents'
     | '/review'
+    | '/contracts'
     | '/counterparties'
     | '/exports'
     | '/dashboard'
@@ -33,6 +35,7 @@ export const navItems: readonly NavItem[] = [
   { to: '/', page: 'inbox', icon: Inbox },
   { to: '/documents', page: 'documents', icon: FileText },
   { to: '/review', page: 'review', icon: ClipboardCheck },
+  { to: '/contracts', page: 'contracts', icon: FileSignature },
   { to: '/counterparties', page: 'counterparties', icon: Building2 },
   { to: '/exports', page: 'exports', icon: Send, staffOnly: true },
   { to: '/dashboard', page: 'dashboard', icon: LayoutDashboard },

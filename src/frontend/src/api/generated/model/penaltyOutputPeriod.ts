@@ -5,10 +5,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type PenaltyPeriod = typeof PenaltyPeriod[keyof typeof PenaltyPeriod] | null;
+export type PenaltyOutputPeriod = typeof PenaltyOutputPeriod[keyof typeof PenaltyOutputPeriod] | null;
 
 
-export const PenaltyPeriod = {
+export const PenaltyOutputPeriod = {
   day: 'day',
   once: 'once',
 } as const;

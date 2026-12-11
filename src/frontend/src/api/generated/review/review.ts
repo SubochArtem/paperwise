@@ -498,7 +498,7 @@ export type approveReviewResponse409 = {
 }
 
 export type approveReviewResponse422 = {
-  data: HTTPValidationError
+  data: void
   status: 422
 }
 
@@ -540,7 +540,7 @@ export const approveReview = async (reviewId: string,
 
 export const getApproveReviewMutationKey = () => ['approveReview'] as const;
 
-export const getApproveReviewMutationOptions = <TError = void | HTTPValidationError,
+export const getApproveReviewMutationOptions = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveReview>>, TError,ApproveReviewMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof approveReview>>, TError,ApproveReviewMutationVariables, TContext> => {
 
@@ -569,11 +569,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ApproveReviewMutationResult = NonNullable<Awaited<ReturnType<typeof approveReview>>>
     export type ApproveReviewMutationBody = ApproveRequest
-    export type ApproveReviewMutationError = void | HTTPValidationError
+    export type ApproveReviewMutationError = void
     export type ApproveReviewMutationVariables = {reviewId: string;data: ApproveRequest}
 
     /** @summary Approve Review */
-export const useApproveReview = <TError = void | HTTPValidationError,
+export const useApproveReview = <TError = void,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveReview>>, TError,ApproveReviewMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof approveReview>>,

@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 
-from app.modules.contracts.domain import Decision, Rule, Severity, contract_state
+from app.modules.contracts.domain import ContractRule, Decision, Severity, contract_state
 from app.modules.contracts.models import ContractAnalysis, ContractIssue
 from app.modules.contracts.schemas import ContractAnalysisOut, ContractDetail, ContractIssueOut
 from app.modules.documents import public as documents
@@ -54,7 +54,7 @@ async def get_contract(
             created_at=analysis.created_at,
             issues=[
                 ContractIssueOut(
-                    rule=Rule(issue.rule_code),
+                    rule=ContractRule(issue.rule_code),
                     severity=Severity(issue.severity),
                     field_path=issue.field_path,
                     message=issue.message,

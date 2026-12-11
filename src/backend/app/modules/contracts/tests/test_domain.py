@@ -5,9 +5,9 @@ from typing import Any
 import pytest
 
 from app.modules.contracts.domain import (
+    ContractRule,
     ContractState,
     Decision,
-    Rule,
     Severity,
     analyze,
     contract_state,
@@ -39,7 +39,7 @@ def contract(**changes: Any) -> Contract:
     return Contract.model_validate({**CLEAN, **changes})
 
 
-def rules(c: Contract) -> list[Rule]:
+def rules(c: Contract) -> list[ContractRule]:
     return [issue.rule for issue in analyze(c, today=TODAY)]
 
 
@@ -63,14 +63,14 @@ def test_missing_parties_and_tax_ids_are_errors() -> None:
         today=TODAY,
     )
 
-    by_path = {i.field_path: i.severity for i in issues if i.rule == Rule.MISSING_FIELD}
+    by_path = {i.field_path: i.severity for i in issues if i.rule == ContractRule.MISSING_FIELD}
     assert by_path == {
         "number": Severity.WARNING,
         "customer.name": Severity.ERROR,
         "supplier.tax_id": Severity.ERROR,
         "customer.tax_id": Severity.ERROR,
     }
-    assert Rule.MISSING_BANK_ACCOUNT in rules(contract(supplier={"name": "ООО «Вектор»"}))
+    assert ContractRule.MISSING_BANK_ACCOUNT in rules(contract(supplier={"name": "ООО «Вектор»"}))
 
 
 def test_invalid_tax_id_checksum() -> None:
@@ -78,19 +78,19 @@ def test_invalid_tax_id_checksum() -> None:
         contract(customer={"name": "ООО «Ромашка»", "tax_id": "7743013902"}), today=TODAY
     )
 
-    assert (issue.rule, issue.field_path) == (Rule.INVALID_TAX_ID, "customer.tax_id")
+    assert (issue.rule, issue.field_path) == (ContractRule.INVALID_TAX_ID, "customer.tax_id")
 
 
 @pytest.mark.parametrize(
     ("changes", "expected"),
     [
-        ({"end_date": "2026-12-10"}, [Rule.EXPIRED]),
-        ({"end_date": "2026-12-10", "auto_renewal": True}, [Rule.AUTO_RENEWAL]),
-        ({"end_date": None}, [Rule.NO_END_DATE]),
-        ({"start_date": "2027-01-01", "end_date": "2026-12-31"}, [Rule.END_BEFORE_START]),
+        ({"end_date": "2026-12-10"}, [ContractRule.EXPIRED]),
+        ({"end_date": "2026-12-10", "auto_renewal": True}, [ContractRule.AUTO_RENEWAL]),
+        ({"end_date": None}, [ContractRule.NO_END_DATE]),
+        ({"start_date": "2027-01-01", "end_date": "2026-12-31"}, [ContractRule.END_BEFORE_START]),
     ],
 )
-def test_term(changes: dict[str, Any], expected: list[Rule]) -> None:
+def test_term(changes: dict[str, Any], expected: list[ContractRule]) -> None:
     assert rules(contract(**changes)) == expected
 
 
@@ -98,11 +98,11 @@ def test_payment_terms() -> None:
     assert rules(contract(payment_due_days=30, prepayment_percent="30")) == []
     [late, prepaid] = analyze(contract(payment_due_days=45, prepayment_percent="100"), today=TODAY)
     assert (late.rule, late.params["days"], late.params["against"]) == (
-        Rule.LONG_PAYMENT_TERM,
+        ContractRule.LONG_PAYMENT_TERM,
         "45",
         "supplier",
     )
-    assert (prepaid.rule, prepaid.params["percent"]) == (Rule.HIGH_PREPAYMENT, "100")
+    assert (prepaid.rule, prepaid.params["percent"]) == (ContractRule.HIGH_PREPAYMENT, "100")
 
 
 def test_penalties() -> None:
@@ -111,11 +111,14 @@ def test_penalties() -> None:
         today=TODAY,
     )
 
-    assert (high.rule, high.field_path) == (Rule.HIGH_PENALTY, "penalties[0].rate_percent")
+    assert (high.rule, high.field_path) == (ContractRule.HIGH_PENALTY, "penalties[0].rate_percent")
     assert (high.params["rate"], high.params["against"]) == ("0.5", "customer")
-    assert (one_sided.rule, one_sided.params["against"]) == (Rule.ONE_SIDED_PENALTY, "customer")
+    assert (one_sided.rule, one_sided.params["against"]) == (
+        ContractRule.ONE_SIDED_PENALTY,
+        "customer",
+    )
     # A one-time fine is not a daily rate.
-    assert Rule.HIGH_PENALTY not in rules(
+    assert ContractRule.HIGH_PENALTY not in rules(
         contract(
             penalties=[
                 {"payer": "customer", "rate_percent": "5", "period": "once"},
@@ -128,7 +131,7 @@ def test_penalties() -> None:
 def test_one_sided_termination_works_against_the_other_side() -> None:
     [issue] = analyze(contract(unilateral_termination="customer"), today=TODAY)
 
-    assert issue.rule == Rule.ONE_SIDED_TERMINATION
+    assert issue.rule == ContractRule.ONE_SIDED_TERMINATION
     assert (issue.params["side"], issue.params["against"]) == ("customer", "supplier")
     assert rules(contract(unilateral_termination="none")) == []
 
@@ -150,7 +153,7 @@ def test_llm_flags_become_warnings_unless_a_rule_said_the_same() -> None:
         today=TODAY,
     )
 
-    assert [i.rule for i in issues] == [Rule.AUTO_RENEWAL, Rule.RISK_FLAG]
+    assert [i.rule for i in issues] == [ContractRule.AUTO_RENEWAL, ContractRule.RISK_FLAG]
     flag = issues[1]
     assert flag.field_path == "risk_flags[1]"
     assert flag.message == "Ответственность не ограничена"

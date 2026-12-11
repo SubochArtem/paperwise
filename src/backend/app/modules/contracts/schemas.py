@@ -4,12 +4,12 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from app.modules.contracts.domain import ContractState, Decision, Rule, Severity
+from app.modules.contracts.domain import ContractRule, ContractState, Decision, Severity
 from app.modules.extraction.public import Contract
 
 
 class ContractIssueOut(BaseModel):
-    rule: Rule
+    rule: ContractRule
     severity: Severity
     field_path: str | None
     message: str

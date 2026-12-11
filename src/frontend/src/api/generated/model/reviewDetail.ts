@@ -4,6 +4,7 @@
  * Paperwise
  * OpenAPI spec version: 0.1.0
  */
+import type { ContractOutput } from './contractOutput';
 import type { CorrectionOut } from './correctionOut';
 import type { DocType } from './docType';
 import type { DocumentStatus } from './documentStatus';
@@ -23,13 +24,16 @@ export interface ReviewDetail {
   currency: string | null;
   gross_total: string | null;
   extraction_id: string;
-  validation_run_id: string;
+  validation_run_id: string | null;
+  contract_analysis_id: string | null;
   counterparty_id: string | null;
   mime_type: string | null;
   document_status: DocumentStatus | null;
   doc_type: DocType | null;
   extracted: InvoiceOutput | null;
   approved: InvoiceOutput | null;
+  extracted_contract: ContractOutput | null;
+  approved_contract: ContractOutput | null;
   corrections: CorrectionOut[];
   rejection_reason: string | null;
 }

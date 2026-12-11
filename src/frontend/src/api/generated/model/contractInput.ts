@@ -4,13 +4,13 @@
  * Paperwise
  * OpenAPI spec version: 0.1.0
  */
+import type { ContractInputUnilateralTermination } from './contractInputUnilateralTermination';
 import type { ContractKind } from './contractKind';
 import type { ContractParty } from './contractParty';
-import type { ContractUnilateralTermination } from './contractUnilateralTermination';
-import type { Penalty } from './penalty';
+import type { PenaltyInput } from './penaltyInput';
 import type { RiskFlag } from './riskFlag';
 
-export interface Contract {
+export interface ContractInput {
   number?: string | null;
   signed_date?: string | null;
   kind?: ContractKind | null;
@@ -18,18 +18,18 @@ export interface Contract {
   supplier?: ContractParty;
   customer?: ContractParty;
   currency?: string | null;
-  total_amount?: string | null;
+  total_amount?: number | string | null;
   amount_includes_vat?: boolean | null;
-  vat_rate?: string | null;
+  vat_rate?: number | string | null;
   start_date?: string | null;
   end_date?: string | null;
   auto_renewal?: boolean | null;
-  prepayment_percent?: string | null;
+  prepayment_percent?: number | string | null;
   payment_due_days?: number | null;
   payment_terms?: string | null;
-  penalties?: Penalty[];
+  penalties?: PenaltyInput[];
   jurisdiction?: string | null;
   termination_notice_days?: number | null;
-  unilateral_termination?: ContractUnilateralTermination;
+  unilateral_termination?: ContractInputUnilateralTermination;
   risk_flags?: RiskFlag[];
 }
