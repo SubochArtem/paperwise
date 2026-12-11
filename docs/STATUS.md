@@ -177,9 +177,9 @@ Each milestone ends with a user review checkpoint.
 
 ## Notes for next session
 
-- Monitoring rollout (prod, once): add `GLITCHTIP_SECRET_KEY`, `GLITCHTIP_DB_PASSWORD` (and optionally `GLITCHTIP_EMAIL_URL`) to `/opt/paperwise/.env`; deploy; open `https://errors.<SITE_ADDRESS>`, sign up (first account is the owner, registration then closes), create org + project `paperwise` (Python), put its DSN into `SENTRY_DSN`, restart api/worker/bot; add an uptime monitor on `/api/health/ready`.
+- Monitoring is live (2026-12-11): GlitchTip at `https://errors.vashsait.duckdns.org`, project `paperwise`, `SENTRY_DSN` set on the VM, test event received. Still to do by the user: uptime monitor on `/api/health/ready` in GlitchTip, SMTP (`GLITCHTIP_EMAIL_URL`) for alert emails, an external pinger for VM outages.
 
-- Production needs `SECRETS_ENCRYPTION_KEY` in `/opt/paperwise/.env` on the VM before the encryption change is deployed (settings refuse to start without it; the `migrate` service encrypts existing secrets with it).
+- `SECRETS_ENCRYPTION_KEY` lives only in `/opt/paperwise/.env` on the VM (generated there): losing it makes stored mailbox passwords and webhook secrets unreadable.
 
 - Eval history (synthetic, 100 samples, `deepseek-flash`): baseline `invoice-v1` fields 97.1%, exact 40%, 42 unsafe auto-approvals → after `sort=False`, `modern` template fix (supplier bank account moved into the supplier header: the old layout printed it in the buyer row) and `invoice-v2`: text exact 98%, overall exact 74%, 20 unsafe auto-approvals, STP 71% (ceiling 73%; one scan failed on a misread amount `4.064.54`, LLM noise).
   - Scans/photos: remaining errors are OCR-like misreads of random Faker text (addresses, rare words, tax-ID digits), not systematic. Render dpi 150 → 220: exact 74% → 77%, unsafe auto 20 → 17; 300 dpi gives the same as 220 (plateau), so the default is 220. One scan still fails on a misread amount (`2.362.13`). A prompt hint for noisy images was not tried (unlikely to fix per-character misreads).
