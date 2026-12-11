@@ -28,7 +28,7 @@ from app.modules.export.tables import ApprovedRecord
 from app.modules.review import public as review
 from app.shared.google_sheets import SheetsApiError
 from app.shared.outbox import publish
-from app.shared.webhook import WebhookRequest, WebhookResponse
+from app.shared.webhook import WebhookBlockedError, WebhookRequest, WebhookResponse
 
 logger = structlog.get_logger(__name__)
 
@@ -95,7 +95,10 @@ class RunExport:
     async def _deliver_webhook(
         self, session: AsyncSession, job: ExportJob, target: ExportTarget
     ) -> Delivery:
-        response = await self.webhook.post(await _webhook_request(session, job, target))
+        try:
+            response = await self.webhook.post(await _webhook_request(session, job, target))
+        except WebhookBlockedError as blocked:
+            return Delivery(None, "", str(blocked))
         outcome = classify_status(response.status_code)
         if outcome is DeliveryOutcome.RETRY:
             raise RetryableResponseError(response)

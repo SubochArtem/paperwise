@@ -17,3 +17,7 @@ class WebhookResponse:
 
 class WebhookError(Exception):
     """The request did not get an HTTP response (connection error, timeout)."""
+
+
+class WebhookBlockedError(WebhookError):
+    """The URL points to a private or local address; retrying will not help."""

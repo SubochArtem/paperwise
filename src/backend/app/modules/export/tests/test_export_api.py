@@ -79,6 +79,38 @@ async def test_create_rejects_bad_config(client: AsyncClient, config: dict[str, 
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://localhost:8000/hook",
+        "http://127.0.0.1/hook",
+        "http://10.0.0.5/hook",
+        "http://169.254.169.254/latest/meta-data",
+        "http://[::1]/hook",
+        "http://postgres:5432/",
+        "http://api.internal/hook",
+    ],
+)
+async def test_create_rejects_private_webhook_url(client: AsyncClient, url: str) -> None:
+    response = await client.post(
+        "/api/export-targets", json={"name": "ERP", "config": {"kind": "webhook", "url": url}}
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": "webhook_url_not_public"}
+
+
+async def test_update_rejects_private_webhook_url(client: AsyncClient) -> None:
+    target = await create(client)
+
+    response = await client.put(
+        f"/api/export-targets/{target['id']}",
+        json={"name": "ERP", "config": {"kind": "webhook", "url": "http://10.1.2.3/"}},
+    )
+
+    assert response.status_code == 422
+
+
 async def test_update_keeps_secret_unless_sent(client: AsyncClient, session: AsyncSession) -> None:
     created = await create(client)
     url = f"/api/export-targets/{created['id']}"

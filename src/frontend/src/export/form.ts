@@ -85,10 +85,12 @@ export function spreadsheetUrl(spreadsheetId: string): string {
   return `https://docs.google.com/spreadsheets/d/${encodeURIComponent(spreadsheetId)}/edit`
 }
 
-export type SaveError = 'invalid' | 'failed'
+export type SaveError = 'invalid' | 'privateUrl' | 'failed'
 
 export function saveErrorOf(error: unknown): SaveError {
-  return error instanceof ApiError && error.status === 422 ? 'invalid' : 'failed'
+  if (!(error instanceof ApiError) || error.status !== 422) return 'failed'
+  const body = error.body as { detail?: unknown } | null
+  return body?.detail === 'webhook_url_not_public' ? 'privateUrl' : 'invalid'
 }
 
 export type DeleteError = 'hasJobs' | 'failed'

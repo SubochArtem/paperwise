@@ -169,7 +169,7 @@ Each milestone ends with a user review checkpoint.
 - Counterparty matching loads the whole registry per validation; switch to `pg_trgm` if it grows past a few thousand entries.
 - Duplicate / anomaly checks still key on the extracted supplier (`supplier_key`), not on the matched counterparty.
 - Duplicate check is not race-safe: two copies validated at the same moment do not see each other. Acceptable for MVP.
-- Webhook URLs are not restricted (SSRF to internal hosts is possible); fine while all users are trusted staff, restrict or allowlist before exposing target settings more widely. Roles are not enforced yet.
+- IMAP mailbox hosts are not SSRF-guarded like webhooks (admin-only setting).
 - Export target secrets are stored unencrypted in the DB.
 - `review.approved_documents.approved_at` has no index; add one if downloads by range get slow.
 - A failed Telegram send retries the whole event, so a broadcast may reach some chats twice.

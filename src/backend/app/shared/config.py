@@ -59,6 +59,8 @@ class Settings(BaseSettings):
     demo_document_quota: int = 20
     # New demo documents accepted per UTC day across all demo users: bounds daily LLM spend.
     demo_daily_document_limit: int = 200
+    # Lets webhook targets point to localhost and private networks; local development only.
+    webhook_allow_private_networks: bool = False
     # Telegram bot (intake and notifications); both unset disable it.
     telegram_bot_token: SecretStr | None = None
     telegram_bot_username: str | None = None
