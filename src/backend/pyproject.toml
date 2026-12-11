@@ -12,6 +12,7 @@ dependencies = [
     "asyncpg>=0.32.0",
     "fastapi>=0.165.2",
     "google-auth[requests]>=2.63.3",
+    "httpcore2>=2.18.1",
     "httpx2>=2.18.1",
     "imap-tools>=1.17.2",
     "openai>=3.66.0",

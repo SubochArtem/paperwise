@@ -423,6 +423,7 @@ export const en = {
       },
       errors: {
         invalid: 'Check the URL: it must start with http:// or https://.',
+        privateUrl: 'The URL must point to a public address, not localhost or a private network.',
         invalidSheets: 'Check the spreadsheet link and use different names for the two sheets.',
         failed: 'Could not save. Try again.',
         delete: {

@@ -97,7 +97,7 @@ export function TargetForm({
               maxLength={2000}
               placeholder="https://"
               value={values.url}
-              aria-invalid={error === 'invalid' || undefined}
+              aria-invalid={error === 'invalid' || error === 'privateUrl' || undefined}
               onChange={(event) => {
                 set('url', event.target.value)
               }}

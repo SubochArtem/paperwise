@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { ExportTargetOut } from '@/api/generated/model'
-import { initialValues, isComplete, toExportTargetIn, withEnabled } from '@/export/form'
+import { ApiError } from '@/api/client'
+import {
+  initialValues,
+  isComplete,
+  saveErrorOf,
+  toExportTargetIn,
+  withEnabled,
+} from '@/export/form'
 
 const target: ExportTargetOut = {
   id: '00000000-0000-0000-0000-0000000000e1',
@@ -71,5 +78,13 @@ describe('Google Sheets targets', () => {
     expect(isComplete(values)).toBe(false)
     expect(isComplete({ ...values, spreadsheet: 'id' })).toBe(true)
     expect(isComplete({ ...values, spreadsheet: 'id', invoicesSheet: ' ' })).toBe(false)
+  })
+})
+
+describe('saveErrorOf', () => {
+  it('tells a private webhook URL apart from other validation errors', () => {
+    expect(saveErrorOf(new ApiError(422, { detail: 'webhook_url_not_public' }))).toBe('privateUrl')
+    expect(saveErrorOf(new ApiError(422, { detail: [] }))).toBe('invalid')
+    expect(saveErrorOf(new ApiError(500, null))).toBe('failed')
   })
 })

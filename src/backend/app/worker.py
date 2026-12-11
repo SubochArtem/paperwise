@@ -129,7 +129,9 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["resources"] = stack
     llm = await stack.enter_async_context(open_deepseek_provider(settings))
     storage = await stack.enter_async_context(open_s3_storage(settings))
-    webhook = await stack.enter_async_context(open_webhook_client())
+    webhook = await stack.enter_async_context(
+        open_webhook_client(allow_private=settings.webhook_allow_private_networks)
+    )
     sheets = None
     if settings.google_service_account_file is not None:
         key_file = settings.google_service_account_file

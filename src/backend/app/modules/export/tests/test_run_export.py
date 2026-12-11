@@ -27,7 +27,7 @@ from app.shared.events import Event
 from app.shared.google_sheets import SheetsApiError
 from app.shared.outbox import OutboxMessage
 from app.shared.testing import insert_document
-from app.shared.webhook import WebhookError
+from app.shared.webhook import WebhookBlockedError, WebhookError
 
 
 async def published[E: Event](session: AsyncSession, event_class: type[E]) -> list[E]:
@@ -188,6 +188,19 @@ async def test_connection_error_is_retried(
 
     with pytest.raises(WebhookError):
         await RunExport(webhook)(session, requested(job))
+
+
+async def test_blocked_address_fails_without_retry(
+    session: AsyncSession, webhook: FakeWebhookClient
+) -> None:
+    document_id = await add_approved_document(session)
+    job = await add_job(session, document_id, await add_target(session))
+    webhook.responses.append(WebhookBlockedError("resolves to a private address"))
+
+    await RunExport(webhook)(session, requested(job))
+
+    await session.flush()
+    assert (job.status, job.error) == (JobStatus.FAILED, "resolves to a private address")
 
 
 async def test_give_up_fails_the_job_with_the_last_response(
